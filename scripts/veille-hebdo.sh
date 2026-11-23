@@ -44,9 +44,14 @@ if [ "${nb:-0}" -gt 5 ]; then alerter "SSH : $nb connexions depuis $(echo "$max_
 maj=$(apt list --upgradable 2>/dev/null | grep -c upgradable)
 noter "$maj mise(s) à jour système en attente"
 if [ -e /var/run/reboot-required ]; then
-  depuis=$(( ($(date +%s) - $(stat -c %Y /var/run/reboot-required)) / 86400 ))
+  # La date du fichier avance à chaque nouvelle mise à jour : on retient la
+  # première fois qu'on l'a vu, sinon l'attente semble repartir de zéro.
+  vu="$HOME/.timecool-sentinelle/redemarrage_demande_depuis"
+  [ -s "$vu" ] || stat -c %Y /var/run/reboot-required > "$vu"
+  depuis=$(( ($(date +%s) - $(cat "$vu")) / 86400 ))
   if [ "$depuis" -ge 8 ]; then alerter "redémarrage demandé depuis $depuis jours"; else noter "redémarrage demandé depuis $depuis jour(s)"; fi
 fi
+[ -e /var/run/reboot-required ] || rm -f "$HOME/.timecool-sentinelle/redemarrage_demande_depuis"
 noter "Plesk $(cut -d' ' -f1 /usr/local/psa/version 2>/dev/null)"
 
 # Santé de TimeCool sur la semaine, d'après la sentinelle
