@@ -2245,9 +2245,11 @@ function lienVisioValide(mixed $v): ?string
     if (!is_string($v)) {
         return null;
     }
-    $v = trim($v);
-    if ($v === '' || strlen($v) > 500 || preg_match('/[\s"\'<>`\\\\\x00-\x1F\x7F]/', $v)
-        || !preg_match('#^https://[^/?\#]+(?:[/?\#].*)?$#i', $v)) {
+    // Examen : comme la page. Seuls les blancs ordinaires autour sont retirés (un NUL reste, donc refusé) ; espace insécable et
+    // séparateurs de ligne Unicode refusés (/u : un texte qui n'est pas de l'UTF-8 valide est refusé aussi) ; port vide refusé.
+    $v = trim($v, " \t\n\r\v");
+    if ($v === '' || strlen($v) > 500 || preg_match('/[\s"\'<>`\\\\\x00-\x1F\x7F\x{00A0}\x{2028}\x{2029}]/u', $v) !== 0
+        || !preg_match('#^https://[^/?\#]+(?:[/?\#].*)?$#i', $v) || preg_match('#^https://[^/?\#]*:(?:[/?\#]|$)#', $v)) {
         return null;
     }
     $p = parse_url($v);

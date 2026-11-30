@@ -37,7 +37,9 @@ function fonctionPhp(nom) {
 titre('1. La règle du lien et l’e-mail de rappel (le vrai code php)');
 const VALIDES = [MEET, ZOOM, 'https://teams.microsoft.com/l/meetup-join/19%3ameeting_abc%40thread.v2/0?context=%7b%7d', 'https://call.whatsapp.com/video/AbCdEf123', 'https://visio.exemple.fr:8443/salle-12', '  https://whereby.com/charles  '];
 const REFUSES = ['http://meet.google.com/abc', 'javascript:alert(1)', 'data:text/html,<b>x</b>', 'https://exa mple.com/x', 'https://user:mdp@meet.google.com/x', 'https://meet.google.com/"onmouseover="x', 'https://localhost/x',
-  'meet.google.com/abc', 'https://<script>.com', 'https://', '', 'https://x.com/' + 'a'.repeat(500), 'ftp://x.com/y', 'https://-x.com/', 'https://x..com/'];
+  'meet.google.com/abc', 'https://<script>.com', 'https://', '', 'https://x.com/' + 'a'.repeat(500), 'ftp://x.com/y', 'https://-x.com/', 'https://x..com/',
+  // Examen : espace insécable, séparateur de ligne, port vide, NUL final (refusés des deux côtés).
+  'https://meet.google.com/a b', 'https://meet.google.com/a b', 'https://meet.google.com:/abc', 'https://meet.google.com/abc\u0000'];
 function php(script) {
   const f = path.join(os.tmpdir(), 'tc-m149-' + process.pid + '-' + Math.random().toString(36).slice(2) + '.php');
   fs.writeFileSync(f, script);

@@ -120,6 +120,11 @@ async function dansLaPage(D) {
     R.charly.cleMeet = localStorage.getItem('tc_lien_visio');
     R.charly.mon = await dire('Quel est mon lien visio ?');
     R.charly.mode = await dire('C’est en visio ou en vrai avec Hugo ?');
+    // Examen : le lien de quelqu'un d'autre ne devient jamais MON lien.
+    R.charly.autres = [];
+    for (const t of D.autres) { const r = await dire(t); R.charly.autres.push({ t: t, c: r && r.c, cle: localStorage.getItem('tc_lien_visio') }); }
+    // Examen : une demande (créer, prendre, supprimer) n'est pas prise pour une question sur le lien.
+    R.charly.demandes = D.demandes.map((t) => { const n0 = charlyIA.history.length; const r = tcRepondreLienVisio149(t); const n = charlyIA.history.length - n0; return { t: t, r: r, n: n }; });
     R.charly.retire = await dire('Retire mon lien visio');
     R.charly.cleRetire = localStorage.getItem('tc_lien_visio');
     R.modele = window.__modele;
@@ -131,7 +136,13 @@ async function dansLaPage(D) {
 const D = {
   valides: [MEET, ZOOM, 'https://teams.microsoft.com/l/meetup-join/19%3ameeting_abc%40thread.v2/0?context=%7b%7d', 'https://call.whatsapp.com/video/AbCdEf123', 'https://visio.exemple.fr:8443/salle-12', '  https://whereby.com/charles  '],
   refuses: ['http://meet.google.com/abc', 'javascript:alert(1)', 'data:text/html,<b>x</b>', 'https://exa mple.com/x', 'https://user:mdp@meet.google.com/x', 'https://meet.google.com/"onmouseover="x', 'https://localhost/x',
-    'meet.google.com/abc', 'https://<script>.com', 'https://', '', 'https://x.com/' + 'a'.repeat(500), 'ftp://x.com/y', 'https://-x.com/', 'https://x..com/'],
+    'meet.google.com/abc', 'https://<script>.com', 'https://', '', 'https://x.com/' + 'a'.repeat(500), 'ftp://x.com/y', 'https://-x.com/', 'https://x..com/',
+    // Examen : espace insécable, séparateur de ligne, port vide, NUL final (refusés des deux côtés).
+    'https://meet.google.com/a b', 'https://meet.google.com/a b', 'https://meet.google.com:/abc', 'https://meet.google.com/abc\u0000'],
+  autres: ['Note le lien visio de Hugo : https://zoom.us/j/123456', 'Voici le lien zoom de Hugo https://zoom.us/j/777',
+    'Hugo m’a envoyé son lien visio, enregistre-le : https://zoom.us/j/555', 'Ajoute ce lien visio au rendez-vous avec Hugo https://zoom.us/j/444'],
+  demandes: ['Prends rendez-vous avec Hugo en visio, je mettrai le lien', 'Supprime le rendez-vous en visio avec Hugo et le lien',
+    'Crée une visio avec Hugo demain et envoie-lui mon lien'],
 };
 
 function jouer(largeur) {
@@ -219,6 +230,10 @@ if (T.erreur || !T.charly) {
   verifie('« change mon lien visio https://… » en une phrase : enregistré', C.direct && /^C’est fait/.test(C.direct.c) && C.cleMeet === MEET, j([C.direct, C.cleMeet]));
   verifie('« Quel est mon lien visio ? » : le lien, montré', C.mon && /^Ton lien visio est enregistré\./.test(C.mon.c) && C.mon.v && C.mon.v.lien === MEET, j(C.mon));
   verifie('« C’est en visio ou en vrai avec Hugo ? » : la réponse d’avant (le mode), pas celle du lien', C.mode && !C.mode.v && /en visio/.test(C.mode.c), j(C.mode));
+  verifie('examen : le lien de quelqu’un d’autre (« de Hugo », « son lien », « au rendez-vous avec Hugo ») ne devient jamais le mien, et Charly le dit',
+    C.autres.length === 4 && C.autres.every((x) => x.cle === MEET && /^Je ne garde qu’un seul lien : le tien/.test(x.c || '')), j(C.autres));
+  verifie('examen : « Prends rendez-vous avec Hugo en visio… », « Supprime le rendez-vous en visio avec Hugo… », « Crée une visio avec Hugo… » suivent leur chemin',
+    C.demandes.length === 3 && C.demandes.every((x) => x.r === false && x.n === 0), j(C.demandes));
   verifie('« Retire mon lien visio » : retiré', C.retire && /^C’est fait : tu n’as plus de lien visio\./.test(C.retire.c) && C.cleRetire === null, j([C.retire, C.cleRetire]));
   verifie('aucune de ces phrases n’est partie au modèle', T.modele === 0, T.modele);
 

@@ -40569,10 +40569,17 @@ function tcRepondreLienVisio149(text) {
   const der = charlyIA.history.length ? charlyIA.history[charlyIA.history.length - 1] : null;
   if (url && !norm && der && der.role === 'assistant' && der._visio149 && der._visio149.attend) return enregistrer();
   if (!/(^|\s)(lien|liens|url|adresse)(\s|$)/.test(norm) || !/(^|\s)(visio|visios|visioconference|video|meet|zoom|teams)(\s|$)/.test(norm)) return false;
-  const mon = /(^|\s)(mon|ma|mes)(\s|$)/.test(norm);
+  const mon = /(^|\s)(mon|ma|mes|moi)(\s|$)/.test(norm);
+  // Examen : une phrase qui parle du lien de quelqu'un d'autre (« de Hugo », « avec Hugo », « son lien », « au rendez-vous »)
+  // n'enregistre jamais rien comme MON lien.
+  const autre = /(^|\s)(son|sa|ses|leur|leurs|lui)(\s|$)/.test(norm) || /(^|\s)(rendez vous|rdv|reunion)(\s|$)/.test(norm)
+    || /(^|\s)(de|d|avec|chez|pour)\s+(?!(?:mon|ma|mes|moi|la|le|les|l|visio|visioconference|video|zoom|meet|teams|ce|cet|cette)(?:\s|$))[a-z]/.test(norm);
   const retirer = /(^|\s)(retire|retirer|supprime|supprimer|efface|effacer|enleve|enlever)(\s|$)/.test(norm);
   const changer = retirer || /(^|\s)(change|changer|changes|modifie|modifier|mets|met|mettre|remplace|remplacer|ajoute|ajouter|enregistre|enregistrer|nouveau|nouvel|note|noter|voici|voila)(\s|$)/.test(norm);
   if (changer && (mon || url)) {
+    if (autre || !mon) {
+      return dire('Je ne garde qu’un seul lien : le tien, donné tout seul pour tes rendez-vous en visio. Je n’ai rien changé. Pour le tien, dis-moi « change mon lien visio » avec ton lien.');
+    }
     if (url) return enregistrer();
     if (retirer) {
       tcDefinirLienVisio('');
@@ -40581,9 +40588,14 @@ function tcRepondreLienVisio149(text) {
     }
     return dire('D’accord. Colle ton nouveau lien ici (il commence par https://), ou ouvre « Mon lien visio » dans les Paramètres.', { _visio149: { reglage: true, attend: true } });
   }
-  // La personne : le mot (ou les deux mots) après « avec ».
-  const avec = norm.match(/(^|\s)avec ([a-z][a-z0-9-]*(?: [a-z][a-z0-9-]*)?)/);
-  const nom = avec ? avec[2].replace(/ (demain|aujourd|hui|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|cette|ce|la|le|prochaine|prochain|stp|svp)$/, '') : '';
+  // Examen : seulement une question (« c'est quoi », « quel », « donne-moi »…) ; une demande (créer, prendre, supprimer,
+  // décaler…) suit son chemin habituel.
+  if (/(^|\s)(cree|creer|crees|prends|prendre|prenez|reserve|reserver|supprime|supprimer|annule|annuler|decale|decaler|deplace|deplacer|organise|organiser|invite|inviter|planifie|planifier|programme|programmer|fixe|fixer|propose|proposer|envoie lui|envoie leur|previens|prevenir)(\s|$)/.test(norm)) return false;
+  if (!/\?/.test(brut) && !/(^|\s)(quoi|quel|quelle|quels|c est|ou est|donne|donne moi|redonne|redonne moi|envoie moi|rappelle moi|montre|montre moi|dis moi|retrouve)(\s|$)/.test(norm)) return false;
+  // La personne : le mot (ou les deux mots) après « avec » ; le second s'arrête sur un petit mot (« en », « et », « demain »…).
+  const avec = norm.match(/(^|\s)avec ([a-z][a-z0-9-]*)(?: ([a-z][a-z0-9-]*))?/);
+  const PETITS = ['en', 'et', 'pour', 'a', 'au', 'de', 'du', 'des', 'dans', 'qui', 'que', 'stp', 'svp', 'demain', 'aujourd', 'hui', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche', 'cette', 'ce', 'la', 'le', 'les', 'prochaine', 'prochain', 'ou', 'est', 'c', 'je', 'tu', 'on', 'il', 'elle', 'par', 'sur', 'visio', 'lien'];
+  const nom = avec && PETITS.indexOf(avec[2]) < 0 ? (avec[3] && PETITS.indexOf(avec[3]) < 0 ? avec[2] + ' ' + avec[3] : avec[2]) : '';
   if (!nom) {
     if (!mon) return false;
     const l = tcLienVisio();

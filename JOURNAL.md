@@ -4213,3 +4213,8 @@ Charles, 30/11 : « En visio » n'était qu'une étiquette, aucun lien n'était 
   - verif-lien-visio : 39 vérifications (page, Chrome), rouge sur la page d'avant.
   - verif-lien-visio-e2e : 26 vérifications (la règle et le rappel par le vrai code php ; les trois confirmations contre l'API locale ; jamais à un autre compte), rouge sur l'API d'avant.
   - verif-config-pro-prive-e2e : tc_lien_visio entre dans la liste des réglages que le serveur a le droit de lire.
+- Examen de la 149 : deux défauts dans Charly, corrigés.
+  - Le lien de quelqu'un d'autre devenait MON lien (« Note le lien visio de Hugo : https://… », « son lien », « au rendez-vous avec Hugo »). Maintenant, Charly n'enregistre que si la phrase parle de MON lien (mon, ma, mes, moi) et de personne d'autre. Sinon il répond « Je ne garde qu'un seul lien : le tien… Je n'ai rien changé. ».
+  - Des demandes étaient avalées (« Prends rendez-vous avec Hugo en visio, je mettrai le lien », « Supprime le rendez-vous en visio avec Hugo et le lien », « Crée une visio avec Hugo demain et envoie-lui mon lien »). La réponse sur le lien ne vient plus que pour une question (« c'est quoi », « quel », « donne-moi »…, ou un point d'interrogation). Créer, prendre, supprimer, annuler, décaler, inviter suivent leur chemin. Le nom après « avec » s'arrête sur « en », « et », « demain »…
+  - Même règle du lien page et serveur pour 4 cas de plus : espace insécable, séparateur de ligne, port vide, NUL final. Tous sont refusés des deux côtés (lienVisioValide : /u, trim des blancs ordinaires seulement).
+  - verif-lien-visio : 41 vérifications, dont 2 rouges sur 22d98cb. verif-lien-visio-e2e : 4 cas refusés en plus.
