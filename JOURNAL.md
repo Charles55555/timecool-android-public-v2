@@ -4218,3 +4218,15 @@ Charles, 30/11 : « En visio » n'était qu'une étiquette, aucun lien n'était 
   - Des demandes étaient avalées (« Prends rendez-vous avec Hugo en visio, je mettrai le lien », « Supprime le rendez-vous en visio avec Hugo et le lien », « Crée une visio avec Hugo demain et envoie-lui mon lien »). La réponse sur le lien ne vient plus que pour une question (« c'est quoi », « quel », « donne-moi »…, ou un point d'interrogation). Créer, prendre, supprimer, annuler, décaler, inviter suivent leur chemin. Le nom après « avec » s'arrête sur « en », « et », « demain »…
   - Même règle du lien page et serveur pour 4 cas de plus : espace insécable, séparateur de ligne, port vide, NUL final. Tous sont refusés des deux côtés (lienVisioValide : /u, trim des blancs ordinaires seulement).
   - verif-lien-visio : 41 vérifications, dont 2 rouges sur 22d98cb. verif-lien-visio-e2e : 4 cas refusés en plus.
+
+## 30/11/2026 — Mission 150 : « Petite IA de TimeCool (à venir) » (CODEUR)
+
+- Demandé par Charles le 30/11 au soir, pour s'en rappeler. Après le lancement, une petite IA à nous, sur notre serveur, traitera les demandes simples à Charly et passera les difficiles à Claude par l'API. Rien de tout cela n'existe encore.
+- Page administrateur, onglet Configuration IA, sous le numéro de version : un bloc « 🌱 Petite IA de TimeCool (à venir) », avec l'étiquette « Pas encore branchée ». Il dit en mots simples qu'elle n'existe pas encore et que les réglages ne changent rien, pour personne.
+  - 1. Un interrupteur Éteinte / Allumée (éteinte au départ).
+  - 2. Le niveau de doute à partir duquel la demande passe à Claude : un curseur de 10 à 90 %, par pas de 10 (30 % au départ).
+  - 3. Le compteur du mois : demandes traitées par la petite IA, demandes passées à Claude, coût du mois. Tout est à zéro.
+- Les deux réglages sont notés dans tc_petite_ia, qui suit l'administrateur sur ses appareils. Aucun code ne les lit : ils sont sans effet.
+- Le serveur a une nouvelle route, GET /admin/petite-ia, réservée à l'administrateur (403 sinon). Elle répond « pas branchée » avec un compteur à zéro, sans base, sans clé, sans écriture. Le bloc n'est dessiné qu'après cette réponse : un compte qui n'est pas administrateur ne voit rien, même s'il a ouvert la page par le code PIN.
+- Aucune clé ni adresse à l'écran, aucun champ pour en saisir. Rien d'autre ne change dans la page administrateur, ni dans Charly.
+- verif-petite-ia : 29 vérifications sur le code, plus 3 contre l'API (sans session 401, compte ordinaire 403). La suite est rouge sur 6c56050.

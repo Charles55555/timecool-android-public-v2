@@ -5234,6 +5234,25 @@ switch ($route) {
         );
         Rep::ok(['tests' => $tests]);
 
+    /*
+     * Mission 150 : « Petite IA de TimeCool (à venir) ». Rien n est branché : cette route dit seulement
+     * à la page administrateur que la petite IA n existe pas encore, avec un compteur à zéro pour le mois.
+     * Réservée à l administrateur (403 sinon) : la page ne montre le bloc qu après cette réponse.
+     * Aucune clé, aucune adresse, aucune écriture.
+     */
+    case 'GET /admin/petite-ia':
+        $moi = Auth::compte();
+        if ((int) ($moi['admin'] ?? 0) !== 1) {
+            Rep::erreur(403, 'acces_refuse', 'Accès réservé à l administrateur.');
+        }
+        Rep::ok([
+            'branchee' => false,
+            'mois' => (new DateTime('now', new DateTimeZone('Europe/Paris')))->format('Y-m'),
+            'petite_ia' => 0,
+            'claude' => 0,
+            'cout_centimes' => 0,
+        ]);
+
     // ═══════════════════════════════════════════════════════════
     // APPAIRAGE D'APPAREILS — TC_BACKEND.createPairingSession
     // ═══════════════════════════════════════════════════════════

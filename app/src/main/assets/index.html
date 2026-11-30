@@ -13104,6 +13104,97 @@ function tcRendreConfigPro121() {
 }
 // ═══ fin mission 121 ═══
 
+// ═══ Mission 150 : « Petite IA de TimeCool (à venir) », page administrateur seulement ═══
+// Rien n'est branché : le bloc le dit, ses deux réglages sont notés sans effet et le compteur vient du serveur (à zéro).
+// Il ne s'affiche qu'après la réponse de GET /admin/petite-ia (réservée à l'administrateur) : un autre compte ne voit rien.
+// Aucune clé, aucune adresse, aucun champ pour en saisir.
+const TC_PETITE_IA_CLE = 'tc_petite_ia';
+let _tcPetiteIAServeur = null;
+
+/** Les deux réglages notés : { allumee, seuil } (seuil de doute en %, de 10 à 90, par pas de 10). */
+function tcPetiteIAReglages() {
+  let r = null;
+  try { r = JSON.parse(localStorage.getItem(TC_PETITE_IA_CLE) || 'null'); } catch (e) { r = null; }
+  const seuil = r && Number.isInteger(r.seuil) && r.seuil >= 10 && r.seuil <= 90 && r.seuil % 10 === 0 ? r.seuil : 30;
+  return { allumee: !!(r && r.allumee === true), seuil: seuil };
+}
+
+function tcPetiteIANoter(changement) {
+  const r = Object.assign(tcPetiteIAReglages(), changement);
+  try { localStorage.setItem(TC_PETITE_IA_CLE, JSON.stringify({ allumee: !!r.allumee, seuil: r.seuil })); } catch (e) { return; }
+  if (typeof tcSyncTour === 'function') tcSyncTour();
+  tcRendrePetiteIA();
+  showToast('Réglage noté. Il ne change rien tant que la petite IA n’existe pas.');
+}
+
+function tcPetiteIABasculer() { tcPetiteIANoter({ allumee: !tcPetiteIAReglages().allumee }); }
+
+function tcPetiteIASeuil(valeur) {
+  const n = Math.round(Number(valeur) / 10) * 10;
+  if (n >= 10 && n <= 90) tcPetiteIANoter({ seuil: n });
+}
+
+/** La place du bloc dans Configuration IA ; il n'est dessiné qu'après la réponse du serveur. */
+function tcPetiteIAZone() {
+  setTimeout(tcChargerPetiteIA, 0);
+  return '<div id="tcPetiteIAZone"></div>';
+}
+
+async function tcChargerPetiteIA() {
+  if (!window._adminAccess || !document.getElementById('tcPetiteIAZone')) return;
+  try {
+    _tcPetiteIAServeur = await TC_BACKEND.petiteIA();
+  } catch (e) {
+    _tcPetiteIAServeur = null;   // Pas administrateur, ou serveur injoignable : on ne montre rien.
+  }
+  tcRendrePetiteIA();
+}
+
+function tcPetiteIAHTML(d) {
+  const r = tcPetiteIAReglages();
+  const nombre = (v) => { const n = Number(v); return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0; };
+  const m = /^(\d{4})-(\d{2})$/.exec(String(d.mois || ''));
+  const mois = m ? new Date(Number(m[1]), Number(m[2]) - 1, 1).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }) : 'ce mois-ci';
+  const cout = (nombre(d.cout_centimes) / 100).toFixed(2).replace('.', ',') + '\u00a0€';
+  const tuile = (valeur, texte) => '<div style="background:#f8f9fa; border-radius:10px; padding:10px 6px; text-align:center;">'
+    + '<div style="font-size:18px; font-weight:700; color:#00695c;">' + valeur + '</div>'
+    + '<div style="font-size:10.5px; color:var(--text-sec); line-height:1.35; margin-top:2px;">' + texte + '</div></div>';
+  const titre = (texte) => '<div style="font-size:12.5px; font-weight:700; color:var(--text); margin:14px 0 6px;">' + texte + '</div>';
+  return '<div style="background:#fff; border:1.5px solid #00897b; border-radius:14px; margin-bottom:18px; overflow:hidden;">'
+    + '<div style="padding:12px 16px; background:#e0f2f1; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">'
+    + '<span style="font-size:13px; font-weight:700; color:#00695c;">🌱 Petite IA de TimeCool (à venir)</span>'
+    + '<span style="margin-left:auto; font-size:10.5px; font-weight:700; padding:3px 8px; border-radius:8px; background:#fff; color:#00695c;">Pas encore branchée</span>'
+    + '</div>'
+    + '<div style="padding:12px 16px 16px; font-size:12px; color:var(--text-sec); line-height:1.5;">'
+    + '<div>Plus tard, une petite IA à nous, sur notre serveur, répondra aux demandes simples faites à Charly. Les demandes difficiles, elle les passera à Claude.</div>'
+    + '<div style="margin-top:8px; padding:8px 10px; background:#fff4e0; border-radius:8px; color:#5f4500;">Elle n’existe pas encore. Ces réglages ne changent rien, pour personne. Ils sont là pour ne pas oublier le projet.</div>'
+    + titre('1. Petite IA')
+    + '<div style="display:flex; align-items:center; gap:10px;">'
+    + '<button id="tcPetiteIAInter" role="switch" aria-checked="' + (r.allumee ? 'true' : 'false') + '" onclick="tcPetiteIABasculer()" style="padding:8px 14px; border-radius:10px; font-size:13px; font-weight:600; cursor:pointer; border:1.5px solid ' + (r.allumee ? '#00897b' : 'var(--border)') + '; background:' + (r.allumee ? '#e0f2f1' : '#fff') + '; color:' + (r.allumee ? '#00695c' : 'var(--text-sec)') + ';">' + (r.allumee ? '🟢 Allumée' : '⚪ Éteinte') + '</button>'
+    + '<span style="font-size:11px;">Même allumée, rien ne change tant qu’elle n’existe pas.</span>'
+    + '</div>'
+    + titre('2. Quand elle doute, elle passe la demande à Claude')
+    + '<div>À partir de <b id="tcPetiteIASeuilTexte">' + r.seuil + '\u00a0%</b> de doute.</div>'
+    + '<input id="tcPetiteIASeuil" type="range" min="10" max="90" step="10" value="' + r.seuil + '" aria-label="Niveau de doute"'
+    + ' oninput="document.getElementById(\'tcPetiteIASeuilTexte\').textContent = this.value + \'\\u00a0%\'" onchange="tcPetiteIASeuil(this.value)" style="width:100%; margin:6px 0 2px;">'
+    + '<div style="font-size:11px;">Plus le chiffre est bas, plus de demandes vont à Claude.</div>'
+    + titre('3. Compteur de ' + mois)
+    + '<div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px;">'
+    + tuile(nombre(d.petite_ia), 'demandes traitées par la petite IA')
+    + tuile(nombre(d.claude), 'demandes passées à Claude')
+    + tuile(cout, 'coût du mois')
+    + '</div>'
+    + '<div style="font-size:11px; margin-top:6px;">Le compteur reste à zéro tant que la petite IA n’est pas branchée.</div>'
+    + '</div></div>';
+}
+
+function tcRendrePetiteIA() {
+  const zone = document.getElementById('tcPetiteIAZone');
+  if (!zone) return;
+  zone.innerHTML = window._adminAccess && _tcPetiteIAServeur ? tcPetiteIAHTML(_tcPetiteIAServeur) : '';
+}
+// ═══ fin mission 150 ═══
+
 // ═══ Render Configuration IA page — v6.0 ═══
 function renderAIConfig() {
   const c = document.getElementById('aiconfigContent');
@@ -13254,6 +13345,8 @@ function renderAIConfig() {
       </div>
     </div>
     <div style="text-align:right; font-size:10px; color:var(--text-sec); margin:-10px 2px 14px;">${tcFormaterVersion()}</div>
+
+    ${window._adminAccess ? tcPetiteIAZone() : ''}
 
     ${sectionsHTML}
 
@@ -39638,6 +39731,11 @@ const TC_BACKEND = {
   },
 
   /** Mission 103 : ranger un compte dans l'onglet « Tests » de la page administrateur, ou l'en sortir. */
+  /** Mission 150 : l'état de la « Petite IA de TimeCool (à venir) » ; 403 si le compte n'est pas administrateur. */
+  async petiteIA() {
+    return await tcAppel('GET', '/admin/petite-ia');
+  },
+
   async rangerDansTests(reference, tests) {
     const d = await tcAppel('POST', '/admin/ranger-tests', { reference: reference, tests: !!tests });
     return !!d.tests;
