@@ -211,6 +211,8 @@ lancer verif-bande-semaine "$PAGE"
 lancer verif-ligne-semaine "$PAGE"
 lancer verif-compte-langue-theme "$PAGE" "$API"
 lancer verif-parametres-ordre "$PAGE"
+# Mission 149 : « Mon lien visio » (Paramètres, fiche, confirmation, Charly).
+lancer verif-lien-visio "$PAGE" "$API"
 lancer verif-titres-case "$PAGE"
 lancer verif-commentaires "$PAGE" "$API" backend/sql/011_commentaires.sql
 lancer verif-convocations "$PAGE" "$API" backend/sql/012_convocations.sql
@@ -282,6 +284,7 @@ lancer verif-temps-protege-e2e "$PAGE" "$API"
 lancer verif-contacts-classes-e2e "$PAGE" "$API"
 lancer verif-qui-ecrit-e2e    "$PAGE" "$API"
 lancer verif-type-rdv-e2e     "$PAGE" "$API"
+lancer verif-lien-visio-e2e "$PAGE" "$API"
 lancer verif-retour           "$PAGE" "$API"
 lancer verif-statistiques     "$PAGE" "$API"
 lancer verif-sync             "$PAGE" "$API"

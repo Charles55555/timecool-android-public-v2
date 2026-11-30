@@ -2235,6 +2235,59 @@ function motTypeRdv(?string $type): string
     };
 }
 
+/**
+ * Mission 149 (Charles, 30/11) : un lien visio (Meet, Zoom, Teams, WhatsApp…) accepté seulement s'il est une adresse https
+ * ordinaire : un nom de site, rien d'exécutable (ni javascript:, ni data:), ni espace, ni guillemet, ni chevron, ni
+ * identifiant dans l'adresse. Le lien nettoyé, ou null. La page applique la même règle (tcLienVisioValide).
+ */
+function lienVisioValide(mixed $v): ?string
+{
+    if (!is_string($v)) {
+        return null;
+    }
+    $v = trim($v);
+    if ($v === '' || strlen($v) > 500 || preg_match('/[\s"\'<>`\\\\\x00-\x1F\x7F]/', $v)
+        || !preg_match('#^https://[^/?\#]+(?:[/?\#].*)?$#i', $v)) {
+        return null;
+    }
+    $p = parse_url($v);
+    if (!is_array($p) || strtolower((string) ($p['scheme'] ?? '')) !== 'https' || isset($p['user']) || isset($p['pass'])
+        || !preg_match('/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/i', (string) ($p['host'] ?? ''))) {
+        return null;
+    }
+    return $v;
+}
+
+/** Mission 149 : le lien visio habituel de ce compte (son réglage tc_lien_visio), s'il est valide ; sinon null. */
+function lienVisioDuCompte(int $compteId): ?string
+{
+    $l = Db::un(
+        "SELECT contenu FROM elements WHERE compte_id = ? AND type = 'reglage' AND uid = 'tc_lien_visio' AND supprime = 0",
+        [$compteId]
+    );
+    if ($l === null) {
+        return null;
+    }
+    $c = json_decode((string) $l['contenu'], true);
+    return lienVisioValide(is_array($c) ? ($c['v'] ?? null) : null);
+}
+
+/**
+ * Mission 149 : ce qu'un rendez-vous en visio confirmé porte en plus dans l'agenda de chacun. Le lien du titulaire (celui
+ * qui reçoit) chez les deux ; sans lien, chez le titulaire seulement, la marque visioSansLien (la page lui propose une
+ * fois d'ajouter le sien). Rien pour un rendez-vous par téléphone ou en personne.
+ */
+function visioDuRdv(?string $typeRdv, ?string $lien, bool $titulaire): array
+{
+    if ($typeRdv !== 'visio') {
+        return [];
+    }
+    if ($lien !== null) {
+        return ['visio' => $lien];
+    }
+    return $titulaire ? ['visioSansLien' => true] : [];
+}
+
 /** Le mot du type précédé d'une espace, pour « Rendez-vous confirmé par téléphone : … ». */
 function motTypeMessage(?string $type): string
 {
@@ -2625,6 +2678,15 @@ function rappelMessage(array $compte, array $rdv, DateTime $debut, int $delai): 
 
     $texte = $titre . ', c\'est ' . $quand . '. Le ' . $jour . ' à ' . $heure . '.'
         . ($lieu !== '' ? ' Lieu : ' . $lieu . '.' : '');
+
+    // Mission 149 : un rendez-vous en visio confirmé porte le lien du titulaire ; le rappel le donne, avec un bouton.
+    $visio = ($rdv['type'] ?? null) === 'visio' ? lienVisioValide($rdv['visio'] ?? null) : null;
+    if ($visio !== null) {
+        $corps .= '<p style="margin:18px 0 0;"><a href="' . htmlspecialchars($visio, ENT_QUOTES, 'UTF-8') . '" '
+            . 'style="display:inline-block; padding:11px 20px; background:#1a73e8; border-radius:10px; color:#ffffff; '
+            . 'font-size:15px; font-weight:600; text-decoration:none;">🎥 Rejoindre la visio</a></p>';
+        $texte .= "\n\nRejoindre la visio : " . $visio;
+    }
 
     // Mission 85 : un toucher suffit pour ne plus les recevoir, sans se connecter.
     $entetes = [];
@@ -4161,10 +4223,13 @@ switch ($route) {
         $debut = strtotime($creneau['debut']);
         $fin = strtotime($creneau['fin']);
         $typeRdv = typeRdvValide($rdv['type'] ?? null);
-        $entree = static function (string $titre, ?string $contact = null) use ($debut, $fin, $rdvId, $typeRdv): array {
+        // Mission 149 : en visio, le lien du titulaire (celui qui reçoit la demande), joint chez les deux.
+        $lienVisio = $typeRdv === 'visio' ? lienVisioDuCompte((int) $cible['id']) : null;
+        $entree = static function (string $titre, ?string $contact = null) use ($debut, $fin, $rdvId, $typeRdv, $lienVisio): array {
             return [
                 ...($contact !== null ? ['contact' => $contact] : []),
                 ...($typeRdv !== null ? ['type' => $typeRdv] : []),
+                ...visioDuRdv($typeRdv, $lienVisio, false),
                 'id'     => 'tc_rdv_' . $rdvId,
                 'date'   => date('Y-m-d', $debut),
                 'startH' => (int) date('G', $debut), 'startM' => (int) date('i', $debut),
@@ -4178,18 +4243,22 @@ switch ($route) {
             Db::req('UPDATE rdv_creneaux SET retenu = 1 WHERE id = ?', [$creneau['id']]);
 
             // Chacun voit le nom de l'autre dans son agenda (sans balise : texteSur).
+            // Mission 149 : sans lien, la marque visioSansLien chez le titulaire (la cible) seulement.
             elementsPoser([
                 ['compte_id' => (int) $moi['id'], 'type' => 'rdv', 'uid' => 'tc_rdv_' . $rdvId,
                  'contenu' => $entree('RDV ' . texteSur($cible['prenom'] . ' ' . $cible['nom']), ficheContactDe((int) $moi['id'], $cible))],
                 ['compte_id' => (int) $cible['id'], 'type' => 'rdv', 'uid' => 'tc_rdv_' . $rdvId,
-                 'contenu' => $entree('RDV ' . texteSur($moi['prenom'] . ' ' . $moi['nom']), ficheContactDe((int) $cible['id'], $moi))],
+                 'contenu' => $entree('RDV ' . texteSur($moi['prenom'] . ' ' . $moi['nom']), ficheContactDe((int) $cible['id'], $moi)) + visioDuRdv($typeRdv, $lienVisio, true)],
             ]);
 
             messagePoser(
                 $moi, $cible,
                 'Rendez-vous confirmé' . motTypeMessage($typeRdv) . ' : ' . $creneau['libelle'] . ' à '
                     . date('H\\hi', $debut) . '.',
-                $rdvId
+                $rdvId,
+                null, null, null, null, false,
+                // Mission 149 : le lien à part du texte (le texte peut être traduit, pas le lien) ; la page en fait un bouton.
+                $lienVisio !== null ? ['visio' => $lienVisio] : null
             );
             $pdo->commit();
         } catch (Throwable $e) {
@@ -4325,11 +4394,14 @@ switch ($route) {
             $moiNom = texteSur(trim($moi['prenom'] . ' ' . $moi['nom']));
             // Mission 107d : les invités (référence, prénom) restent dans le rendez-vous de chacun : « Je suis malade » les
             // retrouve pour les prévenir (un rendez-vous à plusieurs n'a pas de fiche contact unique).
-            $entree = static function (string $noms, array $avec = []) use ($jour, $heure, $duree, $uid, $typeRdv, $titreDonne, $catDonnee, $lieuDonne): array {
+            // Mission 149 : en visio, le lien de celui qui organise, joint chez tout le monde.
+            $lienVisio = $typeRdv === 'visio' ? lienVisioDuCompte((int) $moi['id']) : null;
+            $entree = static function (string $noms, array $avec = []) use ($jour, $heure, $duree, $uid, $typeRdv, $titreDonne, $catDonnee, $lieuDonne, $lienVisio): array {
                 // Mission 111 : « RDV Michel Martin », « RDV Alice, Chloé : boire un verre ».
                 $titre = 'RDV ' . $noms . ($titreDonne !== null ? ' : ' . $titreDonne : '');
                 return [
                     'invites' => $avec,
+                    ...visioDuRdv($typeRdv, $lienVisio, false),
                     'id'     => $uid,
                     'type'   => $typeRdv,
                     'date'   => $jour,
@@ -4347,6 +4419,8 @@ switch ($route) {
                 'compte_id' => (int) $moi['id'], 'type' => 'rdv', 'uid' => $uid,
                 'contenu'   => $entree(implode(', ', $prenomsInclus), $tous),
             ]];
+            // Mission 149 : sans lien, la marque visioSansLien chez celui qui organise seulement.
+            $ecritures[0]['contenu'] += visioDuRdv($typeRdv, $lienVisio, true);
             foreach ($inclus as $inv) {
                 $autres = array_values(array_filter($prenomsInclus, static fn(string $p): bool => $p !== $inv['prenom']));
                 $avec = array_merge([$personne($moi, texteSur((string) $moi['prenom']))],
@@ -4367,7 +4441,9 @@ switch ($route) {
                 messagePoser(
                     $moi, $inv['compte'],
                     'Rendez-vous confirmé' . motTypeMessage($typeRdv) . ' : ' . $libelle . ' à ' . date('H\hi', $debutTs)
-                        . ', avec ' . implode(', ', array_merge([$moiNom], $autres)) . '.'
+                        . ', avec ' . implode(', ', array_merge([$moiNom], $autres)) . '.',
+                    null, null, null, null, null, false,
+                    $lienVisio !== null ? ['visio' => $lienVisio] : null   // mission 149
                 );
             }
             $pdo->commit();
@@ -4730,10 +4806,13 @@ switch ($route) {
                 [$rdvId, $debutSql, $finSql, $libelle]
             );
 
-            $entree = static function (string $titre, ?string $contact = null) use ($debutTs, $finTs, $rdvId, $typeRdv): array {
+            // Mission 149 : en visio, le lien du titulaire (moi, qui réponds à la demande), joint chez les deux.
+            $lienVisio = $typeRdv === 'visio' ? lienVisioDuCompte((int) $moi['id']) : null;
+            $entree = static function (string $titre, ?string $contact = null) use ($debutTs, $finTs, $rdvId, $typeRdv, $lienVisio): array {
                 return [
                     ...($contact !== null ? ['contact' => $contact] : []),
                     ...($typeRdv !== null ? ['type' => $typeRdv] : []),
+                    ...visioDuRdv($typeRdv, $lienVisio, false),
                     'id'     => 'tc_rdv_' . $rdvId,
                     'date'   => date('Y-m-d', $debutTs),
                     'startH' => (int) date('G', $debutTs), 'startM' => (int) date('i', $debutTs),
@@ -4748,9 +4827,10 @@ switch ($route) {
             if (ficheContactDe((int) $moi['id'], $demandeur) === null) {
                 creerFicheContact($moi, $demandeur);
             }
+            // Mission 149 : sans lien, la marque visioSansLien chez le titulaire (moi) seulement.
             elementsPoser([
                 ['compte_id' => (int) $moi['id'], 'type' => 'rdv', 'uid' => 'tc_rdv_' . $rdvId,
-                 'contenu' => $entree('RDV ' . texteSur($demandeur['prenom'] . ' ' . $demandeur['nom']), ficheContactDe((int) $moi['id'], $demandeur))],
+                 'contenu' => $entree('RDV ' . texteSur($demandeur['prenom'] . ' ' . $demandeur['nom']), ficheContactDe((int) $moi['id'], $demandeur)) + visioDuRdv($typeRdv, $lienVisio, true)],
                 ['compte_id' => (int) $demandeur['id'], 'type' => 'rdv', 'uid' => 'tc_rdv_' . $rdvId,
                  'contenu' => $entree('RDV ' . texteSur($moi['prenom'] . ' ' . $moi['nom']), ficheContactDe((int) $demandeur['id'], $moi))],
             ]);
@@ -4758,7 +4838,9 @@ switch ($route) {
             messagePoser(
                 $moi, $demandeur,
                 'Rendez-vous confirmé' . motTypeMessage($typeRdv) . ' : ' . $libelle . ' à ' . date('H\\hi', $debutTs) . '.',
-                $rdvId
+                $rdvId,
+                null, null, null, null, false,
+                $lienVisio !== null ? ['visio' => $lienVisio] : null   // mission 149
             );
             demandeRdvTraitee($moi, $demandeur, $rdvId);
             $pdo->commit();

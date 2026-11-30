@@ -5715,6 +5715,7 @@ function openEventModal(e) {
 
     </div></div>` : tcLigneVideFiche('lieu')}
     ${tcAvecDuRdv118(e).length ? `<div class="event-detail-row"><svg viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg><div style="flex:1;"><div class="event-detail-label" style="display:flex; justify-content:space-between; align-items:center;">Avec${tcCrayonFiche('contact')}</div><div class="event-detail-value" data-notranslate>${escapeHTML(tcAvecDuRdv118(e).map(function (c) { return c.name || ''; }).filter(Boolean).join(', '))}</div></div></div>` : tcLigneVideFiche('contact')}
+    ${typeof tcLigneVisioFiche === 'function' ? tcLigneVisioFiche(e) : ''}
     ${typeof tcLigneDocumentsFiche === 'function' ? tcLigneDocumentsFiche(e) : ''}
     <div class="event-detail-row"><svg viewBox="0 0 24 24"><path d="M12 1 3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z"/></svg><div><div class="event-detail-label">Confidentialité</div><div class="event-detail-value" style="color:var(--g-green);">✓ Sur votre appareil</div></div></div>
   `;
@@ -7398,6 +7399,8 @@ function tcConversationsAffichables() {
           demandeur: (t.demandeur && typeof t.demandeur === 'object') ? t.demandeur : null,
           // Le type demande (telephone, physique, visio), pour pre-choisir la reponse.
           type: typeof t.type === 'string' ? t.type : '',
+          // Mission 149 : la confirmation d'un rendez-vous en visio porte le lien du titulaire (bouton « Rejoindre la visio »).
+          visio: typeof t.visio === 'string' ? t.visio : '',
           // Une convocation de groupe recue (mission 27b) : de quoi repondre Present / Absent.
           convocation: typeof t.convocation === 'number' ? t.convocation : 0,
           titre: typeof t.titre === 'string' ? t.titre : '',
@@ -7971,7 +7974,7 @@ function openConversation(id, origine) {
             ? `<div onclick="openConvocationDashboard('${escapeHTMLSafe(String(t.convocId)).replace(/'/g, '')}')" style="text-align:center; margin:10px 0; font-size:11.5px; color:var(--g-blue); cursor:pointer; text-decoration:underline;">${escapeHTMLSafe(t.text)} — voir le décompte</div>`
             : `<div style="text-align:center; margin:10px 0; font-size:11.5px; color:var(--text-sec);">${escapeHTMLSafe(t.text)}</div>`)
         // Mission 95 : le texte reçu est affiché comme du texte (échappé, puis les retours à la ligne).
-        : `<div class="conv-msg ${t.from==='me'?'sent':'received'}">${escapeHTMLSafe(t.text).replace(/\n/g,'<br>')}${tcOriginalHTML(t)}<div class="conv-time">${escapeHTMLSafe(t.time)}</div></div>`
+        : `<div class="conv-msg ${t.from==='me'?'sent':'received'}">${escapeHTMLSafe(t.text).replace(/\n/g,'<br>')}${typeof tcBoutonVisioMessage === 'function' ? tcBoutonVisioMessage(t) : ''}${tcOriginalHTML(t)}<div class="conv-time">${escapeHTMLSafe(t.time)}</div></div>`
       ).join('')
     : '<div style="text-align:center; padding:36px 20px; color:var(--text-sec); font-size:12.5px; line-height:1.6;">\u{1F512} Conversation priv\u00e9e.<br>\u00c9cris ton premier message ci-dessous.</div>';
   if (msg.rdvRequest && !msg.rdvHandled) {
@@ -10568,6 +10571,11 @@ function renderSettingsInterne() {
     <div style="background:var(--bg); border:1px solid var(--border); border-radius:12px; overflow:hidden; margin-bottom:16px;">
       <div style="padding:14px 16px; background:var(--bg-soft); font-size:12px; font-weight:600; text-transform:uppercase; color:var(--text-sec);">🏖️ Message d'absence</div>
       <div id="tcAbsenceZone"></div>
+    </div>
+
+    <div style="background:var(--bg); border:1px solid var(--border); border-radius:12px; overflow:hidden; margin-bottom:16px;">
+      <div style="padding:14px 16px; background:var(--bg-soft); font-size:12px; font-weight:600; text-transform:uppercase; color:var(--text-sec);">🎥 Mon lien visio</div>
+      <div id="tcLienVisioZone">${typeof tcLienVisioHTML === 'function' ? tcLienVisioHTML() : ''}</div>
     </div>
 
     <div style="background:var(--bg); border:1px solid var(--border); border-radius:12px; overflow:hidden; margin-bottom:16px;">
@@ -17092,6 +17100,7 @@ function renderChatMessage(m) {
   if (m && m._reponseCreneau) return tcRendreReponseCreneau(m);
   if (m && m._boutonsEnvoi) return tcRendreBoutonsEnvoi(m);
   if (m && m._demande122) return tcRendreDemande122(m);   // mission 122
+  if (m && m._visio149 && typeof tcRendreVisio149 === 'function') return tcRendreVisio149(m);   // mission 149
   // Mission 120 : la réponse d'un contact (bulle verte), et les citations d'un message de Charly.
   if (m.role === 'tiers') return tcRendreTiers120(m);
   if (m.role === 'assistant' && Array.isArray(m._cites) && m._cites.length && !m._citesFaites) return tcRendreAvecCites120(m);
@@ -21298,6 +21307,8 @@ async function charlySendMessage() {
   if (typeof tcRepondreFicheContact === 'function' && tcRepondreFicheContact(text)) return;
   // === « Lequel je mets ? » (délai des rappels) : la valeur de la page, réglée pour de vrai (mission 60) ===
   if (typeof tcRepondreReglage === 'function' && await tcRepondreReglage(text)) return;
+  // === « C'est quoi le lien de la visio avec Hugo ? », « Change mon lien visio » (mission 149) ===
+  if (typeof tcRepondreLienVisio149 === 'function' && tcRepondreLienVisio149(text)) return;
 
   // === « sans Hugo », « juste avec Gaëlle » : la personne sort du rendez-vous à plusieurs, Charly relit qui reste (mission 61) ===
   if (typeof tcRetirerDuGroupe === 'function' && await tcRetirerDuGroupe(text)) return;
@@ -40369,6 +40380,249 @@ function tcRendreAbsence() {
     + '</div>';
 }
 
+/* ══════════════════════════════════════════════════════════════
+   MON LIEN VISIO (mission 149, Charles, 30/11)
+
+   Chacun peut coller une fois son lien visio habituel (Meet, Zoom,
+   Teams, WhatsApp ou autre) ; c'est facultatif. Le réglage
+   tc_lien_visio voyage comme les autres et le serveur le lit : quand
+   un rendez-vous en visio est confirmé, il joint le lien du titulaire
+   (celui qui reçoit) au rendez-vous des deux côtés (e.visio) et à la
+   confirmation (t.visio). La fiche, la confirmation et le rappel ont
+   alors « Rejoindre la visio ». Seulement une adresse https ordinaire,
+   même règle que le serveur (lienVisioValide).
+   ══════════════════════════════════════════════════════════════ */
+
+const TC_LIEN_VISIO_CLE = 'tc_lien_visio';
+/* La proposition d'ajouter son lien n'est faite qu'une fois (réglage de compte, comme le lien). */
+const TC_LIEN_VISIO_PROPOSE_CLE = 'tc_lien_visio_propose';
+
+/** Le lien nettoyé s'il est une adresse https ordinaire (un nom de site, rien d'exécutable), sinon ''. */
+function tcLienVisioValide(v) {
+  if (typeof v !== 'string') return '';
+  const s = v.trim();
+  if (!s || s.length > 500 || /[\s"'<>`\\\u0000-\u001f\u007f]/.test(s) || !/^https:\/\/[^\/?#]+([\/?#].*)?$/i.test(s)) return '';
+  let u = null;
+  try { u = new URL(s); } catch (e) { return ''; }
+  if (u.protocol !== 'https:' || u.username || u.password) return '';
+  const hote = s.replace(/^https:\/\//i, '').split(/[\/?#]/)[0].replace(/:\d{1,5}$/, '');
+  if (!/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/i.test(hote)) return '';
+  return s;
+}
+
+/** Mon lien visio, ou ''. */
+function tcLienVisio() {
+  try { return tcLienVisioValide(localStorage.getItem(TC_LIEN_VISIO_CLE) || ''); } catch (e) { return ''; }
+}
+
+/** Enregistre le lien (texte vide : le retire). true si c'est fait ; false si le lien n'est pas valable (rien ne change). */
+function tcDefinirLienVisio(texte) {
+  const brut = String(texte || '').trim();
+  const lien = tcLienVisioValide(brut);
+  if (brut && !lien) return false;
+  try {
+    if (lien) localStorage.setItem(TC_LIEN_VISIO_CLE, lien);
+    else localStorage.removeItem(TC_LIEN_VISIO_CLE);
+  } catch (e) { return false; }
+  if (typeof tcSyncTour === 'function') tcSyncTour();
+  return true;
+}
+
+/** Le contenu de la rubrique « Mon lien visio » des Paramètres. */
+function tcLienVisioHTML() {
+  const lien = tcLienVisio();
+  const champ = 'width:100%; padding:10px; border:1.5px solid var(--border); border-radius:10px; font-size:12.5px; font-family:inherit; box-sizing:border-box;';
+  return '<div style="padding:14px 16px; font-size:11px; color:var(--text-sec); line-height:1.5;">Colle ici le lien de ta visio habituelle (Meet, Zoom, Teams, WhatsApp ou autre). C’est facultatif. Quand un rendez-vous en visio est confirmé avec toi, TimeCool donne ce lien tout seul à l’autre personne, et à elle seulement.</div>'
+    + '<div style="padding:0 16px 14px;">'
+    +   '<input type="url" id="tcLienVisioChamp" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://meet.google.com/…" value="' + escapeHTMLSafe(lien) + '" style="' + champ + '">'
+    +   '<div id="tcLienVisioEtat" style="font-size:11px; margin-top:6px; color:var(--text-sec);">'
+    +     (lien ? '✓ Ton lien est enregistré.' : 'Pas de lien pour l’instant : tes rendez-vous en visio restent « En visio », sans lien.') + '</div>'
+    +   '<div style="display:flex; gap:8px; margin-top:10px;">'
+    +     '<button onclick="tcEnregistrerLienVisio()" style="flex:1; padding:10px; background:var(--g-blue); color:#fff; border:none; border-radius:10px; font-size:13px; font-weight:600; cursor:pointer;">Enregistrer</button>'
+    +     (lien ? '<button onclick="tcRetirerLienVisio()" style="flex:1; padding:10px; background:var(--bg); color:var(--text); border:1.5px solid var(--border); border-radius:10px; font-size:13px; font-weight:600; cursor:pointer;">Retirer</button>' : '')
+    +   '</div>'
+    + '</div>';
+}
+
+function tcRendreLienVisio() {
+  const zone = document.getElementById('tcLienVisioZone');
+  if (zone) zone.innerHTML = tcLienVisioHTML();
+}
+
+/** Une phrase sous le champ, sans redessiner (le lien tapé reste là pour être corrigé). */
+function tcEtatLienVisio(texte, erreur) {
+  const e = document.getElementById('tcLienVisioEtat');
+  if (!e) return;
+  e.textContent = texte;
+  e.style.color = erreur ? 'var(--g-red)' : 'var(--text-sec)';
+}
+
+function tcEnregistrerLienVisio() {
+  const c = document.getElementById('tcLienVisioChamp');
+  const brut = String(c ? c.value : '').trim();
+  if (!brut) { tcEtatLienVisio('Colle d’abord ton lien : il commence par https://', true); return; }
+  if (!tcDefinirLienVisio(brut)) {
+    tcEtatLienVisio('Ce lien ne marche pas. Il doit commencer par https:// : copie-le depuis Meet, Zoom, Teams ou WhatsApp.', true);
+    return;
+  }
+  tcRendreLienVisio();
+  showToast('🎥 Lien visio enregistré');
+}
+
+function tcRetirerLienVisio() {
+  tcDefinirLienVisio('');
+  tcRendreLienVisio();
+  showToast('🎥 Lien visio retiré');
+}
+
+/** Les Paramètres, sur « Mon lien visio » (depuis la fiche d'un rendez-vous ou Charly). */
+function tcOuvrirReglageLienVisio() {
+  try { if (typeof closeEventModal === 'function') closeEventModal(); } catch (e) {}
+  navigate('settings');
+  setTimeout(function () {
+    const z = document.getElementById('tcLienVisioZone');
+    if (z && z.scrollIntoView) z.scrollIntoView({ block: 'center' });
+  }, 150);
+}
+
+/** « Rejoindre la visio » : le lien s'ouvre (Meet, Zoom, Teams, WhatsApp le prennent sur le téléphone). */
+function tcRejoindreVisio(lien) {
+  const l = tcLienVisioValide(lien);
+  if (!l) return;
+  if (typeof tcOuvrirAilleurs === 'function') tcOuvrirAilleurs(l);
+  else window.open(l, '_blank');
+}
+
+/** Le bouton « Rejoindre la visio », ou '' si le lien n'est pas valable. */
+function tcBoutonVisioHTML(lien) {
+  const l = tcLienVisioValide(lien);
+  if (!l) return '';
+  return '<button class="tc-rejoindre-visio" data-lien="' + escapeHTMLSafe(l) + '" onclick="tcRejoindreVisio(this.getAttribute(\'data-lien\'))"'
+    + ' style="padding:9px 16px; background:var(--g-blue); color:#fff; border:none; border-radius:10px; font-size:13px; font-weight:600; cursor:pointer;">🎥 Rejoindre la visio</button>';
+}
+
+/** Sous un message de confirmation qui porte le lien : le bouton. */
+function tcBoutonVisioMessage(t) {
+  const b = t && t.visio ? tcBoutonVisioHTML(t.visio) : '';
+  return b ? '<div style="margin-top:8px;">' + b + '</div>' : '';
+}
+
+/* La fiche dont la proposition est montrée en ce moment : un redessin de la même fiche la garde. */
+let _tcVisioProposeeIci = null;
+
+/** Une seule fois pour le compte : true si la proposition peut être montrée sur cette fiche. */
+function tcProposerLienVisioUneFois(id) {
+  if (_tcVisioProposeeIci !== null && _tcVisioProposeeIci === id) return true;
+  let deja = false;
+  try { deja = localStorage.getItem(TC_LIEN_VISIO_PROPOSE_CLE) === '1'; } catch (e) { deja = true; }
+  if (deja) return false;
+  try { localStorage.setItem(TC_LIEN_VISIO_PROPOSE_CLE, '1'); } catch (e) {}
+  _tcVisioProposeeIci = id;
+  return true;
+}
+
+/**
+ * La ligne « Visio » de la fiche d'un rendez-vous en visio : le lien et « Rejoindre la visio ». Sans lien, chez le titulaire
+ * (e.visioSansLien) qui n'en a pas encore : une fois, la proposition d'ajouter le sien. Sinon rien, comme avant.
+ */
+function tcLigneVisioFiche(e) {
+  if (!e || tcTypeRdvValide(e.type) !== 'visio') return '';
+  const icone = '<svg viewBox="0 0 24 24"><path d="M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z"/></svg>';
+  const lien = tcLienVisioValide(e.visio);
+  if (lien) {
+    return '<div class="event-detail-row" id="emVisio">' + icone + '<div style="flex:1; min-width:0;">'
+      + '<div class="event-detail-label">Visio</div>'
+      + '<div class="event-detail-value" data-notranslate style="font-size:12px; color:var(--text-sec); overflow-wrap:anywhere;">' + escapeHTMLSafe(lien) + '</div>'
+      + '<div style="margin-top:10px;">' + tcBoutonVisioHTML(lien) + '</div></div></div>';
+  }
+  if (e.visioSansLien === true && !tcLienVisio() && tcProposerLienVisioUneFois(e.id || '')) {
+    return '<div class="event-detail-row" id="emVisio">' + icone + '<div style="flex:1; min-width:0;">'
+      + '<div class="event-detail-label">Visio</div>'
+      + '<div style="font-size:12px; color:var(--text-sec); line-height:1.5;">Tu n’as pas encore de lien visio. Ajoute-le une fois : TimeCool le donnera tout seul à l’autre personne, pour tes prochains rendez-vous en visio.</div>'
+      + '<button onclick="tcOuvrirReglageLienVisio()" style="margin-top:10px; padding:9px 16px; background:#fff; color:var(--g-blue); border:1.5px solid var(--g-blue); border-radius:10px; font-size:13px; font-weight:600; cursor:pointer;">➕ Ajouter mon lien visio</button>'
+      + '</div></div>';
+  }
+  return '';
+}
+
+/**
+ * Charly : « C'est quoi le lien de la visio avec Hugo ? », « Quel est mon lien visio ? », « Change mon lien visio » (avec ou
+ * sans le lien ; sans, le lien collé juste après suffit). true si la réponse est donnée ; false sinon (le message suit son chemin).
+ */
+function tcRepondreLienVisio149(text) {
+  const brut = String(text || '').trim();
+  if (!brut || brut.length > 600) return false;
+  const url = (brut.match(/https?:\/\/\S+/i) || [''])[0].replace(/[.,;!?»)]+$/, '');
+  const norm = tcClasseNormaliser(brut.replace(/https?:\/\/\S+/gi, ' '));
+  const dire = function (contenu, extra) {
+    tcPousserMessageUtilisateur(text);
+    charlyIA.history.push(Object.assign({ role: 'assistant', nature: 'reponse', content: contenu }, extra || {}));
+    renderCharlyChat();
+    return true;
+  };
+  const enregistrer = function () {
+    if (!tcDefinirLienVisio(url)) return dire('Ce lien ne marche pas : il doit commencer par https://. Copie-le depuis Meet, Zoom, Teams ou WhatsApp, puis colle-le ici.', { _visio149: { reglage: true, attend: true } });
+    if (typeof currentPage !== 'undefined' && currentPage === 'settings' && typeof renderSettings === 'function') renderSettings();
+    return dire('C’est fait : ton lien visio est enregistré. TimeCool le donnera tout seul à l’autre personne, pour tes prochains rendez-vous en visio.', { _visio149: { lien: tcLienVisio(), monLien: true } });
+  };
+  // Le lien collé seul, juste après « Colle ton nouveau lien ».
+  const der = charlyIA.history.length ? charlyIA.history[charlyIA.history.length - 1] : null;
+  if (url && !norm && der && der.role === 'assistant' && der._visio149 && der._visio149.attend) return enregistrer();
+  if (!/(^|\s)(lien|liens|url|adresse)(\s|$)/.test(norm) || !/(^|\s)(visio|visios|visioconference|video|meet|zoom|teams)(\s|$)/.test(norm)) return false;
+  const mon = /(^|\s)(mon|ma|mes)(\s|$)/.test(norm);
+  const retirer = /(^|\s)(retire|retirer|supprime|supprimer|efface|effacer|enleve|enlever)(\s|$)/.test(norm);
+  const changer = retirer || /(^|\s)(change|changer|changes|modifie|modifier|mets|met|mettre|remplace|remplacer|ajoute|ajouter|enregistre|enregistrer|nouveau|nouvel|note|noter|voici|voila)(\s|$)/.test(norm);
+  if (changer && (mon || url)) {
+    if (url) return enregistrer();
+    if (retirer) {
+      tcDefinirLienVisio('');
+      if (typeof currentPage !== 'undefined' && currentPage === 'settings' && typeof renderSettings === 'function') renderSettings();
+      return dire('C’est fait : tu n’as plus de lien visio. Tes prochains rendez-vous en visio resteront « En visio », sans lien.');
+    }
+    return dire('D’accord. Colle ton nouveau lien ici (il commence par https://), ou ouvre « Mon lien visio » dans les Paramètres.', { _visio149: { reglage: true, attend: true } });
+  }
+  // La personne : le mot (ou les deux mots) après « avec ».
+  const avec = norm.match(/(^|\s)avec ([a-z][a-z0-9-]*(?: [a-z][a-z0-9-]*)?)/);
+  const nom = avec ? avec[2].replace(/ (demain|aujourd|hui|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|cette|ce|la|le|prochaine|prochain|stp|svp)$/, '') : '';
+  if (!nom) {
+    if (!mon) return false;
+    const l = tcLienVisio();
+    return l
+      ? dire('Ton lien visio est enregistré. TimeCool le donne tout seul à l’autre personne de tes rendez-vous en visio confirmés.', { _visio149: { lien: l, monLien: true } })
+      : dire('Tu n’as pas encore de lien visio. Ajoute-le dans les Paramètres, « Mon lien visio », ou dis-moi « change mon lien visio » avec le lien.', { _visio149: { reglage: true } });
+  }
+  const tous = (typeof tcRdvAvecPersonne === 'function') ? tcRdvAvecPersonne(nom) : [];
+  const visios = tous.filter(function (e) { return tcTypeRdvValide(e.type) === 'visio'; });
+  // Le nom tel qu'il a été tapé (« Gaëlle », pas « gaelle »), avec une majuscule.
+  const motsNom = nom.split(' ');
+  const qui = (brut.split(/[\s?!.,;:«»"]+/).filter(function (w) { return w && motsNom.indexOf(tcClasseNormaliser(w)) > -1; }).join(' ') || nom)
+    .split(' ').map(function (w) { return w.charAt(0).toUpperCase() + w.slice(1); }).join(' ');
+  const quand = function (e) { return '« ' + e.title + ' », ' + tcFormaterDateHumaine(e.date).toLowerCase() + ' (' + tcFormaterHeure(e) + ')'; };
+  if (!visios.length) {
+    return dire(tous.length
+      ? 'Ton prochain rendez-vous avec ' + qui + ', ' + quand(tous[0]) + ', n’est pas en visio : il n’a pas de lien.'
+      : 'Je ne vois pas de rendez-vous en visio à venir avec ' + qui + '.');
+  }
+  const e = visios[0];
+  const lien = tcLienVisioValide(e.visio);
+  if (lien) return dire('Le lien de ta visio avec ' + qui + ', ' + quand(e) + ' : touche « Rejoindre la visio ».', { _visio149: { lien: lien } });
+  if (e.visioSansLien === true) {
+    return dire('Ta visio avec ' + qui + ', ' + quand(e) + ', n’a pas de lien : tu n’avais pas encore donné le tien. Ajoute-le dans les Paramètres, « Mon lien visio » : il sera donné tout seul pour tes prochaines visios.', { _visio149: { reglage: true } });
+  }
+  return dire('Ta visio avec ' + qui + ', ' + quand(e) + ', n’a pas de lien : ' + qui + ' n’en a pas donné. Tu peux le lui demander dans la messagerie.');
+}
+
+/** La bulle de Charly avec « Rejoindre la visio » (et le lien, non traduit) ou « Ouvrir Mon lien visio ». */
+function tcRendreVisio149(m) {
+  const v = m._visio149 || {};
+  const lien = tcLienVisioValide(v.lien || '');
+  let bas = '';
+  if (lien) bas += '<div data-notranslate style="margin-top:6px; font-size:12px; color:var(--text-sec); overflow-wrap:anywhere;">' + escapeHTMLSafe(lien) + '</div>'
+    + (v.monLien ? '' : '<div style="margin-top:8px;">' + tcBoutonVisioHTML(lien) + '</div>');
+  if (v.reglage) bas += '<div style="margin-top:8px;"><button onclick="tcOuvrirReglageLienVisio()" style="padding:9px 16px; background:#fff; color:var(--g-blue); border:1.5px solid var(--g-blue); border-radius:10px; font-size:13px; font-weight:600; cursor:pointer;">⚙️ Ouvrir « Mon lien visio »</button></div>';
+  return tcBulleCharly(escapeHTML(String(m.content || '')).replace(/\n/g, '<br>') + bas);
+}
+
 /** La cle de rangement d'un modele : tc_msg_annule_vous, par exemple. */
 function tcCleModele(action, forme) {
   return 'tc_msg_' + action + '_' + forme;
@@ -45397,7 +45651,8 @@ async function scheduleNativeNotification(ev) {
         return {
           id: baseId + idx,
           title: '⏰ TimeCool — Rappel',
-          body: `${ev.title} \u2014 ${tcLibelleRappel(t).toLowerCase()}`,
+          // Mission 149 : un rendez-vous en visio avec lien le dit (\u00ab Rejoindre la visio \u00bb est dans sa fiche).
+          body: `${ev.title} \u2014 ${tcLibelleRappel(t).toLowerCase()}` + (ev.type === 'visio' && typeof tcLienVisioValide === 'function' && tcLienVisioValide(ev.visio) ? ' \u00b7 \ud83c\udfa5 Rejoindre la visio : ouvre le rendez-vous.' : ''),
           schedule: { at: scheduleAt },
           sound: 'default',
           smallIcon: 'ic_notification',

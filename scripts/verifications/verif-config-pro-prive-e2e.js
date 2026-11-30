@@ -17,7 +17,8 @@ verifie('le serveur ne lit jamais tc_config_pro', api.indexOf('tc_config_pro') <
 const lectures = [];
 let i = -1;
 while ((i = api.indexOf('FROM elements', i + 1)) > -1) lectures.push(api.slice(i, i + 420));
-const CLES_LUES = ['tc_rdv_validation', 'timecool_disponibilites', 'tc_rappel_email', 'tc_rappel_delai', 'tc_absence'];
+// Mission 149 : tc_lien_visio (le lien visio du titulaire, joint à un rendez-vous en visio confirmé).
+const CLES_LUES = ['tc_rdv_validation', 'timecool_disponibilites', 'tc_rappel_email', 'tc_rappel_delai', 'tc_absence', 'tc_lien_visio'];
 const sansType = lectures.filter((q) => !/\btype\s*=\s*["'?]/.test(q.split(/\);|\]\s*\)/)[0]));
 verifie('une seule lecture sans type : GET /sync, du compte connecté seulement', sansType.length === 1 && /WHERE compte_id = \? AND version > \?/.test(sansType[0]) && /\[\$compte\['id'\], \$depuis\]/.test(sansType[0]), sansType.map((q) => q.slice(0, 160)).join(' || '));
 const reglages = lectures.filter((q) => /type\s*=\s*["']reglage["']/.test(q.split(/\);|\]\s*\)/)[0]));

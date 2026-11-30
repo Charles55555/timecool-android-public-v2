@@ -4181,3 +4181,35 @@ Charles, 22/11 (soir), sur son téléphone : dans la fiche d'un rendez-vous d'ex
   - après la démonstration, « Y aller » marche comme avant ;
   - rouge sur la page d'avant.
 - Dans la même suite, l'horloge de la page part maintenant du dimanche 22/11 17h20. Avant, le contrôle « Sophie prévenue du retard » dépendait de l'heure de la vérification : il était rouge à 22h, même sur la page d'avant.
+
+## 30/11/2026 — Mission 149 : « Mon lien visio » (CODEUR)
+
+Charles, 30/11 : « En visio » n'était qu'une étiquette, aucun lien n'était donné. Maintenant, chacun peut coller une fois son lien visio habituel, et TimeCool le donne tout seul.
+- Paramètres, nouvelle rubrique « 🎥 Mon lien visio », entre « Message d'absence » et « Notifications ».
+  - Un champ, « Enregistrer », et « Retirer » quand un lien est enregistré. C'est facultatif.
+  - Réglage de compte tc_lien_visio : il voyage comme les autres réglages, et le serveur le lit.
+  - Seulement une adresse https ordinaire : un nom de site, ni javascript:, ni data:, ni http, ni espace, ni guillemet, ni identifiant. La même règle dans la page (tcLienVisioValide) et sur le serveur (lienVisioValide).
+  - Un lien refusé reste dans le champ pour être corrigé : « Ce lien ne marche pas. Il doit commencer par https:// … ».
+- Serveur : quand un rendez-vous en visio est confirmé, le lien du titulaire (celui qui reçoit) est joint.
+  - Trois endroits : /rdv/choisir (le titulaire est la personne demandée), /rdv/proposer-creneau (celui qui répond), /rdv/groupe/confirmer (celui qui organise).
+  - Il va dans le rendez-vous des deux côtés (champ visio) et dans la confirmation de la messagerie (champ visio, à part du texte : le texte peut être traduit, pas le lien).
+  - Le texte de la confirmation ne change pas.
+  - Sans lien, rien ne change. Le titulaire reçoit seulement la marque visioSansLien.
+  - Le rappel par e-mail d'un rendez-vous en visio avec lien a le bouton « 🎥 Rejoindre la visio » et le lien dans la version texte.
+  - Le lien est joint au moment de la confirmation : un lien changé ensuite vaut pour les rendez-vous suivants.
+- Page :
+  - La fiche d'un rendez-vous en visio avec lien a une ligne « Visio » : le lien et « 🎥 Rejoindre la visio » (tcOuvrirAilleurs).
+  - La confirmation de la messagerie a le même bouton.
+  - La notification de rappel du téléphone ajoute « 🎥 Rejoindre la visio : ouvre le rendez-vous. ».
+  - Chez le titulaire sans lien, la fiche propose une seule fois « Tu n'as pas encore de lien visio… » avec « ➕ Ajouter mon lien visio », qui ouvre les Paramètres. Marque tc_lien_visio_propose.
+- Charly (tcRepondreLienVisio149, sans le modèle) :
+  - « C'est quoi le lien de la visio avec Hugo ? » : le rendez-vous et « Rejoindre la visio » ; ou « n'est pas en visio », « je ne vois pas… », ou « n'a pas de lien ».
+  - « Quel est mon lien visio ? ».
+  - « Change mon lien visio » : avec le lien dans la phrase, ou collé juste après. « Retire mon lien visio ».
+  - « C'est en visio ou en vrai avec Hugo ? » garde sa réponse d'avant.
+- Les rendez-vous par téléphone et en personne ne changent pas.
+- Le lien n'est montré qu'aux personnes du rendez-vous. Le réglage ne descend jamais chez un autre compte.
+- Suites :
+  - verif-lien-visio : 39 vérifications (page, Chrome), rouge sur la page d'avant.
+  - verif-lien-visio-e2e : 26 vérifications (la règle et le rappel par le vrai code php ; les trois confirmations contre l'API locale ; jamais à un autre compte), rouge sur l'API d'avant.
+  - verif-config-pro-prive-e2e : tc_lien_visio entre dans la liste des réglages que le serveur a le droit de lire.
