@@ -4230,3 +4230,19 @@ Charles, 30/11 : « En visio » n'était qu'une étiquette, aucun lien n'était 
 - Le serveur a une nouvelle route, GET /admin/petite-ia, réservée à l'administrateur (403 sinon). Elle répond « pas branchée » avec un compteur à zéro, sans base, sans clé, sans écriture. Le bloc n'est dessiné qu'après cette réponse : un compte qui n'est pas administrateur ne voit rien, même s'il a ouvert la page par le code PIN.
 - Aucune clé ni adresse à l'écran, aucun champ pour en saisir. Rien d'autre ne change dans la page administrateur, ni dans Charly.
 - verif-petite-ia : 29 vérifications sur le code, plus 3 contre l'API (sans session 401, compte ordinaire 403). La suite est rouge sur 6c56050.
+
+## 01/12/2026 — Mission 151 : Charly IA, une seule ligne de pastilles (CODEUR)
+
+- Constat de Charles, sur une capture : les pastilles de la page Charly IA tenaient sur deux lignes, avec une barre de défilement. « C'est un peu le fouillis, pas assez clair. » Son choix (« 3 ») : une seule ligne, le reste derrière « Plus ».
+- Il n'y a plus qu'une ligne, sans barre de défilement, quelle que soit la largeur. On y voit les premières pastilles qui tiennent en entier, dans l'ordre d'avant, puis « ⋯ Plus » au bout de la ligne, seulement s'il en reste. À 360 px : 1 pastille, puis Plus. À 768 : 4, puis Plus. À 1280 : 6, puis Plus. À 1920 : les 9, sans Plus.
+- « ⋯ Plus » ouvre un panneau au centre de l'écran, comme les autres panneaux. Il contient toutes les autres pastilles, chacune avec son icône, son libellé et sa couleur.
+  - Toucher une ligne du panneau le ferme, puis touche la pastille elle-même : c'est le même geste qu'avant, avec la même bulle et la même réponse.
+  - La croix et le fond ferment le panneau sans rien lancer.
+- La ligne se range à trois moments : quand la page s'ouvre (on observe la classe de la page), quand sa largeur change (ResizeObserver), et quand un libellé change, par exemple avec la traduction.
+- Le mot « Plus » est écrit à l'avance dans les 17 langues du sélecteur (data-notranslate). La traduction automatique n'y touche pas.
+- Rien d'autre ne change : ni les libellés, ni l'ordre, ni les gestes, ni la phrase d'aide, ni la démonstration.
+  - Dans le code, la 2e ligne d'avant garde ses 5 boutons, mais elle est cachée. Au démarrage, ses boutons rejoignent la 1re ligne, juste avant « ⋯ Plus ».
+  - La bulle du bouton du haut (mission 118) les retrouve comme avant.
+- Vérifications :
+  - verif-pastilles-une-ligne : 54 vérifications, à 360, 768, 1280 et 1920 px. Elle est rouge sur la page d'avant.
+  - verif-boutons-charly : la vérification « deux lignes qui défilent » devient « une seule ligne, la 2e cachée ».

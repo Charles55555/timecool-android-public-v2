@@ -196,6 +196,8 @@ lancer verif-charly-jamais-inventer "$PAGE"
 lancer verif-deconnexion "$PAGE"
 lancer verif-accents-accueil "$PAGE"
 lancer verif-boutons-charly "$PAGE"
+# Mission 151 : page Charly IA, une seule ligne de pastilles, le reste derrière « ⋯ Plus ».
+lancer verif-pastilles-une-ligne "$PAGE"
 lancer verif-questionnaire-malade "$PAGE"
 lancer verif-malade-jour146 "$PAGE"
 lancer verif-saisie-charly "$PAGE"

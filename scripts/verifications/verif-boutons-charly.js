@@ -31,7 +31,9 @@ const style1 = l1 ? (l1[0].match(/<button[^>]*style="([^"]*)"/) || [])[1] : '';
 const styles2 = boutons.map((b) => (b.match(/style="([^"]*)"/) || [])[1] || '');
 const forme = (s) => s.replace(/background:[^;]*;|color:[^;]*;|border:1px solid [^;]*;/g, '').replace(/\s+/g, ' ').trim();
 verifie('meme forme que la 1re ligne (pilules : padding, rayon, taille, graisse), seules les couleurs changent', !!style1 && styles2.every((s) => forme(s) === forme(style1)), forme(style1));
-verifie('les deux lignes defilent a l horizontale et ne font qu un bloc blanc (le trait est sous la 2e)', /overflow-x:auto/.test(l1[0]) && /overflow-x:auto/.test(l2[0]) && !/border-bottom/.test(l1[0].split('>')[0]) && /border-bottom:1px solid var\(--border\)/.test(l2[0].split('>')[0]));
+// Mission 151 (Charles, 01/12) : une seule ligne, sans défilement, le trait dessous ; la 2e ligne garde ses boutons dans le code,
+// cachée : ils rejoignent la 1re au démarrage (verif-pastilles-une-ligne joue la page).
+verifie('mission 151 : une seule ligne sans défilement (le trait est sous elle), la 2e cachée', /overflow:hidden;/.test(l1[0].split('>')[0]) && !/overflow-x:auto/.test(l1[0].split('>')[0]) && /border-bottom:1px solid var\(--border\)/.test(l1[0].split('>')[0]) && l2[0].split('>')[0] === '<div id="charlyQuickActions2" style="display:none;"');
 
 titre('2. (mission 93) charlyQuickAction : une phrase d exemple, mot pour mot, sans bulle de l utilisateur ni questionnaire');
 const appels = [];

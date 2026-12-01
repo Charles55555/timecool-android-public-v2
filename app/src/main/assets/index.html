@@ -1895,14 +1895,18 @@ if (window.pdfjsLib) {
   </div>
   <!-- Quick action buttons -->
   <div id="charlyQuickIntro" style="padding:8px 14px 0; background:#fff; font-size:11.5px; color:var(--text-sec);">Touche l'option qui correspond à ton besoin : Charly te guide.</div>
-  <div id="charlyQuickActions" style="display:flex; gap:6px; padding:10px 12px 0; background:#fff; overflow-x:auto; -webkit-overflow-scrolling:touch;">
+  <div id="charlyQuickActions" style="display:flex; gap:6px; padding:10px 12px; background:#fff; border-bottom:1px solid var(--border); overflow:hidden;">
+    <!-- Mission 151 (Charles, 01/12 : « c'est un peu le fouillis ») : UNE seule ligne, sans barre de défilement. Les pastilles qui
+         tiennent en entier, dans l'ordre, puis « ⋯ Plus » qui ouvre les autres dans un panneau (tcRangerPastilles151). -->
     <button onclick="charlyQuickAction('agenda')" style="flex-shrink:0; padding:8px 12px; background:#e8f0fe; color:var(--g-blue); border:1px solid #c8d7ee; border-radius:18px; font-size:12px; font-weight:600; cursor:pointer; white-space:nowrap;">📅 Créer mon agenda</button>
     <button onclick="charlyQuickAction('rdv')" style="flex-shrink:0; padding:8px 12px; background:#e6f4ea; color:var(--g-green); border:1px solid #b9e1c4; border-radius:18px; font-size:12px; font-weight:600; cursor:pointer; white-space:nowrap;">➕ Créer un nouveau rdv</button>
     <button onclick="charlyQuickAction('impprevu')" style="flex-shrink:0; padding:8px 12px; background:#fce8e6; color:var(--g-red); border:1px solid #f5b8b3; border-radius:18px; font-size:12px; font-weight:600; cursor:pointer; white-space:nowrap;">⚡ Gérer un imprévu</button>
     <button onclick="charlyQuickAction('retard')" style="flex-shrink:0; padding:8px 12px; background:#fff4e0; color:#8a6500; border:1px solid #fbd784; border-radius:18px; font-size:12px; font-weight:600; cursor:pointer; white-space:nowrap;">⏰ Prévenir d'un retard</button>
+    <button id="charlyPlus151" onclick="tcOuvrirPlus151()" aria-haspopup="dialog" style="flex-shrink:0; padding:8px 12px; background:#f1f3f4; color:var(--text); border:1px solid var(--border); border-radius:18px; font-size:12px; font-weight:600; cursor:pointer; white-space:nowrap; margin-left:auto;"><span data-notranslate>⋯</span> <span id="charlyPlusMot151" data-notranslate>Plus</span></button>
   </div>
-  <!-- 2e ligne (mission 22, vitrine) : chaque bouton lance un parcours existant -->
-  <div id="charlyQuickActions2" style="display:flex; gap:6px; padding:8px 12px 10px; background:#fff; border-bottom:1px solid var(--border); overflow-x:auto; -webkit-overflow-scrolling:touch;">
+  <!-- 2e ligne (mission 22, vitrine) : chaque bouton lance un parcours existant. Mission 151 : ses boutons rejoignent la ligne
+       du haut au démarrage (avant « ⋯ Plus »), cette ligne reste vide et cachée. -->
+  <div id="charlyQuickActions2" style="display:none;">
     <button onclick="charlyQuickAction('groupe')" style="flex-shrink:0; padding:8px 12px; background:#e8f0fe; color:var(--g-blue); border:1px solid #c8d7ee; border-radius:18px; font-size:12px; font-weight:600; cursor:pointer; white-space:nowrap;">👥 Rendez-vous à plusieurs</button>
     <button onclick="charlyQuickAction('malade')" style="flex-shrink:0; padding:8px 12px; background:#fce8e6; color:var(--g-red); border:1px solid #f5b8b3; border-radius:18px; font-size:12px; font-weight:600; cursor:pointer; white-space:nowrap;">🤒 Je suis malade, décale tout</button>
     <button onclick="charlyQuickAction('libre')" style="flex-shrink:0; padding:8px 12px; background:#e6f4ea; color:var(--g-green); border:1px solid #b9e1c4; border-radius:18px; font-size:12px; font-weight:600; cursor:pointer; white-space:nowrap;">🕐 Quand suis-je libre ?</button>
@@ -17137,6 +17141,124 @@ function tcBulleBoutonHaut118(action) {
   if (action === 'photo' || action === 'agenda') renderCharlyChat();
 }
 // ===== fin mission 118 =====
+
+/* ═══ Mission 151 (Charles, 01/12 : « c'est un peu le fouillis, pas assez clair ») ═══
+   Page Charly IA : une seule ligne de pastilles, sans barre de défilement, quelle que soit la largeur. Les pastilles qui
+   tiennent en entier, dans l'ordre d'avant (ligne 1 puis ligne 2), puis « ⋯ Plus » en bout de ligne, qui ouvre les autres
+   dans un panneau centré. Toucher une ligne du panneau ferme le panneau et touche la pastille elle-même : exactement le même
+   geste qu'avant. Rien d'autre ne change : ni les libellés, ni l'ordre, ni ce que fait chaque pastille. */
+const TC_PLUS_151 = { fr: 'Plus', en: 'More', es: 'Más', de: 'Mehr', it: 'Altro', pt: 'Mais', cs: 'Více', da: 'Mere', el: 'Περισσότερα',
+  hu: 'Több', nl: 'Meer', no: 'Mer', pl: 'Więcej', ro: 'Mai mult', ru: 'Ещё', fi: 'Lisää', sv: 'Mer' };
+let _tcPlusPanneau151 = null;
+
+/** Le mot « Plus » dans la langue de l'appli (le français si la langue n'est pas connue). */
+function tcMotPlus151() {
+  const l = typeof tcLangueCourante === 'function' ? tcLangueCourante() : 'fr';
+  return TC_PLUS_151[l] || TC_PLUS_151.fr;
+}
+
+/** Les pastilles, dans l'ordre (sans « ⋯ Plus »). La 2e ligne d'avant rejoint la 1re, juste avant « ⋯ Plus ». */
+function tcPastilles151() {
+  const l1 = document.getElementById('charlyQuickActions');
+  const plus = document.getElementById('charlyPlus151');
+  if (!l1 || !plus) return [];
+  const l2 = document.getElementById('charlyQuickActions2');
+  if (l2) Array.prototype.slice.call(l2.querySelectorAll('button')).forEach(function (b) { l1.insertBefore(b, plus); });
+  return Array.prototype.filter.call(l1.children, function (b) { return b.tagName === 'BUTTON' && b !== plus; });
+}
+
+/** Montre les pastilles qui tiennent en entier sur la ligne ; « ⋯ Plus » seulement s'il en reste. */
+function tcRangerPastilles151() {
+  const l1 = document.getElementById('charlyQuickActions');
+  const plus = document.getElementById('charlyPlus151');
+  if (!l1 || !plus) return;
+  const pastilles = tcPastilles151();
+  const mot = document.getElementById('charlyPlusMot151');
+  if (mot && mot.textContent !== tcMotPlus151()) mot.textContent = tcMotPlus151();
+  const cs = getComputedStyle(l1);
+  const dispo = l1.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
+  if (!(dispo > 0)) return;   // page cachée : on rangera quand elle aura sa largeur
+  const ecart = parseFloat(cs.columnGap) || 6;
+  pastilles.forEach(function (b) { b.style.display = ''; });
+  plus.style.display = '';
+  const larg = pastilles.map(function (b) { return Math.ceil(b.getBoundingClientRect().width); });   // arrondi au-dessus : jamais une pastille coupée
+  const lPlus = Math.ceil(plus.getBoundingClientRect().width);
+  let total = 0, n = 0;
+  larg.forEach(function (w, i) { total += w + (i ? ecart : 0); });
+  if (total <= dispo) n = pastilles.length;
+  else {
+    let x = 0;
+    while (n < pastilles.length && x + (n ? ecart : 0) + larg[n] + ecart + lPlus <= dispo) { x += (n ? ecart : 0) + larg[n]; n++; }
+  }
+  pastilles.forEach(function (b, i) { b.style.display = i < n ? '' : 'none'; });
+  plus.style.display = n < pastilles.length ? '' : 'none';
+}
+
+/** Le panneau « Plus » : les pastilles qui ne tiennent pas, chacune avec son icône et son libellé. */
+function tcOuvrirPlus151() {
+  if (_tcPlusPanneau151) return;
+  tcRangerPastilles151();   // la ligne à jour avant de dire ce qui est caché
+  const cachees = tcPastilles151().filter(function (b) { return b.style.display === 'none'; });
+  if (!cachees.length) return;
+  const p = tcOuvrirPanneauAide();
+  _tcPlusPanneau151 = p;
+  const ov = p.boite.parentNode;
+  const fermer = function () { if (_tcPlusPanneau151 !== p) return; _tcPlusPanneau151 = null; p.fermer(); };
+  ov.id = 'charlyPlusPanneau151';
+  ov.setAttribute('role', 'dialog');
+  ov.onclick = function (e) { if (e.target === ov) fermer(); };
+  p.boite.setAttribute('data-notranslate', '');   // les libellés viennent des pastilles, déjà dans la langue de l'appli
+  const tete = document.createElement('div');
+  tete.style.cssText = 'display:flex; align-items:center; justify-content:space-between; margin:-6px 0 12px;';
+  const titre = document.createElement('div');
+  titre.className = 'tc-mod-tt';
+  titre.style.margin = '0';
+  titre.textContent = tcMotPlus151();
+  const croix = document.createElement('button');
+  croix.textContent = '✕';
+  croix.setAttribute('aria-label', '✕');
+  croix.style.cssText = 'background:transparent; border:none; font-size:18px; color:var(--text-sec); cursor:pointer; padding:4px 8px;';
+  croix.onclick = fermer;
+  tete.appendChild(titre);
+  tete.appendChild(croix);
+  p.boite.appendChild(tete);
+  cachees.forEach(function (b) {
+    const ligne = document.createElement('button');
+    ligne.className = 'tc-plus-ligne151';
+    ligne.textContent = String(b.textContent || '').replace(/\s+/g, ' ').trim();
+    ligne.style.cssText = 'display:block; width:100%; text-align:left; padding:12px 14px; margin-bottom:8px; border-radius:14px; font-size:14px; font-weight:600; cursor:pointer;'
+      + ' background:' + b.style.background + '; color:' + b.style.color + '; border:' + b.style.border + ';';
+    ligne.onclick = function () { fermer(); b.click(); };
+    p.boite.appendChild(ligne);
+  });
+}
+
+(function () {
+  const demarrer = function () {
+    const l1 = document.getElementById('charlyQuickActions');
+    if (!l1) return;
+    let prevu = false;
+    const ranger = function () {
+      if (prevu) return;
+      prevu = true;
+      requestAnimationFrame(function () { prevu = false; tcRangerPastilles151(); });
+    };
+    tcRangerPastilles151();
+    // La largeur change (page montrée, téléphone tourné, fenêtre du PC) : rangé tout de suite, avant l'affichage (la ligne garde
+    // sa largeur, cacher une pastille ne la relance pas). Un libellé change (traduction) : rangé à l'image suivante.
+    if (typeof ResizeObserver === 'function') new ResizeObserver(function () { tcRangerPastilles151(); }).observe(l1);
+    else window.addEventListener('resize', ranger);
+    if (typeof MutationObserver === 'function') {
+      new MutationObserver(ranger).observe(l1, { childList: true, characterData: true, subtree: true });
+      // La page Charly s'ouvre (navigate change sa classe) : rangé aussitôt, sans attendre l'image suivante.
+      const pageCharly = l1.closest('.page');
+      if (pageCharly) new MutationObserver(function () { tcRangerPastilles151(); }).observe(pageCharly, { attributes: true, attributeFilter: ['class', 'style'] });
+    }
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', demarrer);
+  else demarrer();
+})();
+// ═══ fin mission 151 ═══
 
 function tcMontrerDoigt111(premier, autres, essai) {
   const el = tcCaseDuRdv111(premier.id);
