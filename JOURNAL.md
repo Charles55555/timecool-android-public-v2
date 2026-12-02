@@ -4390,3 +4390,27 @@ Charles, 30/11 : « En visio » n'était qu'une étiquette, aucun lien n'était 
 - Vérifications :
   - verif-proposition-page155 : 15 vérifications. Elle est rouge sur dfdaf1c (4 anomalies).
   - Contrôle réel, deux passages sur la page corrigée : 29/29 et 29/29. Une fois, pour « le 1er », le modèle a refusé « car c'est un jour férié » en citant la bonne date ; c'est noté « question sans erreur de date ».
+
+## 02/12/2026 — Mission 156 : l'e-mail de bienvenue, juste après l'inscription (CODEUR, API)
+
+- Demande de Charles, 02/12 : un e-mail de bienvenue « au format HTML avec des couleurs qui rappellent le site timecool.fr ». Jusque-là, aucun e-mail ne partait à l'inscription.
+- Le texte est celui de Charles, mot pour mot (tutoiement), avec « Merci de ton inscription » au lieu de « Merci de t'être inscrit », pour ne pas genrer. On y trouve :
+  - les deux étapes (Charly IA et « Voir la démonstration », puis « Crée-moi un rendez-vous demain à 15h ») ;
+  - un bouton « Ouvrir TimeCool » (https://timecool.fr/app/) ;
+  - un bouton « Écrire à TimeCool sur WhatsApp ».
+- WhatsApp :
+  - le numéro vient de config.php (whatsapp_contact), jamais du dépôt ;
+  - réglage vide : pas de bouton, et la phrase devient « Réponds à cet e-mail. ».
+- Habillage : une variante pour la bienvenue seule (emailBienvenueHabille) ; les rappels (emailHabille) ne changent pas. On y retrouve :
+  - les couleurs de timecool.fr ;
+  - le bandeau des quatre couleurs ;
+  - les étoiles de l'appli (https://timecool.fr/app/icone-192.png) ;
+  - TIME en rouge, COOL en jaune, et les quatre points ;
+  - des boutons en pilule, comme sur le site.
+  La version texte seul est toujours jointe.
+- Envoi :
+  - une seule fois par compte, puisqu'il part à la création du compte dans POST /inscription (inscription par e-mail ou par Google) ; aucun envoi rétroactif ;
+  - il part une fois la réponse rendue, donc l'inscription n'est pas ralentie, et un échec est seulement noté au journal ;
+  - jamais pour @exemple-timecool.fr, « sonde. », « e2erdv », ni en mode_test.
+  - Les réponses vont à email_reponse s'il est rempli, sinon à l'adresse d'expédition (Reply-To).
+- Vérifications : verif-bienvenue156, 19 vérifications. Les fonctions sont jouées par PHP : le texte exact, l'HTML, WhatsApp avec et sans numéro, les comptes exclus, le branchement dans l'inscription. Elle est rouge sur l'API d'avant.

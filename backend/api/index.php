@@ -3444,6 +3444,155 @@ function googleAgendaRecopierPlusTard(int $compteId): void
 }
 
 
+/* ═══════════════════════════════════════════════════════════════
+   MISSION 156 (Charles, 02/12) : un e-mail de bienvenue part tout seul juste après l'inscription (e-mail ou Google, les
+   deux finissent par POST /inscription) : une seule fois par compte, puisqu'il part à la création ; jamais d'envoi
+   rétroactif. Habillage à part (emailBienvenueHabille) : celui des rappels (emailHabille) ne change pas. Couleurs et
+   logo de timecool.fr (TIME rouge, COOL jaune, les quatre points, les étoiles de l'appli, boutons en pilule).
+   Pas pour les comptes d'essai (@exemple-timecool.fr, « sonde. », « e2erdv ») ni en mode_test (vérifications).
+   L'envoi a lieu une fois la réponse partie : il ne ralentit pas l'inscription, et un échec ne la fait jamais échouer.
+   WhatsApp : le numéro vient de config.php (whatsapp_contact, rempli sur le serveur, jamais dans le dépôt) ; vide : pas
+   de bouton, et la phrase devient « Réponds à cet e-mail. ». Les réponses vont à email_reponse, sinon à l'expéditeur.
+   ═══════════════════════════════════════════════════════════════ */
+
+/** Le lien wa.me du numéro de config.php (chiffres seulement, au format international), ou '' sans numéro. */
+function bienvenueLienWhatsapp(): string
+{
+    $n = preg_replace('/\D+/', '', (string) Conf::get('whatsapp_contact', ''));
+    if ($n === null || $n === '') {
+        return '';
+    }
+    if (str_starts_with($n, '00')) {
+        $n = substr($n, 2);
+    } elseif (strlen($n) === 10 && $n[0] === '0') {
+        $n = '33' . substr($n, 1);
+    }
+    if (strlen($n) < 8 || strlen($n) > 15) {
+        return '';
+    }
+    return 'https://wa.me/' . $n . '?text=' . rawurlencode('Bonjour TimeCool, ');
+}
+
+/** Ce compte reçoit-il la bienvenue ? Jamais les comptes d'essai ni pendant les vérifications (mode_test). */
+function bienvenueDoitPartir(array $compte): bool
+{
+    $email = strtolower(trim((string) ($compte['email'] ?? '')));
+    if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        return false;
+    }
+    if (str_ends_with($email, '@exemple-timecool.fr') || str_starts_with($email, 'sonde.') || str_contains($email, 'e2erdv')) {
+        return false;
+    }
+    return Conf::get('mode_test', false) !== true;
+}
+
+/** Un bouton « pilule », comme ceux de timecool.fr (tableau : Outlook ne connaît ni border-radius sur <a> ni padding sûr). */
+function bienvenueBouton(string $lien, string $texte, string $fond): string
+{
+    return '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:6px auto;"><tr>'
+        . '<td align="center" bgcolor="' . $fond . '" style="border-radius:999px; background:' . $fond . ';">'
+        . '<a href="' . htmlspecialchars($lien, ENT_QUOTES, 'UTF-8') . '" style="display:inline-block; padding:13px 26px; '
+        . 'font-family:Arial,Helvetica,sans-serif; font-size:15px; font-weight:bold; color:#ffffff; text-decoration:none; '
+        . 'border-radius:999px;">' . htmlspecialchars($texte, ENT_QUOTES, 'UTF-8') . '</a></td></tr></table>';
+}
+
+/** L'habillage de la bienvenue : les couleurs et le logo de timecool.fr. */
+function emailBienvenueHabille(string $titre, string $corpsHtml): string
+{
+    $point = static function (string $couleur): string {
+        return '<span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:' . $couleur . '; margin:0 2px;"></span>';
+    };
+    $points = $point('#1a73e8') . $point('#ea4335') . $point('#fbbc04') . $point('#34a853');
+    return '<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8">'
+        . '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        . '<title>' . htmlspecialchars($titre, ENT_QUOTES, 'UTF-8') . '</title></head>'
+        . '<body style="margin:0; padding:0; background:#f5f7fb;">'
+        . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f5f7fb; padding:28px 12px;"><tr><td align="center">'
+        . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:540px; background:#ffffff; border:1px solid #e6e9f2; '
+        .   'border-radius:18px; font-family:Arial,Helvetica,sans-serif; overflow:hidden;">'
+        // Les quatre couleurs du logo, en bandeau.
+        . '<tr><td style="padding:0; font-size:0; line-height:0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>'
+        .   '<td height="5" style="background:#1a73e8;"></td><td height="5" style="background:#ea4335;"></td>'
+        .   '<td height="5" style="background:#fbbc04;"></td><td height="5" style="background:#34a853;"></td></tr></table></td></tr>'
+        . '<tr><td style="padding:26px 28px 4px; text-align:center;">'
+        .   '<img src="https://timecool.fr/app/icone-192.png" width="64" height="64" alt="" style="display:block; margin:0 auto 10px; border:0; border-radius:14px;">'
+        .   '<div style="font-size:26px; font-weight:800; letter-spacing:-0.3px;"><span style="color:#ea4335;">TIME</span><span style="color:#fbbc04;">COOL</span></div>'
+        .   '<div style="margin-top:6px;">' . $points . '</div>'
+        .   '<div style="font-size:12px; color:#4a4f68; margin-top:8px;">Votre agenda intelligent</div>'
+        . '</td></tr>'
+        . '<tr><td style="padding:22px 28px 6px; text-align:center;"><div style="font-size:22px; font-weight:bold; color:#111529;">'
+        .   htmlspecialchars($titre, ENT_QUOTES, 'UTF-8') . '</div></td></tr>'
+        . '<tr><td style="padding:6px 28px 26px; font-size:15px; color:#4a4f68; line-height:1.6;">' . $corpsHtml . '</td></tr>'
+        . '<tr><td style="padding:16px 28px 24px; border-top:1px solid #e6e9f2; font-size:11.5px; color:#8a8fa3; text-align:center; line-height:1.5;">'
+        .   'TimeCool — <a href="https://timecool.fr" style="color:#1a73e8; text-decoration:none;">timecool.fr</a>'
+        . '</td></tr>'
+        . '</table></td></tr></table></body></html>';
+}
+
+/** Le message de bienvenue (texte de Charles du 02/12) : ['sujet', 'texte', 'html']. */
+function emailBienvenue(string $prenom): array
+{
+    $prenom = trim($prenom);
+    $wa = bienvenueLienWhatsapp();
+    $app = 'https://timecool.fr/app/';
+    $bonjour = 'Bonjour' . ($prenom !== '' ? ' ' . $prenom : '') . ',';
+    $aide = $wa !== '' ? 'Réponds à cet e-mail, ou écris-nous sur WhatsApp.' : 'Réponds à cet e-mail.';
+    $texte = $bonjour . "\n\n"
+        . "Merci de ton inscription sur TimeCool.\n\n"
+        . "Pour bien commencer, essaie ceci :\n"
+        . "1. Ouvre Charly IA et touche « Voir la démonstration ».\n"
+        . "2. Dis-lui simplement : « Crée-moi un rendez-vous demain à 15h ».\n\n"
+        . 'Ouvrir TimeCool : ' . $app . "\n\n"
+        . "Une question, ou quelque chose qui ne marche pas comme tu veux ?\n"
+        . $aide . "\n"
+        . ($wa !== '' ? 'Écrire à TimeCool sur WhatsApp : ' . $wa . "\n" : '')
+        . "\nÀ très vite,\nL'équipe TimeCool\n";
+    // Les espaces avant « : », « ? », « » » et après « « » sont insécables : jamais un guillemet seul en début de ligne.
+    $nb = static function (string $s): string { return str_replace(['« ', ' »', ' :', ' ?'], ['«&nbsp;', '&nbsp;»', '&nbsp;:', '&nbsp;?'], $s); };
+    $e = static function (string $s) use ($nb): string { return $nb(htmlspecialchars($s, ENT_QUOTES, 'UTF-8')); };
+    $etape = static function (string $n, string $couleur, string $contenu) use ($nb): string {
+        $contenu = $nb($contenu);
+        return '<tr><td width="34" valign="top" style="padding:6px 0;"><div style="width:26px; height:26px; border-radius:50%; background:' . $couleur
+            . '; color:#ffffff; font-weight:bold; font-size:14px; line-height:26px; text-align:center;">' . $n . '</div></td>'
+            . '<td valign="top" style="padding:8px 0 6px; font-size:15px; color:#111529; line-height:1.5;">' . $contenu . '</td></tr>';
+    };
+    $html = '<p style="margin:0 0 12px; color:#111529;">' . $e($bonjour) . '</p>'
+        . '<p style="margin:0 0 16px;">Merci de ton inscription sur TimeCool.</p>'
+        . '<p style="margin:0 0 6px; font-weight:bold; color:#111529;">Pour bien commencer, essaie ceci&nbsp;:</p>'
+        . '<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="margin:0 0 14px; background:#f5f7fb; border-radius:12px; padding:8px 14px;">'
+        .   $etape('1', '#1a73e8', 'Ouvre Charly IA et touche « Voir la démonstration ».')
+        .   $etape('2', '#34a853', 'Dis-lui simplement : « Crée-moi un rendez-vous demain à 15h ».')
+        . '</table>'
+        . bienvenueBouton($app, 'Ouvrir TimeCool', '#1a73e8')
+        . '<p style="margin:20px 0 6px;">Une question, ou quelque chose qui ne marche pas comme tu veux&nbsp;?<br>' . $e($aide) . '</p>'
+        . ($wa !== '' ? bienvenueBouton($wa, 'Écrire à TimeCool sur WhatsApp', '#25a244') : '')
+        . '<p style="margin:20px 0 0; color:#111529;">À très vite,<br>L’équipe TimeCool</p>';
+    return ['sujet' => 'Bienvenue sur TimeCool', 'texte' => $texte, 'html' => emailBienvenueHabille('Bienvenue sur TimeCool', $html)];
+}
+
+/** Envoie la bienvenue une fois la réponse partie. Un échec est noté au journal, jamais remonté à l'inscription. */
+function bienvenueEnvoyerPlusTard(array $compte): void
+{
+    if (!bienvenueDoitPartir($compte)) {
+        return;
+    }
+    register_shutdown_function(static function () use ($compte): void {
+        if (function_exists('fastcgi_finish_request')) {
+            fastcgi_finish_request();
+        }
+        ignore_user_abort(true);
+        @set_time_limit(60);
+        try {
+            $m = emailBienvenue((string) ($compte['prenom'] ?? ''));
+            $reponse = (string) Conf::get('email_reponse', Conf::get('email_expediteur', ''));
+            $entetes = ($reponse !== '' && filter_var($reponse, FILTER_VALIDATE_EMAIL)) ? ['Reply-To: <' . $reponse . '>'] : [];
+            envoyerEmail((string) $compte['email'], $m['sujet'], $m['texte'], $m['html'], $entetes);
+        } catch (Throwable $e) {
+            error_log('bienvenue : e-mail non envoye, compte ' . (int) ($compte['id'] ?? 0) . ' : ' . $e->getMessage());
+        }
+    });
+}
+
 switch ($route) {
 
     // ═══════════════════════════════════════════════════════════
@@ -3858,6 +4007,13 @@ switch ($route) {
         }
 
         $ligne = Db::un('SELECT * FROM comptes WHERE id = ?', [$id]);
+
+        // Mission 156 : l'e-mail de bienvenue, une fois la réponse partie (jamais pour un compte d'essai ; un échec n'y change rien).
+        try {
+            bienvenueEnvoyerPlusTard($ligne ?? []);
+        } catch (Throwable $e) {
+            error_log('bienvenue : non programmee, compte ' . $id . ' : ' . $e->getMessage());
+        }
 
         Rep::ok([
             'compte'  => vueCompte($ligne),

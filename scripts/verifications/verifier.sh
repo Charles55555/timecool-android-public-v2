@@ -254,6 +254,8 @@ lancer verif-langue-contact   "$PAGE"
 lancer verif-noms-langues     "$PAGE"
 lancer verif-original         "$PAGE"
 lancer verif-rappel-email     "$PAGE" "$API"
+# Mission 156 : l'e-mail de bienvenue (texte de Charles, habillage du site, jamais pour un compte d'essai, une fois par compte).
+lancer verif-bienvenue156     "$PAGE" "$API"
 lancer verif-langue           "$PAGE" "$API"
 lancer verif-langue-accueil   "$PAGE" "$API"
 lancer verif-langue-imposee   "$PAGE" "$API"
