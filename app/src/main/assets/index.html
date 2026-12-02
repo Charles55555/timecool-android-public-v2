@@ -17824,6 +17824,13 @@ function tcDateEnLettres(d) {
  */
 /** opts.suivantSiPasse (mission 110) : un jour de la semaine qui est aujourd’hui, à une heure déjà passée : la semaine suivante. */
 function tcDateDemandee(texte, now, opts) {
+  // Mission 154 bis (Charles, 02/12 : « les dates de Charly justes par construction ») : CE calcul est le seul qui résout un jour ;
+  // tcJoursCites lui confie chaque date qu'il repère. Table de Charles du 02/12 (exemples au mercredi 2 décembre 2026) :
+  // « dans N jours » = +N, sauf « dans 8 jours » = +7 et « dans 15 jours » = +14 ; « dans N semaines » = +7N ; « dans N mois / ans » :
+  // même numéro, sinon le dernier jour du mois d'arrivée ; un jour nommé = le premier qui arrive (aujourd'hui nommé : voir plus bas, « ce mercredi »
+  // dit un mercredi = aujourd'hui) ; « en huit » +7, « en quinze » +14 ; « ce week-end » = le samedi qui arrive (le jour même un samedi
+  // ou un dimanche) ; « le 1er », « le 10 » = le prochain qui arrive ; une date avec une année déjà passée : { invalide, passe }.
+  // Heure locale de l'appareil, toujours (new Date(a, m, j), jamais toISOString).
   const t = ' ' + tcSansAccents(texte).replace(/[’']/g, ' ').replace(/\s+/g, ' ') + ' ';
   const ref = now ? new Date(now) : new Date();
   const jour0 = new Date(ref.getFullYear(), ref.getMonth(), ref.getDate());
@@ -17831,20 +17838,28 @@ function tcDateDemandee(texte, now, opts) {
   const valide = function (y, m, d) { const x = new Date(y, m, d); return (x.getFullYear() === y && x.getMonth() === m && x.getDate() === d) ? x : null; };
   const MOIS = { janvier: 0, janv: 0, fevrier: 1, fevr: 1, fev: 1, mars: 2, avril: 3, avr: 3, mai: 4, juin: 5, juillet: 6, juil: 6, aout: 7, septembre: 8, sept: 8, octobre: 9, oct: 9, novembre: 10, nov: 10, decembre: 11, dec: 11 };
   const JOURS = { dimanche: 0, lundi: 1, mardi: 2, mercredi: 3, jeudi: 4, vendredi: 5, samedi: 6 };
+  const NOMBRES = { un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9, dix: 10, onze: 11, douze: 12, quinze: 15, vingt: 20, trente: 30 };
   let m;
   if (/ aujourd ?hui | ce jour | ce soir | ce matin | cet apres[- ]midi | cette apres[- ]midi /.test(t)) return { date: jour0, libelle: 'aujourd’hui' };
   if (/ apres[- ]?demain /.test(t)) return { date: plus(2), libelle: 'après-demain' };
   if (/ demain /.test(t)) return { date: plus(1), libelle: 'demain' };
-  if ((m = t.match(/ (?:dans|ds|d ici) (\d{1,2}) (jours?|semaines?) /))) {
-    const n = Number(m[1]);
-    return { date: plus(/sem/.test(m[2]) ? n * 7 : n), libelle: 'dans ' + n + ' ' + m[2] };
+  if ((m = t.match(/ (?:dans|ds|d ici) (\d{1,3}|un|une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze|quinze|vingt|trente) (jours?|semaines?|mois|ans?|annees?) /))) {
+    const n = /^\d+$/.test(m[1]) ? Number(m[1]) : NOMBRES[m[1]];
+    const libelle = 'dans ' + n + ' ' + m[2];
+    if (/^j/.test(m[2])) return { date: plus(n === 8 ? 7 : (n === 15 ? 14 : n)), libelle: libelle };
+    if (/^s/.test(m[2])) return { date: plus(n * 7), libelle: libelle };
+    const k = /^m/.test(m[2]) ? n : 12 * n;
+    const c = new Date(jour0.getFullYear(), jour0.getMonth() + k, 1);
+    const dernier = new Date(c.getFullYear(), c.getMonth() + 1, 0).getDate();
+    return { date: new Date(c.getFullYear(), c.getMonth(), Math.min(jour0.getDate(), dernier)), libelle: libelle };
   }
-  // « le 25 décembre », « 19 octobre 2026 », « 31 février » (n'existe pas)
+  // « le 25 décembre », « 19 octobre 2026 », « 31 février » (n'existe pas) ; une année déjà passée : à demander.
   if ((m = t.match(/ (\d{1,2})(?:er)? (janvier|janv|fevrier|fevr|fev|mars|avril|avr|mai|juin|juillet|juil|aout|septembre|sept|octobre|oct|novembre|nov|decembre|dec)\.? ?(\d{4})? /))) {
     const dd = Number(m[1]), mm = MOIS[m[2]];
     const y = m[3] ? Number(m[3]) : ref.getFullYear();
     let d = valide(y, mm, dd);
     if (!d) return { invalide: true };
+    if (m[3] && d < jour0) return { invalide: true, passe: true, date: d };
     if (!m[3] && d < jour0) d = valide(y + 1, mm, dd) || d;
     return { date: d, libelle: 'le ' + dd + ' ' + TC_MOIS_FR[mm] };
   }
@@ -17854,6 +17869,7 @@ function tcDateDemandee(texte, now, opts) {
     const y = m[3] ? Number(m[3]) : ref.getFullYear();
     let d = valide(y, mm, dd);
     if (!d) return { invalide: true };
+    if (m[3] && d < jour0) return { invalide: true, passe: true, date: d };
     if (!m[3] && d < jour0) d = valide(y + 1, mm, dd) || d;
     return { date: d, libelle: 'le ' + dd + '/' + (mm + 1) };
   }
@@ -17862,30 +17878,37 @@ function tcDateDemandee(texte, now, opts) {
     const d = valide(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
     return d ? { date: d, libelle: m[0].trim() } : { invalide: true };
   }
-  // Mission 117 : « lundi en huit » : le lundi qui vient, plus une semaine.
-  if ((m = t.match(/ (lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche) en huit /))) {
+  // Mission 117 : « lundi en huit » : le lundi qui vient, plus une semaine ; 154 bis : « en quinze », plus deux.
+  if ((m = t.match(/ (lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche) en (huit|quinze) /))) {
     let diff = (JOURS[m[1]] - jour0.getDay() + 7) % 7; if (diff === 0) diff = 7;
-    return { date: plus(diff + 7), libelle: m[1] + ' en huit' };
+    return { date: plus(diff + (m[2] === 'huit' ? 7 : 14)), libelle: m[1] + ' en ' + m[2] };
+  }
+  // « ce week-end » : le samedi qui arrive ; un samedi ou un dimanche, le jour même.
+  if (/ ce (?:week[- ]?end|weekend) /.test(t)) {
+    const j = jour0.getDay();
+    return { date: plus(j === 6 || j === 0 ? 0 : 6 - j), libelle: 'ce week-end' };
   }
   // « mardi », « mardi prochain », « ce mardi », « lundi 19 » (jamais « mardi 15h » : 15 est une heure)
-  if ((m = t.match(/ (?:ce |le )?(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)( prochaine?| qui vient)?(?: (\d{1,2})(?![\dh:]| ?h(?:eures?)?(?![a-z])))? /))) {
-    const idx = JOURS[m[1]], prochain = !!m[2], num = m[3] ? Number(m[3]) : 0;
+  if ((m = t.match(/ (ce |le )?(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)( prochaine?| qui vient)?(?: (?:le )?(\d{1,2})(?:er)?(?![\dh:]| ?h(?:eures?)?(?![a-z])))? /))) {
+    const idx = JOURS[m[2]], prochain = !!m[3], num = m[4] ? Number(m[4]) : 0;
     if (num >= 1 && num <= 31) {
-      // Le prochain jour du mois portant ce numero, de preference tombant ce jour-la.
-      for (let i = 0; i < 62; i++) { const d = plus(i); if (d.getDate() === num && d.getDay() === idx) return { date: d, libelle: m[1] + ' ' + num }; }
-      for (let i = 0; i < 62; i++) { const d = plus(i); if (d.getDate() === num) return { date: d, libelle: m[1] + ' ' + num }; }
+      // Le prochain jour du mois portant ce numero, de preference tombant ce jour-la (un écart se demande : tcQuestionDate154bis).
+      for (let i = 0; i < 62; i++) { const d = plus(i); if (d.getDate() === num && d.getDay() === idx) return { date: d, libelle: m[2] + ' ' + num }; }
+      for (let i = 0; i < 62; i++) { const d = plus(i); if (d.getDate() === num) return { date: d, libelle: m[2] + ' ' + num }; }
     }
     let diff = (idx - jour0.getDay() + 7) % 7;
+    // Le jour d'aujourd'hui nommé (Charles, 02/12, choix A = mission 110) : pour créer avec une heure déjà passée, la semaine
+    // prochaine ; sinon aujourd'hui (« samedi à 20h » dit samedi à 10h = ce soir ; sans heure : aujourd'hui, Charly demande l'heure).
+    // « ce mercredi » dit un mercredi : aujourd'hui ; consulter, annuler, « je suis malade mardi » dit un mardi : aujourd'hui.
     if (diff === 0 && prochain) diff = 7;
-    // Mission 110 : pour créer un rendez-vous, aujourd'hui mais l'heure dite est déjà passée : la semaine suivante.
-    if (diff === 0 && !prochain && opts && opts.suivantSiPasse && typeof tcHeureDansTexte === 'function') {
+    if (diff === 0 && !prochain && m[1] !== 'ce ' && opts && opts.suivantSiPasse && typeof tcHeureDansTexte === 'function') {
       const hd = tcHeureDansTexte(String(texte || '').toLowerCase());
       if (hd && hd.h * 60 + (hd.m || 0) <= ref.getHours() * 60 + ref.getMinutes()) diff = 7;
     }
-    return { date: plus(diff), libelle: m[1] + (prochain ? ' prochain' : '') };
+    return { date: plus(diff), libelle: m[2] + (prochain ? ' prochain' : '') };
   }
-  // « le 19 » seul
-  if ((m = t.match(/ le (\d{1,2})(?![\dh:\/-]) /))) {
+  // « le 19 », « le 1er » seuls : le prochain qui arrive (dit le jour même : tcQuestionDate154bis demande).
+  if ((m = t.match(/ le (\d{1,2})(?:er)?(?![\dh:\/-]) /))) {
     const num = Number(m[1]);
     for (let i = 0; i < 62; i++) { const d = plus(i); if (d.getDate() === num) return { date: d, libelle: 'le ' + num }; }
   }
@@ -18150,38 +18173,29 @@ function tcBlocAgendaDepuisAnnonce(lastUserText, lastCharly, now, nbJours) {
  * (« décale Zorglub à mardi »), pas le jour du rendez-vous.
  */
 function tcJoursCites(texte, now, departSeulement) {
+  // Mission 154 bis : ce repérage ne calcule plus rien lui-même : chaque date trouvée est confiée à tcDateDemandee (un seul calcul
+  // des jours dans l'appli). « apres demain » sans tiret est un seul jour (avant : lu « demain ») ; « vendredi 4 decembre » aussi ;
+  // « dans 2 mois », « dans un an », « vendredi en quinze », « ce week-end », « le 1er » sont repérés ; un mois se termine par une
+  // frontière de mot (« 5 marseille » n'est pas un 5 mars).
   const t = ' ' + tcSansAccents(texte).replace(/[’']/g, ' ').replace(/\s+/g, ' ') + ' ';
-  const ref = now ? new Date(now) : new Date();
-  const jour0 = new Date(ref.getFullYear(), ref.getMonth(), ref.getDate());
   const iso = function (d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
-  const plus = function (n) { const d = new Date(jour0); d.setDate(d.getDate() + n); return d; };
-  const valide = function (y, m, d) { const x = new Date(y, m, d); return (x.getFullYear() === y && x.getMonth() === m && x.getDate() === d) ? x : null; };
-  const MOIS = { janvier: 0, janv: 0, fevrier: 1, fevr: 1, fev: 1, mars: 2, avril: 3, avr: 3, mai: 4, juin: 5, juillet: 6, juil: 6, aout: 7, septembre: 8, sept: 8, octobre: 9, oct: 9, novembre: 10, nov: 10, decembre: 11, dec: 11 };
-  const JOURS = { dimanche: 0, lundi: 1, mardi: 2, mercredi: 3, jeudi: 4, vendredi: 5, samedi: 6 };
-  const prochainNumero = function (num, idx) {
-    if (idx !== null) { for (let i = 0; i < 62; i++) { const d = plus(i); if (d.getDate() === num && d.getDay() === idx) return d; } }
-    for (let i = 0; i < 62; i++) { const d = plus(i); if (d.getDate() === num) return d; }
-    return null;
-  };
-  const re = / (aujourd ?hui|ce soir|ce matin|cet apres-midi|apres-?demain|demain|(?:dans|ds|d ici) (\d{1,2}) (jours?|semaines?)|(\d{1,2})(?:er)? (janvier|janv|fevrier|fevr|fev|mars|avril|avr|mai|juin|juillet|juil|aout|septembre|sept|octobre|oct|novembre|nov|decembre|dec)(?:\.? ?(\d{4}))?|(\d{1,2})[\/-](\d{1,2})(?:[\/-](\d{4}))?|(?:ce |le )?(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)( prochaine?| qui vient)?(?: (\d{1,2})(?![\dh:]| ?h(?:eures?)?(?![a-z])))?|le (\d{1,2})(?![\dh:\/-]| ?h| (?:janvier|janv|fevrier|fevr|fev|mars|avril|avr|mai|juin|juillet|juil|aout|septembre|sept|octobre|oct|novembre|nov|decembre|dec)(?![a-z])))(?= )/g;
+  const MOIS = '(?:janvier|janv|fevrier|fevr|fev|mars|avril|avr|mai|juin|juillet|juil|aout|septembre|sept|octobre|oct|novembre|nov|decembre|dec)(?![a-z])';
+  const JOUR = '(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)';
+  const NOMBRE = '(?:\\d{1,3}|un|une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze|quinze|vingt|trente)';
+  const re = new RegExp(' (aujourd ?hui|ce soir|ce matin|cet apres[- ]midi|apres[- ]?demain|demain'
+    + '|(?:dans|ds|d ici) ' + NOMBRE + ' (?:jours?|semaines?|mois|ans?|annees?)'
+    + '|ce (?:week[- ]?end|weekend)'
+    + '|(?:(?:le )?' + JOUR + ' (?:le )?)?\\d{1,2}(?:er)? ' + MOIS + '(?:\\.? ?\\d{4})?'
+    + '|(?:(?:le )?' + JOUR + ' (?:le )?)?\\d{1,2}[\\/-]\\d{1,2}(?:[\\/-]\\d{4})?'
+    + '|' + JOUR + ' en (?:huit|quinze)'
+    + '|(?:ce |le )?' + JOUR + '(?: prochaine?| qui vient)?(?: (?:le )?\\d{1,2}(?:er)?(?![\\dh:]| ?h(?:eures?)?(?![a-z])))?'
+    + '|le \\d{1,2}(?:er)?(?![\\dh:\\/-]| ?h| ' + MOIS + '))(?= )', 'g');
   const out = [];
-  const ajoute = function (d) { if (d && out.indexOf(iso(d)) < 0) out.push(iso(d)); };
   let m;
   while ((m = re.exec(t))) {
-    const a = m[1];
     if (departSeulement && /(?:^| )(a|vers|pour|sur|au|en|jusqu a) $/.test(t.slice(0, m.index + 1))) continue;
-    if (/^(aujourd|ce soir|ce matin|cet apres)/.test(a)) ajoute(jour0);
-    else if (/^apres/.test(a)) ajoute(plus(2));
-    else if (a === 'demain') ajoute(plus(1));
-    else if (m[2]) ajoute(plus(/sem/.test(m[3]) ? Number(m[2]) * 7 : Number(m[2])));
-    else if (m[4]) { const y = m[6] ? Number(m[6]) : ref.getFullYear(); let d = valide(y, MOIS[m[5]], Number(m[4])); if (d && !m[6] && d < jour0) d = valide(y + 1, MOIS[m[5]], Number(m[4])) || d; ajoute(d); }
-    else if (m[7]) { const y = m[9] ? Number(m[9]) : ref.getFullYear(); let d = valide(y, Number(m[8]) - 1, Number(m[7])); if (d && !m[9] && d < jour0) d = valide(y + 1, Number(m[8]) - 1, Number(m[7])) || d; ajoute(d); }
-    else if (m[10]) {
-      const idx = JOURS[m[10]];
-      if (m[12]) ajoute(prochainNumero(Number(m[12]), idx));
-      else { let diff = (idx - jour0.getDay() + 7) % 7; if (diff === 0 && m[11]) diff = 7; ajoute(plus(diff)); }
-    }
-    else if (m[13]) ajoute(prochainNumero(Number(m[13]), null));
+    const d = tcDateDemandee(m[1], now);
+    if (d && d.date && !d.invalide && out.indexOf(iso(d.date)) < 0) out.push(iso(d.date));
   }
   return out;
 }
@@ -18210,7 +18224,8 @@ function tcIgnorerFauxConflit(reply, texte, now, events, mode) {
   if (/\b(deplac|decal|repouss|report|avanc|boug|chang|modif|remplac|annul|supprim|efface)/.test(t)) return null;
   // Deux demandes (« dentiste demain 10h et coach jeudi 14h ») : le conflit peut porter sur la seconde, on ne touche a rien.
   if (tcJoursCites(texte, now).length > 1 || tcPlusieursDatesOuRelatif(t)) return null;
-  const demande = tcDateDemandee(texte, now);
+  // Mission 154 bis : une création : le même jour que la carte (« mercredi » dit un mercredi = la semaine prochaine).
+  const demande = tcDateDemandee(texte, now, { suivantSiPasse: true });
   if (!demande || demande.invalide) return null;
   const dateStr = tcISO(demande.date);
   const evMode = mode === 'pro' ? 'pro' : 'user';
@@ -18493,7 +18508,7 @@ function tcRepondreObjetDonne(reply, texte, now) {
   if (/\b(deplac(e|er|es|ez|ons)|decal(e|er|es|ez)|repouss(e|er|es|ez)|report(e|er|es|ez)|avanc(e|er|es|ez)|boug(e|er|es|ez)|chang(e|er|es|ez)|modifi(e|er|es|ez)|remplac(e|er|es|ez)|annul(e|er|es|ez)|supprim(e|er|es|ez)|efface[rsz]?)\b/.test(t)) return null;
   const titre = tcTitreDepuisDemande(texte);
   const heure = tcHeureDansTexte(t);
-  const demande = tcDateDemandee(texte, now);
+  const demande = tcDateDemandee(texte, now, { suivantSiPasse: true });   // mission 154 bis : une création
   if (!titre || !heure || !demande || demande.invalide) return null;
   const bloc = tcBlocAgendaDepuisAnnonce(texte, '', now, 1);
   if (!bloc) return null;
@@ -18834,6 +18849,11 @@ function tcJourEnAttenteRepondu154(texte, now) {
   const p = _tcJourEnAttente154;
   _tcJourEnAttente154 = null;
   if (!p) return null;
+  // Mission 154 bis : « oui » à « Tu veux dire jeudi 10 décembre 2026 ? » : la date proposée.
+  if (p.oui && /^\s*(oui|ok|d['’ ]?accord|ouais|exact|c['’ ]?est [cç]a|parfait)\b/i.test(String(texte || ''))) {
+    const derniere0 = (Array.isArray(charlyIA.history) ? charlyIA.history : []).filter(function (x) { return x && x.role !== 'user'; }).slice(-1)[0];
+    if (derniere0 && derniere0.content === p.question) { const o = new Date(p.oui); return p.texte.slice(0, p.debut) + TC_JOURS_FR[o.getDay()] + ' ' + (o.getDate() === 1 ? '1er' : o.getDate()) + ' ' + TC_MOIS_FR[o.getMonth()] + ' ' + o.getFullYear() + p.texte.slice(p.fin); }
+  }
   // Seulement en réponse directe à la question (la dernière bulle de Charly est elle).
   const derniere = (Array.isArray(charlyIA.history) ? charlyIA.history : []).filter(function (x) { return x && x.role !== 'user'; }).slice(-1)[0];
   if (!derniere || derniere.content !== p.question) return null;
@@ -18844,6 +18864,94 @@ function tcJourEnAttenteRepondu154(texte, now) {
   const d = demande.date;
   return p.texte.slice(0, p.debut) + TC_JOURS_FR[d.getDay()] + ' ' + (d.getDate() === 1 ? '1er' : d.getDate()) + ' ' + TC_MOIS_FR[d.getMonth()] + ' ' + d.getFullYear() + p.texte.slice(p.fin);
 }
+/**
+ * Mission 154 bis (table de Charles du 02/12) : quand la page ne peut pas choisir un jour sûr, Charly demande, jamais en silence :
+ * jour et numéro qui se contredisent ; une date qui n'existe pas ; une année déjà passée ; « le 2 » ou « le 2 décembre » dits le 2
+ * décembre (aujourd'hui, ou le suivant ?) ; une création trop vague (« la semaine prochaine », « le mois prochain », « bientôt »).
+ * { question, texte, debut, fin, oui } (la place de la date dans le texte, que la réponse remplacera ; « oui » : la date proposée), ou null.
+ */
+function tcQuestionDate154bis(texte, now) {
+  const disc = tcJourNumeroDiscordant154(texte, now);
+  if (disc) return disc;
+  const brut = String(texte || '').normalize('NFC');
+  const t = tcSansAccents(brut).toLowerCase();
+  if (tcJoursCites(brut, now).length > 1) return null;
+  const ref = now ? new Date(now) : new Date();
+  const jour0 = new Date(ref.getFullYear(), ref.getMonth(), ref.getDate());
+  const court = function (d) { return (d.getDate() === 1 ? '1er' : d.getDate()) + ' ' + TC_MOIS_FR[d.getMonth()]; };
+  const enLettres = function (d) { return TC_JOURS_FR[d.getDay()] + ' ' + court(d); };
+  const valide = function (y, m, d) { const x = new Date(y, m, d); return (x.getFullYear() === y && x.getMonth() === m && x.getDate() === d) ? x : null; };
+  const MOIS = { janvier: 0, janv: 0, fevrier: 1, fevr: 1, fev: 1, mars: 2, avril: 3, avr: 3, mai: 4, juin: 5, juillet: 6, juil: 6, aout: 7, septembre: 8, sept: 8, octobre: 9, oct: 9, novembre: 10, nov: 10, decembre: 11, dec: 11 };
+  const NOMS = 'janvier|janv|fevrier|fevr|fev|mars|avril|avr|mai|juin|juillet|juil|aout|septembre|sept|octobre|oct|novembre|nov|decembre|dec';
+  const rep = function (m, question, oui) { return { question: question, texte: brut, debut: m.index, fin: m.index + m[0].length, oui: oui || null }; };
+  const aujourdhui = 'Aujourd’hui, ' + enLettres(jour0) + ', ou ';
+  // Pas d'assertion arrière : les anciens Safari ne la lisent pas. Le premier groupe est ce qui précède ; on le retire.
+  const cherche = function (re) {
+    const x = re.exec(t);
+    if (!x) return null;
+    const p = x[1].length;
+    const r = [x[0].slice(p)].concat(x.slice(2));
+    r.index = x.index + p;
+    return r;
+  };
+  let m;
+  // « 31 février », « 10 décembre 2025 », « 2 décembre » dit le 2 décembre.
+  if ((m = cherche(new RegExp('(^|[^a-z0-9])(?:le )?(\\d{1,2})(?:er)? (' + NOMS + ')(?![a-z])\\.?(?: (\\d{4}))?(?![a-z0-9])'))) || (m = cherche(/(^|[^a-z0-9\/])(?:le )?(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?(?![\d\/])/))) {
+    const dd = Number(m[1]), mm = /^\d/.test(m[2]) ? Number(m[2]) - 1 : MOIS[m[2]];
+    if (mm === undefined || mm < 0 || mm > 11) return null;
+    const an = m[3] ? Number(m[3]) : null;
+    const d = valide(an || jour0.getFullYear(), mm, dd) || (an ? null : valide(jour0.getFullYear() + 1, mm, dd));
+    if (!d && !valide(2028, mm, dd)) return rep(m, 'Le ' + dd + ' ' + TC_MOIS_FR[mm] + ' n’existe pas. Quel jour veux-tu dire ?');
+    if (!d) return rep(m, 'Le ' + dd + ' ' + TC_MOIS_FR[mm] + ' ' + an + ' n’existe pas. Quel jour veux-tu dire ?');
+    if (an && d < jour0) {
+      let s = null; for (let y = jour0.getFullYear(); y <= jour0.getFullYear() + 4 && !s; y++) { const c = valide(y, mm, dd); if (c && c >= jour0) s = c; }
+      return rep(m, 'Le ' + court(d) + ' ' + an + ' est déjà passé.' + (s ? ' Tu veux dire ' + enLettres(s) + ' ' + s.getFullYear() + ' ?' : ' Quel jour veux-tu dire ?'), s);
+    }
+    if (!an && tcISO(d) === tcISO(jour0)) return rep(m, aujourdhui + enLettres(new Date(d.getFullYear() + 1, mm, dd)) + ' ' + (d.getFullYear() + 1) + ' ?');
+    return null;
+  }
+  // « le 2 » dit le 2 : aujourd'hui, ou le 2 du mois suivant ?
+  if ((m = cherche(/(^|[^a-z0-9])le (\d{1,2})(?:er)?(?![\dh:\/a-z])(?! ?h\b)/)) && Number(m[1]) === jour0.getDate()) {
+    let s = null;
+    for (let k = 1; k < 14 && !s; k++) { const c = new Date(jour0.getFullYear(), jour0.getMonth() + k, 1); s = valide(c.getFullYear(), c.getMonth(), jour0.getDate()); }
+    return rep(m, aujourdhui + (s ? enLettres(s) : 'le mois prochain') + ' ?');
+  }
+  // Une création trop vague : Charly demande le jour.
+  if (!/\?/.test(brut) && (m = cherche(/(^|[^a-z])(la semaine prochaine|le mois prochain|bientot|un de ces jours|prochainement|dans les prochains jours)(?![a-z])/))) {
+    const d = tcDateDemandee(brut, now);
+    const creation = (typeof tcHeureDansTexte === 'function' && tcHeureDansTexte(t)) || /\b(cree[rsz]?|ajoute[rsz]?|mets?|note[rsz]?|planifie[rsz]?|programme[rsz]?|rdv|rendez[- ]vous|reunion)\b/.test(t.replace(/[’']/g, ' '));
+    if (!(d && d.date) && creation) {
+      let lundi = new Date(jour0); do { lundi.setDate(lundi.getDate() + 1); } while (lundi.getDay() !== 1);
+      return rep(m, 'Quel jour exactement ? Par exemple : ' + enLettres(lundi) + '.');
+    }
+  }
+  return null;
+}
+
+/**
+ * Mission 154 bis : Charly redit toujours le jour en entier avant d'agir. Une proposition d'un seul rendez-vous dont la prose cite un
+ * AUTRE jour que sa carte : la prose est remplacée par le jour de la carte ; si elle ne dit pas ce jour en entier (« demain » seul,
+ * rien), il est ajouté (« 📅 Vendredi 4 décembre 2026, de 14h à 16h. »). null si rien à changer.
+ */
+function tcJourEnClair154bis(reply, texte, now) {
+  const r = String(reply || '');
+  const bloc = r.match(/\[AGENDA\]([\s\S]*?)\[\/AGENDA\]/);
+  if (!bloc) return null;
+  const lignes = bloc[1].split('\n').filter(function (l) { return l.trim(); });
+  if (lignes.length !== 1) return null;
+  const m = lignes[0].match(/^\s*(\d{4})-(\d{2})-(\d{2})\s*\|\s*(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})/);
+  if (!m) return null;
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  const h = function (x, y) { return Number(x) + 'h' + (y !== '00' ? y : ''); };
+  const quand = tcDateEnLettres(d) + ', de ' + h(m[4], m[5]) + ' à ' + h(m[6], m[7]);
+  const prose = r.replace(bloc[0], ' ');
+  const autres = tcJoursCites(prose, now).filter(function (x) { return x !== tcISO(d); });
+  if (autres.length) return 'Je te propose ' + quand + ' :\n' + bloc[0];
+  const entier = tcSansAccents(TC_JOURS_FR[d.getDay()] + ' ' + (d.getDate() === 1 ? '1(?:er)?' : d.getDate()) + ' ' + TC_MOIS_FR[d.getMonth()]);
+  if (new RegExp(entier).test(tcSansAccents(prose))) return null;
+  return r.replace(bloc[0], '📅 ' + quand.charAt(0).toUpperCase() + quand.slice(1) + '.\n' + bloc[0]);
+}
+
 /** La date de la demande, lue par la page, donnée au modèle en clair (un seul jour, bien lu) ; '' sinon. */
 function tcDateLuePourIA154(texte, now) {
   const brut = String(texte || '');
@@ -21559,9 +21667,10 @@ async function charlySendMessage() {
   {
     const _rep154 = typeof tcJourEnAttenteRepondu154 === 'function' ? tcJourEnAttenteRepondu154(text, new Date()) : null;
     if (_rep154) { text = _rep154; _tcTexteTape = { tape: texteTape, corrige: text }; }
-    const _d154 = typeof tcJourNumeroDiscordant154 === 'function' ? tcJourNumeroDiscordant154(text, new Date()) : null;
+    // Mission 154 bis : et toute date que la page ne peut pas choisir sûrement (n'existe pas, année passée, « le 2 » dit le 2, trop vague).
+    const _d154 = typeof tcQuestionDate154bis === 'function' ? tcQuestionDate154bis(text, new Date()) : null;
     if (_d154) {
-      _tcJourEnAttente154 = { texte: _d154.texte, debut: _d154.debut, fin: _d154.fin, question: _d154.question };
+      _tcJourEnAttente154 = { texte: _d154.texte, debut: _d154.debut, fin: _d154.fin, question: _d154.question, oui: _d154.oui ? tcISO(_d154.oui) + 'T12:00:00' : null };
       charlyIA.history.push({ role: 'user', content: tcBulleTapee(text), _corrige: text });
       inp.value = ''; inp.style.height = 'auto';
       charlyIA.history.push({ role: 'assistant', nature: 'question', content: _d154.question });
@@ -22276,6 +22385,8 @@ async function charlySendMessage() {
     reply = tcSansNotesInternes(reply);
     // Charly ne relance jamais un sujet de lui-meme ; il rappelle seulement ce qui reste a voir (mission 17).
     reply = tcSansRelance(reply, text, charlyIA.history);
+    // Mission 154 bis : le jour de la carte, en entier, dans la phrase de Charly (jamais un autre jour, jamais « demain » seul).
+    if (typeof tcJourEnClair154bis === 'function') reply = tcJourEnClair154bis(reply, text, new Date()) || reply;
     // Jamais une confirmation d annulation / deplacement d un rendez-vous qui n existe pas (mission 31).
     {
       const invente = tcRdvViseIntrouvable(text, new Date(), events, mode);
@@ -41084,7 +41195,8 @@ let _prevenirCible = null;   // creneau vise par un deplacement au doigt
 function findUpcomingEventForContact(contact) {
   const c = (contact && typeof contact === 'object') ? contact : null;
   const contactName = c ? c.name : contact;
-  const todayStr = new Date().toISOString().split('T')[0];
+  // Mission 154 bis : la date du jour en heure locale (toISOString donnait la veille de minuit à 1h ou 2h, heure de Paris).
+  const todayStr = tcISO(new Date());
   let matches = c
     ? events.filter(e => e.mode === mode && e.contact === c.id && e.date >= todayStr)
     : [];
@@ -45867,7 +45979,8 @@ let _remindersShown = new Set(); // éviter les doublons
 
 function checkUpcomingReminders() {
   const now = new Date();
-  const todayStr = now.toISOString().split('T')[0];
+  // Mission 154 bis : heure locale (toISOString : la veille, de minuit à 1h ou 2h, heure de Paris ; les rappels du jour sautaient).
+  const todayStr = tcISO(now);
   const currentH = now.getHours();
   const currentM = now.getMinutes();
 
@@ -46092,8 +46205,10 @@ async function cancelNativeNotification(ev) {
 async function scheduleAllReminders() {
   const granted = await requestNotificationPermission();
   if (!granted) return;
-  const today = new Date().toISOString().split('T')[0];
-  const tomorrow = new Date(Date.now() + 86400000).toISOString().split('T')[0];
+  // Mission 154 bis : aujourd'hui et demain en heure locale (toISOString : décalés d'un jour de minuit à 1h ou 2h, heure de Paris).
+  const today = tcISO(new Date());
+  const _demain154 = new Date(); _demain154.setDate(_demain154.getDate() + 1);
+  const tomorrow = tcISO(_demain154);
   const upcomingEvents = events.filter(e => e.date === today || e.date === tomorrow);
   for (const ev of upcomingEvents) {
     await scheduleNativeNotification(ev);

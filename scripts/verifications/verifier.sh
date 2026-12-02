@@ -189,6 +189,8 @@ lancer verif-arrivee-visiteur "$PAGE"
 lancer verif-charly-dates "$PAGE"
 # Mission 154 : « vendredi 4 decembre » jamais lu « demain » ; jour et numéro qui se contredisent : Charly demande.
 lancer verif-dates-charly154 "$PAGE"
+# Mission 154 bis : batterie de dates (table de Charles du 02/12), plusieurs « aujourd'hui » ; un seul écart = ÉCHEC.
+lancer verif-batterie-dates154bis "$PAGE"
 lancer verif-charly-conflits "$PAGE"
 lancer verif-menu-agendas "$PAGE"
 lancer verif-charly-citations "$PAGE"

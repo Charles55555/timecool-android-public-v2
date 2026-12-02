@@ -4309,3 +4309,47 @@ Charles, 30/11 : « En visio » n'était qu'une étiquette, aucun lien n'était 
   - elle ne la reprend ni pendant que Charly répond ici, ni pendant la démonstration.
 - Entre PC et téléphone, le mécanisme est autre et ne change pas : la sonde du serveur. Elle passe chaque seconde quand on se sert de l'appli, toutes les 15 secondes sinon.
 - Vérifications : verif-deux-fenetres153, 10 vérifications, dans deux vraies fenêtres du même Chrome. Elle est rouge sur la page d'avant (4 anomalies : la rafale, l'autre sens, la conversation de Charly).
+
+## 02/12/2026 — Mission 154 bis : les dates de Charly, justes par construction, et une batterie bloquante (CODEUR)
+
+- Demande de Charles, 02/12 : « si Charly mélange les dates, je préfère arrêter ce projet ». Il a validé une table de référence le 02/12 (son « 1 »). La ligne « le jour d'aujourd'hui nommé » suit son choix A : la règle de la mission 110.
+- Un seul calcul des jours :
+  - tcDateDemandee résout toute date, à partir de la date du jour de l'appareil, en heure locale.
+  - tcJoursCites ne fait plus que repérer les dates, et confie chacune à tcDateDemandee. Avant, il calculait de son côté : « apres demain » sans tiret y était lu « demain », et « jeudi 4 decembre » pouvait tomber un autre mois.
+- 13 écarts avec la table, alignés. Exemples au mercredi 2 décembre 2026, avant → après :
+  - dans 8 jours : jeu 10/12 → mer 9/12 ;
+  - dans 15 jours : jeu 17/12 → mer 16/12 ;
+  - dans une semaine : rien (le modèle choisissait) → mer 9/12 ;
+  - dans 1 mois, dans un mois : rien → sam 2/01/2027 ;
+  - dans 2 mois : rien → mar 2/02/2027 ;
+  - dans 6 mois : rien → mer 2/06/2027 ;
+  - dans 1 an, dans un an : rien → jeu 2/12/2027 ;
+  - vendredi en quinze : ven 4/12 → ven 18/12 ;
+  - ce week-end : rien → sam 5/12 ;
+  - le 1er : rien → ven 1/01/2027 ;
+  - le 10 décembre 2025 (année passée) : la date passée, choisie en silence → Charly demande (« … est déjà passé. Tu veux dire jeudi 10 décembre 2026 ? », et « oui » suffit).
+- Charly demande au lieu de choisir, avant tout (ni carte, ni modèle) : tcQuestionDate154bis.
+  - un jour et un numéro qui se contredisent ;
+  - une date qui n'existe pas ;
+  - une année passée ;
+  - « le 2 » ou « le 2 décembre », dits le 2 décembre (« Aujourd'hui, mercredi 2 décembre, ou samedi 2 janvier ? ») ;
+  - une création trop vague : « la semaine prochaine », « le mois prochain », « bientôt » (« Quel jour exactement ? Par exemple : lundi 7 décembre. »).
+- Le jour en entier, toujours (tcJourEnClair154bis) :
+  - une proposition dont la phrase cite un autre jour que sa carte est remplacée par le jour de la carte ;
+  - une phrase sans ce jour en entier (« demain » seul) le reçoit : « 📅 Vendredi 4 décembre 2026, de 14h à 16h. ».
+- Décalages d'un jour :
+  - trois « aujourd'hui » calculés en heure de Londres (toISOString) prenaient la veille de minuit à 1h ou 2h, heure de Paris : le prochain rendez-vous d'un contact, les rappels du jour dans l'appli, les rappels de demain ;
+  - ils sont passés en heure locale ;
+  - les noms de fichiers d'export (deux endroits) gardent toISOString, sans effet sur l'agenda.
+- Le jour d'aujourd'hui nommé (choix A de Charles) :
+  - avec une heure, pour créer : aujourd'hui si l'heure n'est pas passée, sinon la semaine suivante ;
+  - « ce mercredi » : aujourd'hui ;
+  - consulter, annuler, « je suis malade mardi » : aujourd'hui ;
+  - sans heure (« rendez-vous dentiste mardi », dit un mardi) : la page retient aujourd'hui et le donne au modèle ; elle ne demande pas l'heure elle-même.
+- Vérifications : verif-batterie-dates154bis, bloquante.
+  - 7 367 phrases : toutes les familles de la table, mot pour mot, avec et sans accents, en majuscule, trois tournures. Elles sont jouées sur 14 « aujourd'hui » : milieu de semaine, samedi, dimanche, fin de mois, 31 janvier, 31 décembre, 28 et 29 février 2028, veilles et jours des changements d'heure, 23h50, 0h10. La phrase de Charles et « le jeudi 10 decembre 2026 » y sont.
+  - S'y ajoutent 188 parcours complets de Charly, avec un faux modèle qui se trompe exprès. Au total, 7 555 vérifications.
+  - Le jour attendu vient d'une fonction écrite à part dans la suite.
+  - Sur la page d'avant : 2 455 anomalies.
+- Suites adaptées : verif-charly-jamais-inventer, verif-malade-jour146 et verif-contact-rdv chargent tcDateDemandee, TC_MOIS_FR et tcISO dans leur bac à sable.
+- Pas couvert : la phrase du vrai modèle. Ce sera le contrôle de nuit (mission 155).

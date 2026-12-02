@@ -22,8 +22,9 @@ function fonction(texte, nom) {
 const NOW = new Date(2026, 9, 11, 14, 20, 0);
 const ctx = { console, String, Array, Object, JSON, Date, contactsList: [{ id: 'c1', name: 'Marc Dupont' }] };
 vm.createContext(ctx);
-['const TC_MOTS_CREUX = [^;]*;', 'const TC_MOTS_VISEE_CREUX = [^;]*;'].forEach((re) => { const m = page.match(new RegExp(re)); if (m) vm.runInContext(m[0], ctx); else { ko++; console.log('  KO  introuvable : ' + re); } });
-['tcSansAccents', 'tcISO', 'tcEvenementFin', 'tcMotsDeRdv', 'tcTitreContient', 'tcVerbeConjugue', 'tcJoursCites', 'tcFormaterDateHumaine', 'tcRdvViseIntrouvable', 'tcRdvNommeAmbigu', 'tcEstQuestionDeConsultation', 'tcSansCarteApresQuestion', 'tcDemandePrecedente'].forEach((n) => { const f = fonction(page, n); if (f) vm.runInContext(f, ctx); else { ko++; console.log('  KO  ' + n + ' introuvable'); } });
+// Mission 154 bis : tcJoursCites confie le calcul de chaque date à tcDateDemandee (qui lit TC_MOIS_FR).
+['const TC_MOTS_CREUX = [^;]*;', 'const TC_MOTS_VISEE_CREUX = [^;]*;', 'const TC_MOIS_FR = [^;]*;'].forEach((re) => { const m = page.match(new RegExp(re)); if (m) vm.runInContext(m[0], ctx); else { ko++; console.log('  KO  introuvable : ' + re); } });
+['tcSansAccents', 'tcISO', 'tcEvenementFin', 'tcMotsDeRdv', 'tcTitreContient', 'tcVerbeConjugue', 'tcDateDemandee', 'tcJoursCites', 'tcFormaterDateHumaine', 'tcRdvViseIntrouvable', 'tcRdvNommeAmbigu', 'tcEstQuestionDeConsultation', 'tcSansCarteApresQuestion', 'tcDemandePrecedente'].forEach((n) => { const f = fonction(page, n); if (f) vm.runInContext(f, ctx); else { ko++; console.log('  KO  ' + n + ' introuvable'); } });
 if (ko) { console.log('\n' + ko + ' anomalie(s).'); process.exit(1); }
 // Agenda : Rdv banque mardi 13, Formation mardi 13, Rendez-vous Dr. Martin mardi 13, Coach vendredi 16. Aucun dentiste.
 const events = [

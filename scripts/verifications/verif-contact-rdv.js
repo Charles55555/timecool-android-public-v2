@@ -82,7 +82,8 @@ ctx.localStorage = {
   else { ko++; console.log('  KO  ' + re + ' introuvable'); }
 });
 
-['tcSansAccents', 'tcEstUnLieu', 'tcMotsUtiles', 'tcDesignationSansPetitMot', 'tcContactsParMots', 'tcRessembleAUneDemande', 'tcDitSansContact', 'tcDernierRdvParContact', 'tcClasserContacts', 'tcResoudreContact',
+// Mission 154 bis : findUpcomingEventForContact prend la date du jour en heure locale (tcISO).
+['tcSansAccents', 'tcISO', 'tcEstUnLieu', 'tcMotsUtiles', 'tcDesignationSansPetitMot', 'tcContactsParMots', 'tcRessembleAUneDemande', 'tcDitSansContact', 'tcDernierRdvParContact', 'tcClasserContacts', 'tcResoudreContact',
  'tcContactsPourRdv', 'tcContactDuRdv', 'tcContactsDuRdv', 'tcEstRdvAPlusieurs', 'tcPrenomsInvites', 'tcCleSurnom', 'tcSurnoms', 'tcRetenirSurnom',
  'tcContactDuSurnom', 'tcContactDeProposition', 'tcLigneContactProposition',
  'tcAttenteContact', 'tcDesignationTutoyee', 'tcQuestionContact',

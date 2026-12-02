@@ -38,7 +38,9 @@ const blocPOk = /TC_MALADE_PERIODES\['jour_' \+ n\]/.test(blocP) && blocP.indexO
 verifie('les périodes « malade » et les jours nommés (jour_N) sont dans la page', blocPOk);
 if (!blocPOk) { console.log(''); console.log(ko + ' anomalie(s).'); process.exit(1); }
 vm.runInContext(blocP, ctx);
-['tcSansAccents', 'tcJoursCites', 'tcMaladeMoitie146', 'tcMaladeJourDit146', 'tcMaladeDansLaPhrase'].forEach((n) => {
+// Mission 154 bis : tcJoursCites confie le calcul de chaque date à tcDateDemandee (qui lit TC_MOIS_FR).
+{ const mf = page.match(/const TC_MOIS_FR = [^;]*;/); if (mf) vm.runInContext(mf[0], ctx); }
+['tcSansAccents', 'tcDateDemandee', 'tcJoursCites', 'tcMaladeMoitie146', 'tcMaladeJourDit146', 'tcMaladeDansLaPhrase'].forEach((n) => {
   const f = fonction(page, n);
   if (f) vm.runInContext(f, ctx); else verifie(n + ' est dans la page', false);
 });
