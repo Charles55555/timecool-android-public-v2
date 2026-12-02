@@ -14479,7 +14479,8 @@ var TC_CHARLY_EN_ATTENTE = [
   [function () { return _tcDeplacementPeriode; }, function (v) { _tcDeplacementPeriode = v; }, null],
   [function () { return _tcQuestionnaire; }, function (v) { _tcQuestionnaire = v; }, null],
   [function () { return _tcLieu118; }, function (v) { _tcLieu118 = v; }, null],
-  [function () { return _tcConfianceMoment; }, function (v) { _tcConfianceMoment = v; }, null]
+  [function () { return _tcConfianceMoment; }, function (v) { _tcConfianceMoment = v; }, null],
+  [function () { return _tcJourEnAttente154; }, function (v) { _tcJourEnAttente154 = v; }, null]
 ];
 function tcCharlyEtatLire() { return TC_CHARLY_EN_ATTENTE.map(function (x) { try { return x[0](); } catch (e) { return x[2]; } }); }
 function tcCharlyEtatPoser(valeurs) { TC_CHARLY_EN_ATTENTE.forEach(function (x, i) { try { x[1](valeurs ? valeurs[i] : x[2]); } catch (e) {} }); }
@@ -18756,10 +18757,74 @@ function tcAccorderProseAuBloc(reply) {
 }
 /** La phrase cite-t-elle plusieurs jours, ou un jour relatif a un autre (« la veille », « un rappel avant ») ? */
 function tcPlusieursDatesOuRelatif(texteSansAccents) {
-  const t = ' ' + String(texteSansAccents || '').replace(/[’']/g, ' ').replace(/\s+/g, ' ') + ' ';
+  // Mission 154 (Charles, 02/12 : « vendredi 4 decembre » lu « demain ») : « vendredi 4 decembre », « vendredi le 4 », « vendredi
+  // 4/12 » sont UN jour, pas deux ; « apres demain », « apres midi » sans tiret ne sont pas un « après » relatif. Avant, ces
+  // phrases passaient pour « deux dates » : les deux garde-fous de la date (faux conflit, date du bloc) ne jouaient plus.
+  const t = (' ' + String(texteSansAccents || '').replace(/[’']/g, ' ').replace(/\s+/g, ' ') + ' ')
+    .replace(/ apres (demain|midi) /g, ' apres-$1 ')
+    .replace(/ (lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche) (?=(?:le )?\d{1,2}(?:er)?(?:\/\d| (?!h\b|h\d|heures?\b)))/g, ' ');
   if (/ (veille|lendemain|avant|apres|rappel|rappelle|rappeler) /.test(t)) return true;
   const n = (t.match(/ (aujourd ?hui|ce soir|ce matin|demain|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|dans \d{1,2} (?:jours?|semaines?)|\d{1,2}(?:er)? (?:janvier|janv|fevrier|fevr|fev|mars|avril|avr|mai|juin|juillet|juil|aout|septembre|sept|octobre|oct|novembre|nov|decembre|dec)|\d{1,2}[\/-]\d{1,2}|le \d{1,2}(?![\dh:]| ?h))(?= )/g) || []).length;
   return n > 1;
+}
+
+/* ═══ Mission 154 (Charles, 02/12, 16h04) : « Crée-moi un nouveau rendez-vous vendredi 4 decembre de 14h a 16h pour jouer au foot » :
+   Charly a répondu sur le jeudi 3 (« demain »). La phrase (15 mots) part au modèle ; le modèle a lu la mauvaise date, et les deux
+   garde-fous qui la rattrapent se taisaient, « vendredi 4 decembre » passant pour deux dates (tcPlusieursDatesOuRelatif, corrigée
+   plus haut). Désormais : la date lue par la page est donnée au modèle, en clair ; un jour de la semaine qui ne va pas avec le
+   numéro se demande, jamais choisi en silence. ═══ */
+var _tcJourEnAttente154 = null;   // { texte, debut, fin, question } : la demande dont le jour ne collait pas, en attente de la réponse
+/** « vendredi 5 décembre » (un samedi) : { question, debut, fin } ; null si le jour et le numéro vont ensemble, ou s'il n'y a pas les deux. */
+function tcJourNumeroDiscordant154(texte, now) {
+  const brut = String(texte || '');
+  const t = tcSansAccents(brut).toLowerCase();
+  const m = /\b(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\s+(?:le\s+)?(\d{1,2})(?:er)?(?=[\s\/.,]|$)(?!\s?h(?:\b|\d)|\s+heures?\b)/.exec(t);
+  if (!m) return null;
+  if (tcJoursCites(brut, now).length !== 1) return null;
+  const demande = tcDateDemandee(brut, now, { suivantSiPasse: true });
+  if (!demande || demande.invalide || !demande.date || demande.date.getDate() !== Number(m[2])) return null;
+  const dit = TC_JOURS_FR.map(function (j) { return tcSansAccents(j).toLowerCase(); }).indexOf(m[1]);
+  const date = demande.date;
+  if (dit < 0 || date.getDay() === dit) return null;
+  // « Qu'est-ce que j'avais lundi 23 novembre ? » : le jour peut être passé de peu (deux mois au plus) ; s'il colle là, rien à dire.
+  const avecMois = /^(?:er)?\s*(?:\/\s*\d|janv|fev|mars|avr|mai|juin|juil|aout|sept|oct|nov|dec)/.test(t.slice(m.index + m[0].length));
+  const passe = new Date(date.getFullYear() - (avecMois ? 1 : 0), date.getMonth() - (avecMois ? 0 : 1), date.getDate());
+  const ref = now ? new Date(now) : new Date();
+  if (passe.getDate() === date.getDate() && passe.getDay() === dit && passe <= ref && (ref - passe) <= 62 * 86400000) return null;
+  // Le jour dit le plus proche du numéro (trois jours avant ou après).
+  let ecart = (dit - date.getDay() + 7) % 7; if (ecart > 3) ecart -= 7;
+  const proche = new Date(date.getFullYear(), date.getMonth(), date.getDate() + ecart);
+  const court = function (d) { return (d.getDate() === 1 ? '1er' : d.getDate()) + ' ' + TC_MOIS_FR[d.getMonth()]; };
+  const enLettres = function (d) { return TC_JOURS_FR[d.getDay()] + ' ' + court(d); };
+  return {
+    debut: m.index, fin: m.index + m[0].length,
+    question: 'Le ' + court(date) + ' est un ' + TC_JOURS_FR[date.getDay()] + ', pas un ' + TC_JOURS_FR[dit] + '. Tu veux dire ' + enLettres(proche) + ' ou ' + enLettres(date) + ' ?'
+  };
+}
+/** La réponse à cette question (« vendredi 4 décembre », « le samedi ») : la demande d'avant, avec ce jour-là ; null sinon. */
+function tcJourEnAttenteRepondu154(texte, now) {
+  const p = _tcJourEnAttente154;
+  _tcJourEnAttente154 = null;
+  if (!p) return null;
+  // Seulement en réponse directe à la question (la dernière bulle de Charly est elle).
+  const derniere = (Array.isArray(charlyIA.history) ? charlyIA.history : []).filter(function (x) { return x && x.role !== 'user'; }).slice(-1)[0];
+  if (!derniere || derniere.content !== p.question) return null;
+  const brut = String(texte || '');
+  if (tcHeureDansTexte(tcSansAccents(brut).toLowerCase()) || tcJoursCites(brut, now).length !== 1) return null;
+  const demande = tcDateDemandee(brut, now, { suivantSiPasse: true });
+  if (!demande || demande.invalide || !demande.date) return null;
+  const d = demande.date;
+  return p.texte.slice(0, p.debut) + TC_JOURS_FR[d.getDay()] + ' ' + (d.getDate() === 1 ? '1er' : d.getDate()) + ' ' + TC_MOIS_FR[d.getMonth()] + ' ' + d.getFullYear() + p.texte.slice(p.fin);
+}
+/** La date de la demande, lue par la page, donnée au modèle en clair (un seul jour, bien lu) ; '' sinon. */
+function tcDateLuePourIA154(texte, now) {
+  const brut = String(texte || '');
+  if (tcJoursCites(brut, now).length !== 1 || tcPlusieursDatesOuRelatif(tcSansAccents(brut))) return '';
+  const demande = tcDateDemandee(brut, now, { suivantSiPasse: true });
+  if (!demande || demande.invalide || !demande.date) return '';
+  return '\n\n📌 DATE DE CETTE DEMANDE, LUE PAR TIMECOOL : ' + tcDateEnLettres(demande.date) + ' (' + tcISO(demande.date) + '). '
+    + 'C’est CE jour, et aucun autre (ni demain, ni un jour d’un exemple plus haut), pour proposer, vérifier un créneau ou répondre. '
+    + 'Si tu parles d’un créneau occupé, redis ce jour en toutes lettres.';
 }
 
 /** Mission 99 : le bloc propose un début à 00:00 (hors journée entière 00:00-23:59) et la phrase n'a ni heure, ni « minuit », ni « 0h ». */
@@ -21461,6 +21526,21 @@ async function charlySendMessage() {
     }
   }
   if (charlyIA.isLoading) { showToast('Charly cherche déjà…'); return; }
+  // Mission 154 : la réponse à « Tu veux dire vendredi 4 décembre ou samedi 5 décembre ? » complète la demande d'avant ; un jour
+  // de la semaine qui ne va pas avec le numéro se demande, avant tout (ni carte, ni modèle).
+  {
+    const _rep154 = typeof tcJourEnAttenteRepondu154 === 'function' ? tcJourEnAttenteRepondu154(text, new Date()) : null;
+    if (_rep154) { text = _rep154; _tcTexteTape = { tape: texteTape, corrige: text }; }
+    const _d154 = typeof tcJourNumeroDiscordant154 === 'function' ? tcJourNumeroDiscordant154(text, new Date()) : null;
+    if (_d154) {
+      _tcJourEnAttente154 = { texte: text, debut: _d154.debut, fin: _d154.fin, question: _d154.question };
+      charlyIA.history.push({ role: 'user', content: tcBulleTapee(text), _corrige: text });
+      inp.value = ''; inp.style.height = 'auto';
+      charlyIA.history.push({ role: 'assistant', nature: 'question', content: _d154.question });
+      renderCharlyChat();
+      return;
+    }
+  }
   // Mission 77 : « … et attends ma validation », « fais-le directement » : cette demande suit le profil dit, le réglage ne change pas.
   // La phrase est ôtée de ce que lisent les détecteurs et le modèle. Sans elle, une réponse à une question garde le profil du
   // moment ; une nouvelle demande revient au réglage.
@@ -22115,9 +22195,10 @@ async function charlySendMessage() {
       const messages = [
         // Deux morceaux : les regles, qui ne bougent jamais et se mettent
         // en cache, puis la date et l'agenda, qui changent tout le temps.
+        // Mission 154 : et la date de la demande, lue par la page (le modèle ne la calcule plus de tête).
         {role:'system',
          content: tcPromptSysteme() + tcConsignePrenom() + tcLangInstruction(),
-         volatil: dateContext + '\n\n' + tcAgendaSnapshotPourIA()},
+         volatil: dateContext + '\n\n' + tcAgendaSnapshotPourIA() + (typeof tcDateLuePourIA154 === 'function' ? tcDateLuePourIA154(text, new Date()) : '')},
         ...tcHistoriquePourIA()
       ];
       reply = await callOpenAI(messages);

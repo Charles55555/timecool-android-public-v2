@@ -123,7 +123,8 @@ if (!exe) {
           await tcOuvrirDemo(); await attendre(200);
           if (typeof TC_ATTENTE_DUREES !== 'undefined') { TC_ATTENTE_DUREES.demo = 50; TC_ATTENTE_DUREES.vrai = 50; TC_ATTENTE_DUREES.feuilles = 50; TC_ATTENTE_DUREES.consulte = 50; }
           var modele = 0, neutre = callAI;
-          callAI = async function () { modele++; try { window.__envoi = JSON.stringify(arguments[0] || ''); } catch (x) {} return neutre.apply(this, arguments); };
+          // Mission 154 : la date de la demande, lue par la page, est en tête des consignes (volatil) : gardée à part, la fin de l'envoi la coupe.
+          callAI = async function () { modele++; try { window.__envoi = JSON.stringify(arguments[0] || ''); window.__envoiDate = (String((((arguments[0] || [])[0]) || {}).volatil || '').match(/📌 DATE DE CETTE DEMANDE[^\\n]*/) || [''])[0]; } catch (x) {} return neutre.apply(this, arguments); };
           // Mission 122 : « @validation:Michel,Virginie » : ces amis gardent « Toujours attendre ma validation » (agenda non lisible).
           for (var c = 0; c < e.contexte.length; c++) {
             // Groupe 7 (chef, 18/11) : « @demarrer:nouveau_rdv » ouvre le questionnaire « Créer un nouveau rdv » (plus de bouton).
@@ -149,7 +150,7 @@ if (!exe) {
           await taper(e.phrase);
           res.page = ((document.querySelector('#page-assistant .conv-name') || {}).textContent || '') + ' — ' + ((document.getElementById('charlyInputBar') || {}).textContent || '');
           res.modele = modele > m0;
-          res.envoi = res.modele ? String(window.__envoi || '').slice(-3000) : '';
+          res.envoi = res.modele ? String(window.__envoi || '').slice(-3000) + ' ' + String(window.__envoiDate || '') : '';
           res.reponses = charlyIA.history.slice(n0).filter(function (m) { return m && m.role !== 'user' && !(m._demo && m._demo.phrases); })
             .map(function (m) { return String(m.content || '').replace(/<[^>]+>/g, ' ') + (m._groupe ? ' [groupe ' + (m._groupe.creneaux || []).map(function (x) { return x.date; }).join(',') + ']' : '') + (m._questionnaire ? ' [questionnaire ' + String(m._questionnaire.question || '') + ']' : '') + ((m._groupe || m._demande122) ? ' ' + String(renderChatMessage(m)).replace(/<[^>]+>/g, ' ') : ''); });
         } catch (er) { res.erreur = String(er && er.message || er); }

@@ -185,6 +185,8 @@ lancer verif-conversation-fiche "$PAGE"
 lancer verif-toast-et-accueil "$PAGE"
 lancer verif-arrivee-visiteur "$PAGE"
 lancer verif-charly-dates "$PAGE"
+# Mission 154 : « vendredi 4 decembre » jamais lu « demain » ; jour et numéro qui se contredisent : Charly demande.
+lancer verif-dates-charly154 "$PAGE"
 lancer verif-charly-conflits "$PAGE"
 lancer verif-menu-agendas "$PAGE"
 lancer verif-charly-citations "$PAGE"

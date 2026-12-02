@@ -4267,3 +4267,22 @@ Charles, 30/11 : « En visio » n'était qu'une étiquette, aucun lien n'était 
 - Vérifications :
   - verif-carte-installer152 : 20 vérifications, sur PC 1280 et téléphone 360, en thème sombre et avec ?installer=1. Elle est rouge sur la page d'avant.
   - verif-installable140 : le geste de la ligne passe désormais par la carte, puis par « Continuer ».
+
+## 02/12/2026 — Mission 154 : « vendredi 4 decembre » n'est plus lu « demain » (CODEUR)
+
+- Constat de Charles, 02/12 à 16h04, un mercredi : « Crée-moi un nouveau rendez-vous vendredi 4 decembre de 14h a 16h pour jouer au foot ». Charly a répondu « Ce créneau est déjà occupé par un rendez-vous médical de 14h à 18h », alors que ce rendez-vous est le jeudi 3. « C'est le BABA du projet. »
+- Cause, en une phrase : la phrase fait 15 mots (au-delà de 12, elle part au modèle), le modèle a pris le mauvais jour, et les deux garde-fous qui rattrapent la date (tcIgnorerFauxConflit et tcCorrigerPropositionsCharly) se sont tus. Ils se taisent quand la phrase cite plusieurs dates, et tcPlusieursDatesOuRelatif comptait « vendredi 4 decembre » pour deux dates (« vendredi » et « 4 decembre »). Le code, lui, lisait bien le vendredi 4 décembre (tcDateDemandee).
+- Correctif :
+  - « jour + numéro » (« vendredi 4 decembre », « vendredi le 4 », « vendredi 4/12 ») compte pour un seul jour. « apres demain » et « apres midi » écrits sans tiret ne passent plus pour un « après » relatif.
+  - Le modèle reçoit la date lue par la page, en clair, dans ses consignes du moment : « vendredi 4 décembre 2026 (2026-12-04) : c'est CE jour, et aucun autre ».
+  - Un jour qui ne va pas avec le numéro, Charly le dit et demande, sans carte ni modèle : « Le 5 décembre est un samedi, pas un vendredi. Tu veux dire vendredi 4 décembre ou samedi 5 décembre ? ».
+    - Sa réponse (« vendredi 4 décembre », « le samedi ») reprend la demande, avec son heure.
+    - Un jour passé de peu, qui colle, n'est pas une contradiction (« Qu'est-ce que j'avais lundi 23 novembre ? »).
+  - Un conflit annoncé par la page redit le jour en entier (« Vendredi 4 décembre 2026 à 14h, tu as déjà… »).
+- Vérifications :
+  - verif-dates-charly154 : 22 vérifications. Le faux modèle se trompe exprès (la réponse que Charles a eue, ou une carte datée de demain). Elle couvre 14 variantes de date, un vrai conflit et deux contradictions. Elle est rouge sur la page d'avant (13 anomalies, dont le cas exact de Charles).
+  - La phrase de Charles entre dans phrases-charles.txt. On y vérifie la date que reçoit le modèle, car le modèle est neutre en démonstration.
+  - verif-phrases-charles garde la ligne de date de l'envoi, que la fin de l'envoi coupait.
+- Reste (154 bis et 155) :
+  - la batterie de plusieurs centaines de dates, sur plusieurs « aujourd'hui », selon la table de Charles du 02/12 ;
+  - le contrôle de nuit avec le vrai modèle.
