@@ -138,6 +138,13 @@ const portLibre = () => new Promise((ok) => { const s = net.createServer(); s.li
         const jourEntier = new RegExp(JOURS[d.getDay()] + ' ' + (d.getDate() === 1 ? '1(?:er)?' : d.getDate()) + ' ' + MOIS[d.getMonth()]).test(sansAccents(r.reponse.replace(/\[AGENDA\][\s\S]*?\[\/AGENDA\]/g, ' ')));
         o.etat = (dates.length === 1 && dates[0] === p.att && jourEntier) ? 'juste' : 'ecart';
         if (dates.length === 1 && dates[0] === p.att && !jourEntier) o.obtenu += ' (jour en entier absent de la phrase)';
+        // Examen de la 155 : le modèle pose une question qui ne touche pas à la date (« Quel est le titre ? », « Quel Hugo ? ») : la page
+        // la laisse ; ce n'est pas une erreur de date, mais c'est noté à part (« question ») dans le détail et le résumé.
+        if (!dates.length && o.obtenu === 'DEMANDE') {
+          const cites = (sansAccents(r.reponse).match(/(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche) \d{1,2}(?:er)? [a-z]+/g) || []);
+          const autre = cites.some((c) => c.replace(/(\d)er /, '$1 ') !== JOURS[d.getDay()] + ' ' + d.getDate() + ' ' + MOIS[d.getMonth()]);
+          if (!autre && !/deja pass|14 (?:prochains )?jours|quel jour|quelle date|date precise|pour quand/.test(sansAccents(r.reponse))) { o.etat = 'juste'; o.obtenu = 'QUESTION sans erreur de date'; o.question = true; }
+        }
       }
       resultats.push(o);
     }
@@ -147,7 +154,7 @@ const portLibre = () => new Promise((ok) => { const s = net.createServer(); s.li
     const nonJouees = resultats.filter((x) => x.etat === 'non_joue');
     resume = {
       etat: nonJouees.length ? 'non_joue' : (ecarts.length ? 'ecart' : 'juste'),
-      phrases: resultats.length, justes: jouees.length - ecarts.length, ecarts: ecarts.map((x) => ({ phrase: x.phrase, attendu: x.attendu, obtenu: x.obtenu })),
+      phrases: resultats.length, justes: jouees.length - ecarts.length, questions: resultats.filter((x) => x.question).length, ecarts: ecarts.map((x) => ({ phrase: x.phrase, attendu: x.attendu, obtenu: x.obtenu })),
       non_jouees: nonJouees.length, raison: nonJouees.length ? nonJouees[0].raison : undefined,
       appels_modele: appels && appels.appels, caracteres_envoyes: appels && appels.taille
     };

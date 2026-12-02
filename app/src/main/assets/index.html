@@ -18120,7 +18120,9 @@ function tcCreationLocale(texte, now, forcer) {
   }
   const sh = heure.h, sm = heure.m || 0;
   const hh = function (h) { return String(h).padStart(2, '0'); };
-  let finH = plage ? Number(plage[3]) : Math.min(sh + 1, 23), finM = plage ? Number(plage[4] || 0) : sm;
+  // Examen de la 155 : « à 23h » donnait 23h-23h (zéro minute) : une heure plus tard, au plus 23h59.
+  const _f155 = Math.min(23 * 60 + 59, sh * 60 + sm + 60);
+  let finH = plage ? Number(plage[3]) : Math.floor(_f155 / 60), finM = plage ? Number(plage[4] || 0) : _f155 % 60;
   // Mission 129 : « durant 30 minutes » : la fin suit la durée (15h → 15h30).
   if (!plage && _duree129) { const _f = Math.min(23 * 60 + 59, sh * 60 + sm + _duree129.minutes); finH = Math.floor(_f / 60); finM = _f % 60; }
   const creneau = hh(sh) + ':' + hh(sm) + '-' + hh(finH) + ':' + hh(finM);
@@ -18988,21 +18990,29 @@ function tcPropositionPage155(reply, texte, now) {
   const Quand = quand.charAt(0).toUpperCase() + quand.slice(1);
   const heure = tcHeureDansTexte(tcSansAccents(brut).toLowerCase());
   const titre = tcTitreDepuisDemande(brut);
+  // Examen de la 155 : la page ne remplace la réponse du modèle QUE s'il s'est trompé sur la date (les erreurs relevées la nuit) :
+  // « déjà passé », « 14 jours », « quel jour / quelle date / pour quand », ou un autre jour cité. Une bonne question (« Quel Hugo ? »,
+  // « plutôt aux anniversaires ? »), un vrai conflit annoncé : la réponse du modèle reste.
+  const autreJour = tcJoursCites(r, now).some(function (x) { return x !== tcISO(d); });
+  if (!/deja pass|14 (?:prochains )?jours|quel jour|quelle date|date precise|pour quand/.test(tcSansAccents(r)) && !autreJour) return null;
+  // Deux heures sans plage (« dentiste à 10h et coiffeur à 15h ») : deux demandes, le modèle garde la main.
+  { const tp0 = tcSansAccents(brut).replace(/[’']/g, ' ');
+    if (!/\bde \d{1,2}(?: ?h ?\d{0,2})? (?:a|au|jusqu a) \d{1,2}/.test(tp0) && !/\b\d{1,2}(?: ?h ?\d{0,2})? ?- ?\d{1,2} ?h/.test(tp0) && (tp0.match(/\b\d{1,2} ?h(?:\d{2})?\b|\b\d{1,2}:\d{2}\b/g) || []).length > 1) return null; }
   const hh = function (h, m) { return h + 'h' + (m ? String(m).padStart(2, '0') : ''); };
   if (heure && titre) {
     const tp = tcSansAccents(brut).replace(/[’']/g, ' ');
     const plage = tp.match(/\bde (\d{1,2})(?: ?h ?(\d{2})?)? (?:a|au|jusqu a) (\d{1,2})(?: ?h ?(\d{2})?)?\b/) || tp.match(/\b(\d{1,2})(?: ?h ?(\d{2})?)? ?- ?(\d{1,2}) ?h ?(\d{2})?\b/);
     const sh = plage ? Number(plage[1]) : heure.h, sm = plage ? Number(plage[2] || 0) : (heure.m || 0);
-    let fh = Math.min(sh + 1, 23), fm = sm;
+    // Examen de la 155 : une heure plus tard, au plus 23h59 (jamais une carte de zéro minute, « à 23h » → 23h-23h59).
+    const f60 = Math.min(23 * 60 + 59, sh * 60 + sm + 60);
+    let fh = Math.floor(f60 / 60), fm = f60 % 60;
     if (plage && Number(plage[3]) * 60 + Number(plage[4] || 0) > sh * 60 + sm && Number(plage[3]) <= 23) { fh = Number(plage[3]); fm = Number(plage[4] || 0); }
     else { const du = typeof tcDureeMinutes129 === 'function' ? tcDureeMinutes129(brut) : null; if (du) { const f = Math.min(23 * 60 + 59, sh * 60 + sm + du.minutes); fh = Math.floor(f / 60); fm = f % 60; } }
     const p2 = function (n) { return String(n).padStart(2, '0'); };
     return titre + ', ' + quand + ', de ' + hh(sh, sm) + ' à ' + hh(fh, fm) + ' : je te propose ceci.'
       + '\n[AGENDA]\n' + tcISO(d) + ' | ' + p2(sh) + ':' + p2(sm) + '-' + p2(fh) + ':' + p2(fm) + ' | ' + titre + ' | rdv\n[/AGENDA]';
   }
-  // Incomplète : le modèle demande ce qui manque ; il ne contredit jamais le jour lu par la page.
-  const autreJour = tcJoursCites(r, now).some(function (x) { return x !== tcISO(d); });
-  if (!/deja pass|14 (?:prochains )?jours|quel jour|quelle date|date precise|pour quand/.test(tcSansAccents(r)) && !autreJour) return null;
+  // Incomplète : le modèle demandait ce qui manque en contredisant le jour (vu plus haut) : la page demande à sa place.
   if (!heure) { if (typeof _tcHeureEnAttente !== 'undefined') _tcHeureEnAttente = { texte: brut }; return Quand + ' : à quelle heure ?'; }
   return Quand + ' à ' + hh(heure.h, heure.m || 0) + ' : c’est pour quoi ?';
 }

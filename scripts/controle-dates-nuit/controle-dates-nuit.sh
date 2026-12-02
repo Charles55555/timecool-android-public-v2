@@ -47,7 +47,7 @@ let s = ""; process.stdin.on("data", (c) => s += c).on("end", () => {
   let r = null; try { r = JSON.parse(s); } catch (e) {}
   if (!r || !r.etat) { console.log("non_joue|résultat illisible (le contrôle s’est arrêté avant la fin)"); return; }
   const cout = r.caracteres_envoyes ? ", ~" + Math.round(r.caracteres_envoyes / 3.5 / 1000) + " k jetons envoyés" : "";
-  if (r.etat === "juste") { console.log("juste|" + r.justes + "/" + r.phrases + " phrases justes, " + (r.appels_modele || 0) + " appels au modèle" + cout); return; }
+  if (r.etat === "juste") { console.log("juste|" + r.justes + "/" + r.phrases + " phrases justes" + (r.questions ? " (dont " + r.questions + " question(s) du modèle sans erreur de date)" : "") + ", " + (r.appels_modele || 0) + " appels au modèle" + cout); return; }
   if (r.etat === "ecart") { console.log("ecart|" + r.ecarts.length + " écart(s) sur " + r.phrases + " : " + r.ecarts.slice(0, 4).map((x) => "« " + x.phrase + " » attendu " + x.attendu + ", obtenu " + x.obtenu).join(" ; ")); return; }
   console.log("non_joue|" + (r.raison || "raison inconnue") + " (" + (r.phrases || 0) + " phrases avant l’arrêt)");
 });')

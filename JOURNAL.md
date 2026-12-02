@@ -4379,3 +4379,14 @@ Charles, 30/11 : « En visio » n'était qu'une étiquette, aucun lien n'était 
 - Vérifications :
   - le contrôle de nuit, rejoué deux fois de suite avec le vrai modèle sur la page corrigée : 29/29 juste les deux fois (17 appels au modèle, environ 156 000 jetons, environ 0,03 $ par nuit) ;
   - verif-proposition-page155 : 11 vérifications, avec les vraies réponses fautives du modèle. Elle est rouge sur la page d'avant (9 anomalies).
+- Examen de la 155 (À CORRIGER), deux défauts :
+  - tcPropositionPage155 remplaçait toute réponse sans carte, même une bonne question du modèle (« Quel Hugo ? », « plutôt aux anniversaires ? », un vrai conflit annoncé) ;
+  - une carte « à 23h » durait zéro minute (23:00-23:00). La création locale avait déjà ce défaut.
+- Correctif :
+  - la page ne remplace plus que les erreurs de date relevées la nuit : « déjà passé », « 14 jours », « quel jour / quelle date / pour quand », ou un autre jour cité ;
+  - deux heures sans plage (« dentiste à 10h et coiffeur à 15h ») : le modèle garde la main ;
+  - la fin d'une carte va une heure plus tard, au plus 23h59, aussi dans la création locale.
+- Le contrôle de nuit compte comme juste une question du modèle qui ne touche pas à la date (« Quel est le titre ? »), et la note à part.
+- Vérifications :
+  - verif-proposition-page155 : 15 vérifications. Elle est rouge sur dfdaf1c (4 anomalies).
+  - Contrôle réel, deux passages sur la page corrigée : 29/29 et 29/29. Une fois, pour « le 1er », le modèle a refusé « car c'est un jour férié » en citant la bonne date ; c'est noté « question sans erreur de date ».
