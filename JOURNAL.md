@@ -4357,3 +4357,25 @@ Charles, 30/11 : « En visio » n'était qu'une étiquette, aucun lien n'était 
   - Ces trois questions ne se posent plus que pour une création : un verbe de création, une heure, ou « rdv dentiste… » (pas « mes rdv », « mon rendez-vous ») ; jamais avec montre, quels, qu'est-ce que, j'ai / j'avais, a eu, annule, supprime, déplace, décale, libre…
   - La contradiction entre le jour et le numéro (154) se demande toujours.
   - verif-batterie-dates154bis : 7 566 vérifications (+ 9 phrases sans question, + 2 créations qui en posent une). Elle est rouge sur 2e086ad (9 anomalies).
+
+## 02/12/2026 — Mission 155 : le contrôle de nuit des dates, avec le vrai Charly (CODEUR)
+
+- Demande de Charles, 02/12 à 16h30 : « organise ça pour que ce genre de problème n'arrive plus jamais ».
+- Le contrôle : scripts/controle-dates-nuit/ (script, enveloppe, NOTICE.md).
+  - Chaque nuit, 29 phrases de dates sont posées au VRAI Charly : la vraie appli dans Chrome sans tête, le modèle appelé par le relais, la vraie date du jour.
+  - Le compte d'essai est jetable (@exemple-timecool.fr, numéro fictif : aucun SMS) et effacé à la fin. Aucune carte n'est validée.
+  - Le jour retenu est comparé à la table de référence de Charles (scripts/verifications/reference-dates.js). Cette table est sortie de la batterie de la 154 bis, qui la charge désormais.
+  - Tout juste : une ligne dans ~/.timecool-sentinelle/controle-dates.log.
+  - Un écart, ou « non joué » : une alerte [SENTINELLE], par le même chemin que la sentinelle.
+  - Le chef de projet installe la tâche (2h17 UTC).
+- Ce que le premier passage réel a trouvé (02/12, 18h39, sur la page publiée) : 6 écarts sur 28.
+  - Une phrase longue part au modèle, qui recevait pourtant la date juste. Il répondait sans carte : « vendredi 4 décembre 2026 est déjà passée », pareil pour le 1er janvier, « pas au-delà de 14 jours » pour « dans 1 an », ou il redemandait le jour.
+  - Les garde-fous de la date n'avaient rien à corriger, puisqu'il n'y avait pas de carte.
+- Correctif dans la page (tcPropositionPage155, juste après la réponse du modèle), pour une création dont la page a lu un seul jour :
+  - demande complète (jour, heure, objet) sans carte du modèle : la page fait la proposition, comme pour une phrase courte, puis tous les contrôles habituels jouent (heure passée, vrai conflit, temps protégé, contact) ; rien n'est créé sans oui ;
+  - demande incomplète : le modèle demande ce qui manque ; s'il dit « déjà passé » ou cite un autre jour, la page demande à sa place, avec le jour en entier (« Vendredi 4 décembre 2026 : à quelle heure ? ») ;
+  - la consigne envoyée au modèle dit en plus que la date est à venir et valable, même au-delà du calendrier de 14 jours ;
+  - aucune limite de 14 jours dans la page : « dans 1 an » donne la carte du 2 décembre 2027.
+- Vérifications :
+  - le contrôle de nuit, rejoué deux fois de suite avec le vrai modèle sur la page corrigée : 29/29 juste les deux fois (17 appels au modèle, environ 156 000 jetons, environ 0,03 $ par nuit) ;
+  - verif-proposition-page155 : 11 vérifications, avec les vraies réponses fautives du modèle. Elle est rouge sur la page d'avant (9 anomalies).

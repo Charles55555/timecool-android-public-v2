@@ -18959,6 +18959,54 @@ function tcJourEnClair154bis(reply, texte, now) {
   return r.replace(bloc[0], '📅 ' + quand.charAt(0).toUpperCase() + quand.slice(1) + '.\n' + bloc[0]);
 }
 
+/**
+ * Mission 155 (le contrôle de nuit, avec le vrai modèle, 02/12 : 6 écarts sur 28) : une phrase longue part au modèle, qui recevait
+ * pourtant la date juste ; il répondait « vendredi 4 décembre 2026 est déjà passée », « je ne peux pas au-delà de 14 jours », ou
+ * redemandait le jour, sans carte : les garde-fous de la date n'avaient rien à corriger. Désormais, pour une CRÉATION dont la page a
+ * lu un seul jour :
+ * - demande complète (jour, heure, objet) et pas de carte du modèle : la page fait la proposition, comme pour une phrase courte ;
+ *   elle passe ensuite par tous les contrôles habituels (heure passée, vrai conflit, temps protégé, contact) ; rien n'est créé sans oui ;
+ * - demande incomplète : le modèle demande ce qui manque, mais s'il dit « déjà passé » ou cite un autre jour, la page demande à sa place,
+ *   avec le jour en entier (« Vendredi 4 décembre 2026 : à quelle heure ? »).
+ * La réponse à mettre à la place de celle du modèle, ou null.
+ */
+function tcPropositionPage155(reply, texte, now) {
+  const r = String(reply || '');
+  if (/\[AGENDA\]/.test(r)) return null;
+  const brut = String(texte || '');
+  if (/\?/.test(brut)) return null;
+  const t = ' ' + tcSansAccents(brut).replace(/[’'-]/g, ' ').replace(/\s+/g, ' ') + ' ';
+  if (/ (montre[rsz]?|affiche[rsz]?|quels?|quelles?|qu est ce|est ce que|j ai|j avais|annule[rsz]?|supprime[rsz]?|efface[rsz]?|enleve[rsz]?|retire[rsz]?|deplace[rsz]?|decale[rsz]?|repousse[rsz]?|reporte[rsz]?|avance[rsz]?|bouge[rsz]?|libre|libres|dispo|dispos|tous les|toutes les|chaque|rappelle|rappeler|rappel|invite[rsz]?|propose[rsz]?|trouve[rsz]?|cherche[rsz]?|commun|plusieurs) /.test(t)) return null;
+  const creation = /^ (?:stp |svp |charly |et )?(?:cree[sz]?|creer|ajoute[sz]?|ajouter|rajoute[sz]?|mets|mettre|note[sz]?|noter|planifie[sz]?|programme[sz]?|prends|inscris|saisis|enregistre[sz]?|bloque[sz]?|cale[sz]?)(?: moi| nous)? /.test(t)
+    || /^ (?:stp |svp )?(?:un |une )?(?:nouveau |nouvel )?(?:rdv|rendez vous|reunion) /.test(t);
+  if (!creation) return null;
+  if (tcJoursCites(brut, now).length !== 1 || tcPlusieursDatesOuRelatif(tcSansAccents(brut))) return null;
+  const demande = tcDateDemandee(brut, now, { suivantSiPasse: true });
+  if (!demande || demande.invalide || !demande.date) return null;
+  const d = demande.date;
+  const quand = tcDateEnLettres(d);
+  const Quand = quand.charAt(0).toUpperCase() + quand.slice(1);
+  const heure = tcHeureDansTexte(tcSansAccents(brut).toLowerCase());
+  const titre = tcTitreDepuisDemande(brut);
+  const hh = function (h, m) { return h + 'h' + (m ? String(m).padStart(2, '0') : ''); };
+  if (heure && titre) {
+    const tp = tcSansAccents(brut).replace(/[’']/g, ' ');
+    const plage = tp.match(/\bde (\d{1,2})(?: ?h ?(\d{2})?)? (?:a|au|jusqu a) (\d{1,2})(?: ?h ?(\d{2})?)?\b/) || tp.match(/\b(\d{1,2})(?: ?h ?(\d{2})?)? ?- ?(\d{1,2}) ?h ?(\d{2})?\b/);
+    const sh = plage ? Number(plage[1]) : heure.h, sm = plage ? Number(plage[2] || 0) : (heure.m || 0);
+    let fh = Math.min(sh + 1, 23), fm = sm;
+    if (plage && Number(plage[3]) * 60 + Number(plage[4] || 0) > sh * 60 + sm && Number(plage[3]) <= 23) { fh = Number(plage[3]); fm = Number(plage[4] || 0); }
+    else { const du = typeof tcDureeMinutes129 === 'function' ? tcDureeMinutes129(brut) : null; if (du) { const f = Math.min(23 * 60 + 59, sh * 60 + sm + du.minutes); fh = Math.floor(f / 60); fm = f % 60; } }
+    const p2 = function (n) { return String(n).padStart(2, '0'); };
+    return titre + ', ' + quand + ', de ' + hh(sh, sm) + ' à ' + hh(fh, fm) + ' : je te propose ceci.'
+      + '\n[AGENDA]\n' + tcISO(d) + ' | ' + p2(sh) + ':' + p2(sm) + '-' + p2(fh) + ':' + p2(fm) + ' | ' + titre + ' | rdv\n[/AGENDA]';
+  }
+  // Incomplète : le modèle demande ce qui manque ; il ne contredit jamais le jour lu par la page.
+  const autreJour = tcJoursCites(r, now).some(function (x) { return x !== tcISO(d); });
+  if (!/deja pass|14 (?:prochains )?jours|quel jour|quelle date|date precise|pour quand/.test(tcSansAccents(r)) && !autreJour) return null;
+  if (!heure) { if (typeof _tcHeureEnAttente !== 'undefined') _tcHeureEnAttente = { texte: brut }; return Quand + ' : à quelle heure ?'; }
+  return Quand + ' à ' + hh(heure.h, heure.m || 0) + ' : c’est pour quoi ?';
+}
+
 /** La date de la demande, lue par la page, donnée au modèle en clair (un seul jour, bien lu) ; '' sinon. */
 function tcDateLuePourIA154(texte, now) {
   const brut = String(texte || '');
@@ -18967,7 +19015,9 @@ function tcDateLuePourIA154(texte, now) {
   if (!demande || demande.invalide || !demande.date) return '';
   return '\n\n📌 DATE DE CETTE DEMANDE, LUE PAR TIMECOOL : ' + tcDateEnLettres(demande.date) + ' (' + tcISO(demande.date) + '). '
     + 'C’est CE jour, et aucun autre (ni demain, ni un jour d’un exemple plus haut), pour proposer, vérifier un créneau ou répondre. '
-    + 'Si tu parles d’un créneau occupé, redis ce jour en toutes lettres.';
+    + 'Si tu parles d’un créneau occupé, redis ce jour en toutes lettres. '
+    // Mission 155 (contrôle de nuit, 02/12) : le modèle répondait « vendredi 4 décembre 2026 est déjà passée », ou refusait au-delà de 14 jours.
+    + 'Cette date est à venir et valable, même au-delà du calendrier des 14 jours : ne dis jamais qu’elle est passée, et ne demande pas le jour.';
 }
 
 /** Mission 99 : le bloc propose un début à 00:00 (hors journée entière 00:00-23:59) et la phrase n'a ni heure, ni « minuit », ni « 0h ». */
@@ -22363,6 +22413,9 @@ async function charlySendMessage() {
       const lastCharly = charlyIA.history.filter(m => m.role === 'assistant').slice(-1)[0]?.content || '';
       reply = reply + tcBlocAgendaDepuisAnnonce(lastUserText, lastCharly, new Date(), isAllDaysUser ? 7 : 1);
     }
+    // Mission 155 : une création dont la page connaît le jour : sa proposition, si le modèle n’en fait pas (puis tous les contrôles
+    // qui suivent). Seulement après un vrai appel au modèle (pas une création locale, pas la démonstration simulée).
+    if (!_creationLocale && !(charlyIA.config.demoMode && !(typeof tcDemoActive === 'function' && tcDemoActive())) && typeof tcPropositionPage155 === 'function') reply = tcPropositionPage155(reply, text, new Date()) || reply;
     // Le titre garde l essentiel, sans « Rendez-vous » devant : il doit se lire dans la case (mission 76).
     if (typeof tcTitresEssentielsDuBloc === 'function') reply = tcTitresEssentielsDuBloc(reply, text);
     // Une simple question n appelle aucune carte (mission 31).
