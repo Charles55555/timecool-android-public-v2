@@ -162,6 +162,8 @@ lancer verif-campagne1          "$PAGE" "$API"
 lancer verif-dispos-serveur      "$PAGE" "$API"
 lancer verif-prevenir-fiche      "$PAGE" "$API"
 lancer verif-deux-onglets        "$PAGE"
+# Mission 153 : deux fenêtres du même compte se suivent seules (rafale d'enregistrements, conversation de Charly).
+lancer verif-deux-fenetres153 "$PAGE"
 lancer verif-rdv-groupe          "$PAGE" "$API"
 lancer verif-acces-agenda        "$PAGE" "$API"
 lancer verif-google-web          "$PAGE" "$API"

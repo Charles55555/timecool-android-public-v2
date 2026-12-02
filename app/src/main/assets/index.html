@@ -14434,6 +14434,27 @@ function tcChargerHistoriqueCharly() {
   } catch (e) {}
 }
 
+/**
+ * Mission 153 : l'autre fenêtre du même compte a parlé à Charly. Cette fenêtre reprend la conversation enregistrée, telle
+ * quelle, et oublie ses propres questions en attente (la réponse a été donnée là-bas : un « oui » tapé ici ne doit pas
+ * répondre une deuxième fois à une question déjà réglée). Pas pendant que Charly répond ici, ni pendant la démonstration.
+ * Rend vrai si la conversation a changé.
+ */
+function tcRelireCharlyAutreOnglet153() {
+  if (tcCharlyAuTravail()) return false;
+  if (typeof _tcDemo !== 'undefined' && _tcDemo) return false;
+  let liste = null;
+  try { liste = JSON.parse(localStorage.getItem(tcCleHistoriqueCharly()) || '[]'); } catch (e) { return false; }
+  if (!Array.isArray(liste)) return false;
+  const propre = function (l) { return JSON.stringify(l, function (k, v) { return (k === 'conflictData' || k === 'touches' || k === '_relu') ? undefined : v; }); };
+  const ici = (Array.isArray(charlyIA.history) ? charlyIA.history : []).filter(function (m) { return m && (m.role === 'user' || m.role === 'assistant' || m.role === 'system_info' || m.role === 'tiers'); }).slice(-TC_CHARLY_HISTORIQUE_MAX);
+  if (propre(ici) === propre(liste)) return false;
+  charlyIA.history = liste.map(function (m) { if (m && typeof m === 'object') m._relu = true; return m; });
+  charlyIA._historiqueCharge = true;
+  tcCharlyEtatPoser(null);
+  return true;
+}
+
 /** Le bouton « Recommencer » efface aussi ce qui etait enregistre. */
 function tcEffacerHistoriqueCharly() {
   try { localStorage.removeItem(tcCleHistoriqueCharly()); } catch (e) {}
@@ -42177,27 +42198,48 @@ function tcSyncDemarrer() {
    * Un autre onglet vient d enregistrer : on recharge sa version. L evenement
    * n est emis QUE dans les autres onglets, jamais dans celui qui ecrit.
    */
+  /*
+   * Mission 153 (Charles, 02/12, compte 65 : l'appli installée à gauche, l'onglet timecool.fr/app/ à droite). Un rendez-vous
+   * créé par Charly dans l'onglet n'arrivait pas dans l'appli installée ; l'inverse marchait. Cause : les écritures d'une
+   * fenêtre arrivent ici en rafale (rendez-vous, puis contacts, tâches…), regroupées en un seul rechargement ; seule la
+   * DERNIÈRE clé de la rafale était relue. Charly enregistre le rendez-vous puis autre chose dans la foulée : les
+   * rendez-vous n'étaient jamais relus. Et le serveur ne pouvait pas rattraper : le curseur de synchro est commun aux
+   * fenêtres, l'autre l'avait déjà avancé. Désormais toutes les clés de la rafale sont relues, et aussi les documents,
+   * la messagerie et la conversation avec Charly ; puis la page ouverte se redessine, sans rechargement ni saut.
+   */
   let _tcRechargeAutreOnglet = null;
+  const _tcClesAutreOnglet = new Set();
+  const TC_CLES_AUTRE_ONGLET = [TC_EVENTS_KEY, TC_TASKS_KEY, 'timecool_birthdays', 'timecool_contacts', TC_DOCUMENTS_KEY, TC_CONVERSATIONS_KEY, TC_MESSAGES_KEY, TC_CHARLY_HISTORIQUE_CLE, TC_CHARLY_HISTORIQUE_CLE + '_pro'];
   window.addEventListener('storage', function (e) {
     const cle = e.key;
     // Un autre onglet vient d ouvrir un autre compte, ou de fermer la session : cet onglet suit, sans menage (mission 41).
     if (cle === TC_JETON_CLE) { if (!e.newValue && tcSyncCompte()) tcOngletARechargerMaintenant('👋 La session a été fermée dans un autre onglet'); return; }
     if (cle === 'timecool_user_account') { tcOngletPerime(); return; }
-    if (cle !== TC_EVENTS_KEY && cle !== TC_TASKS_KEY && cle !== 'timecool_birthdays' && cle !== 'timecool_contacts') return;
+    if (TC_CLES_AUTRE_ONGLET.indexOf(cle) < 0) return;
+    _tcClesAutreOnglet.add(cle);
     if (_tcRechargeAutreOnglet) clearTimeout(_tcRechargeAutreOnglet);
     _tcRechargeAutreOnglet = setTimeout(async function () {
       _tcRechargeAutreOnglet = null;
+      const cles = Array.from(_tcClesAutreOnglet);
+      _tcClesAutreOnglet.clear();
       try {
-        if (cle === TC_EVENTS_KEY) await loadEventsFromStorage();
-        else if (cle === TC_TASKS_KEY) loadTasks();
-        else if (cle === 'timecool_birthdays') loadBirthdays();
-        else loadContacts();
+        if (cles.indexOf(TC_EVENTS_KEY) > -1) await loadEventsFromStorage();
+        if (cles.indexOf(TC_TASKS_KEY) > -1) loadTasks();
+        if (cles.indexOf('timecool_birthdays') > -1) loadBirthdays();
+        if (cles.indexOf('timecool_contacts') > -1) loadContacts();
+        if (cles.indexOf(TC_DOCUMENTS_KEY) > -1 && typeof loadDocuments === 'function') loadDocuments();
+        if (cles.indexOf(TC_MESSAGES_KEY) > -1 && typeof loadMessagesFromStorage === 'function') loadMessagesFromStorage();
+        const charly = cles.indexOf(tcCleHistoriqueCharly()) > -1 && tcRelireCharlyAutreOnglet153();
         tcSyncNoterVus();
         if (typeof render === 'function') render();
+        if (typeof updateBadges === 'function') updateBadges();
         if (typeof currentPage !== 'undefined') {
           if (currentPage === 'tasks' && typeof renderTasks === 'function') renderTasks();
           if (currentPage === 'birthdays' && typeof renderBirthdays === 'function') renderBirthdays();
           if (currentPage === 'contacts' && typeof renderContactsList === 'function') renderContactsList();
+          if (currentPage === 'documents' && typeof renderDocumentsPage === 'function') renderDocumentsPage();
+          if (currentPage === 'messages' && typeof renderMessages === 'function' && (cles.indexOf(TC_MESSAGES_KEY) > -1 || cles.indexOf(TC_CONVERSATIONS_KEY) > -1)) renderMessages();
+          if (currentPage === 'assistant' && charly && typeof renderCharlyChat === 'function') renderCharlyChat();
         }
       } catch (err) { console.warn('Rechargement depuis un autre onglet :', err); }
     }, 250);

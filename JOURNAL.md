@@ -4291,3 +4291,21 @@ Charles, 30/11 : « En visio » n'était qu'une étiquette, aucun lien n'était 
   - la réponse à la question reprend aussi le mois et l'année d'origine (plus de « … 2026 décembre ») ;
   - le texte est relu en NFC, pour que la place du jour soit la même avec ou sans accents.
   - verif-dates-charly154 : 25 vérifications (+ deux cartes à deux jours qui gardent leur date, + le compte des dates). Elle est rouge sur 15993c9 (3 anomalies).
+
+## 02/12/2026 — Mission 153 : deux fenêtres du même compte se suivent seules, dans les deux sens (CODEUR)
+
+- Constat de Charles, 02/12, sur PC, compte 65, même Chrome : l'appli installée à gauche, l'onglet timecool.fr/app/ à droite. Ce qu'il saisit dans l'appli arrive tout de suite dans l'onglet. L'inverse ne marche pas : un rendez-vous créé par Charly dans l'onglet n'arrive pas dans l'appli restée ouverte. Elle était sur Charly IA, la conversation arrêtée à « C'est avec quelqu'un de tes contacts ? ».
+- Cause, en une phrase : les deux fenêtres partagent le stockage du navigateur ; une fenêtre suit l'autre par l'événement « storage », regroupé en un seul rechargement par rafale, et seule la DERNIÈRE donnée de la rafale était relue.
+  - Charly enregistre le rendez-vous puis autre chose dans la foulée, comme les contacts : les rendez-vous n'étaient donc jamais relus.
+  - Le serveur ne pouvait pas rattraper : le curseur de synchro est lui aussi dans le stockage commun, et l'autre fenêtre l'avait déjà avancé.
+  - La conversation de Charly n'était pas suivie du tout.
+- Correctif, page seule (API non touchée) :
+  - toutes les données d'une rafale sont relues : rendez-vous, tâches, anniversaires, contacts, et en plus les documents, la messagerie et la conversation avec Charly ;
+  - puis la page ouverte se redessine : agenda, tâches, anniversaires, contacts, documents, messagerie, Charly ;
+  - les compteurs du menu se mettent à jour ;
+  - aucun rechargement, aucun saut, et une saisie en cours n'est pas touchée.
+- La conversation de Charly :
+  - l'autre fenêtre reprend la conversation enregistrée et oublie ses propres questions en attente (la réponse a été donnée là-bas) ;
+  - elle ne la reprend ni pendant que Charly répond ici, ni pendant la démonstration.
+- Entre PC et téléphone, le mécanisme est autre et ne change pas : la sonde du serveur. Elle passe chaque seconde quand on se sert de l'appli, toutes les 15 secondes sinon.
+- Vérifications : verif-deux-fenetres153, 10 vérifications, dans deux vraies fenêtres du même Chrome. Elle est rouge sur la page d'avant (4 anomalies : la rafale, l'autre sens, la conversation de Charly).
