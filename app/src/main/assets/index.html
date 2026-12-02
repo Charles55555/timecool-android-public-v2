@@ -43258,12 +43258,10 @@ function tcMajInstaller140() {
   z.innerHTML = h;
   z.style.display = h ? '' : 'none';
 }
-async function tcInstaller140() {
-  const ev = _tcInstall140;
-  if (!ev) return;
-  _tcInstall140 = null;
-  try { await ev.prompt(); await ev.userChoice; } catch (e) {}
-  tcMajInstaller140();
+/** La ligne du menu. Mission 152 : notre carte rassurante d'abord ; la fenêtre du navigateur seulement après « Continuer ». */
+function tcInstaller140() {
+  if (!_tcInstall140) return;
+  tcOuvrirCarte152();
 }
 window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); _tcInstall140 = e; tcMajInstaller140(); tcMajCarte144(); });
 window.addEventListener('appinstalled', function () { _tcInstall140 = null; tcMajInstaller140(); tcFermerCarte144(); });
@@ -43361,6 +43359,56 @@ function tcDemarrerCarte144() {
   setTimeout(function () { if (_tcCarte144 === 'attente') tcOuvrirCarte144(); }, 1500);
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', tcDemarrerCarte144); else tcDemarrerCarte144();
+
+/* Mission 152 (Charles, 02/12, au PC) : « Installer TimeCool sur cet appareil », dans le menu, ouvrait tout de suite la fenêtre
+   d'installation du navigateur ; « elle me gêne, elle fait peur ». On ne peut pas changer cette fenêtre : on prépare la personne
+   juste avant. La ligne du menu ouvre d'abord notre carte, au centre (même coque que la carte de la mission 144 : fond, boîte,
+   icône, titre, gros bouton bleu, « Plus tard » discret). « Continuer » : la carte se ferme et la fenêtre du navigateur s'ouvre
+   (dans le même geste, comme le navigateur l'exige). « Plus tard » : la carte se ferme, rien d'autre. La carte de ?installer=1
+   (mission 144) ne change pas. La phrase sur les boutons du navigateur reste vraie partout : « Suivant » puis « Installer » dans
+   Chrome sur PC (vu par Charles le 02/12) ; « Installer » dans Edge et dans Chrome sur Android ; ailleurs, « suis ses étapes ». */
+function tcPhraseNavigateur152() {
+  const n = tcNavigateur144();
+  const debut = 'Ton navigateur va te demander de confirmer&nbsp;: ';
+  if (n === 'pc-chrome') return debut + 'clique sur «&nbsp;Suivant&nbsp;», puis sur «&nbsp;Installer&nbsp;».';
+  if (n === 'pc-edge') return debut + 'clique sur «&nbsp;Installer&nbsp;».';
+  if (n === 'android-chrome') return debut + 'touche «&nbsp;Installer&nbsp;».';
+  return debut + 'suis simplement ses étapes.';
+}
+function tcOuvrirCarte152() {
+  if (document.getElementById('tcCarteInstaller152')) return;
+  const d = document.createElement('div');
+  d.id = 'tcCarteInstaller152';
+  d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-labelledby', 'tcCarte152Titre');
+  // Comme la carte 144 : claire aussi en thème sombre (ses couleurs posées sur elle).
+  d.style.cssText = 'position:fixed; inset:0; z-index:100000; background:rgba(32,33,36,0.45); display:flex; align-items:center; justify-content:center; padding:16px; box-sizing:border-box;'
+    + ' --text:#202124; --text-sec:#5f6368; --border:#dadce0; --bg:#fff; --bg-soft:#f8f9fa;';
+  d.innerHTML = '<div style="background:#fff; border-radius:18px; box-shadow:0 12px 40px rgba(0,0,0,0.25); width:100%; max-width:380px; max-height:100%; overflow-y:auto; padding:24px 20px 12px; box-sizing:border-box; text-align:center;">'
+    + '<img src="icone-192.png" alt="" width="72" height="72" style="display:block; margin:0 auto 12px; border-radius:16px;">'
+    + '<div id="tcCarte152Titre" style="font-size:20px; font-weight:700; color:var(--text); line-height:1.3; margin-bottom:16px;">Installer TimeCool sur cet appareil</div>'
+    + '<div id="tcCarte152Texte" style="font-size:16px; color:var(--text); line-height:1.5; text-align:left; margin-bottom:16px;">'
+    + '<p style="margin:0 0 8px;">TimeCool va s’ouvrir dans sa propre fenêtre, avec une icône sur ton écran.</p>'
+    + '<p style="margin:0 0 12px;">C’est gratuit, sans danger, et ça se retire en deux clics.</p>'
+    + '<div id="tcCarte152Navigateur" style="background:#f1f6fe; border:1px solid #c8d7ee; border-radius:12px; padding:12px 14px;">' + tcPhraseNavigateur152() + '</div></div>'
+    + '<button id="tcContinuer152" onclick="tcContinuer152()" style="display:block; width:100%; min-height:56px; padding:14px; border:none; border-radius:14px; background:var(--g-blue); color:#fff; font-size:18px; font-weight:700; cursor:pointer;">Continuer</button>'
+    + '<button id="tcPlusTard152" onclick="tcFermerCarte152()" style="margin-top:8px; padding:10px 16px; background:none; border:none; color:var(--text-sec); font-size:14px; cursor:pointer;">Plus tard</button></div>';
+  document.body.appendChild(d);
+}
+function tcFermerCarte152() {
+  const c = document.getElementById('tcCarteInstaller152');
+  if (c) c.remove();
+}
+/** « Continuer » : la carte s'en va, puis la fenêtre du navigateur (une fois) ; installé ou non, la ligne du menu se remet à jour. */
+async function tcContinuer152() {
+  const ev = _tcInstall140;
+  tcFermerCarte152();
+  if (!ev) return;
+  _tcInstall140 = null;
+  try { await ev.prompt(); await ev.userChoice; } catch (e) {}
+  tcMajInstaller140();
+}
+window.addEventListener('appinstalled', tcFermerCarte152);
+// ═══ fin mission 152 ═══
 
 /** Appelée par Android une fois les contacts lus. */
 function tcContactsRecus(json) {

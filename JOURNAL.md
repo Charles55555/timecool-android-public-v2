@@ -4246,3 +4246,24 @@ Charles, 30/11 : « En visio » n'était qu'une étiquette, aucun lien n'était 
 - Vérifications :
   - verif-pastilles-une-ligne : 54 vérifications, à 360, 768, 1280 et 1920 px. Elle est rouge sur la page d'avant.
   - verif-boutons-charly : la vérification « deux lignes qui défilent » devient « une seule ligne, la 2e cachée ».
+
+## 02/12/2026 — Mission 152 : une carte rassurante avant la fenêtre d'installation du navigateur (CODEUR)
+
+- Constat de Charles, sur PC : « Installer TimeCool sur cet appareil », dans le menu, ouvrait tout de suite la fenêtre « Installer l'appli » de Chrome (« En savoir plus », « Suivant », « Annuler »). « Elle me gêne, elle fait peur. » On ne peut pas changer cette fenêtre : on prépare la personne juste avant.
+- Maintenant, la ligne du menu ouvre d'abord notre carte, au centre de l'écran. Elle contient l'icône, le titre « Installer TimeCool sur cet appareil » et le texte validé par Charles :
+  - « TimeCool va s'ouvrir dans sa propre fenêtre, avec une icône sur ton écran. »
+  - « C'est gratuit, sans danger, et ça se retire en deux clics. »
+  - une phrase sur les boutons du navigateur.
+- Les deux boutons :
+  - « Continuer » ferme la carte et ouvre la fenêtre du navigateur, dans le même geste, comme le navigateur l'exige ;
+  - « Plus tard » ferme la carte, sans rien d'autre.
+- La carte reprend la coque de la carte « Installer » de la mission 144 (?installer=1) : même fond, même boîte, même icône, même titre, même gros bouton bleu, même « Plus tard » discret. Elle reste claire en thème sombre. La carte de ?installer=1 ne change pas.
+- Le texte reste au tutoiement, comme le reste de l'appli et la carte 144.
+- La phrase sur les boutons du navigateur change selon le navigateur, pour rester vraie partout :
+  - Chrome sur PC : le texte de Charles, « clique sur « Suivant », puis sur « Installer » » ;
+  - Edge : « clique sur « Installer » » ;
+  - Chrome sur Android : « touche « Installer » » ;
+  - les autres : « suis simplement ses étapes ».
+- Vérifications :
+  - verif-carte-installer152 : 20 vérifications, sur PC 1280 et téléphone 360, en thème sombre et avec ?installer=1. Elle est rouge sur la page d'avant.
+  - verif-installable140 : le geste de la ligne passe désormais par la carte, puis par « Continuer ».

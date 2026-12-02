@@ -116,6 +116,8 @@ lancer verif-config-regles148 "$PAGE"
 lancer verif-devise "$PAGE"
 lancer verif-remets-les "$PAGE"
 lancer verif-installer144 "$PAGE"
+# Mission 152 : la ligne « Installer » du menu ouvre d'abord une carte rassurante, puis la fenêtre du navigateur.
+lancer verif-carte-installer152 "$PAGE"
 lancer verif-import-test145 "$PAGE"
 lancer verif-charly-pro "$PAGE"
 lancer verif-periode130 "$PAGE"

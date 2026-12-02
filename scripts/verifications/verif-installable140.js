@@ -96,7 +96,10 @@ const portLibre = () => new Promise((ok2) => { const s = net.createServer(); s.l
       + " return { retenu: ev.defaultPrevented, visible: z.style.display !== 'none' && b.height > 0, texte: z.innerText.trim(), enHaut: z.nextElementSibling === m, dansMenu: b.left >= menu.left - 1 && b.right <= menu.right + 1, police: parseFloat(getComputedStyle(z.firstElementChild).fontSize) };");
     await js("const z = document.getElementById('tcInstaller140'); z.scrollIntoView({ block: 'end' }); return 1;");
     await capture('1-menu-telephone');
-    R.geste = await js("document.querySelector('#tcInstaller140 [role=button]').click(); await new Promise(function (r) { setTimeout(r, 300); }); return { prompts: window.__prompts, cachee: document.getElementById('tcInstaller140').style.display === 'none' };");
+    // Mission 152 : la ligne ouvre d'abord la carte rassurante ; la fenêtre du navigateur vient avec « Continuer ».
+    R.geste = await js("document.querySelector('#tcInstaller140 [role=button]').click(); await new Promise(function (r) { setTimeout(r, 300); }); const avant = window.__prompts, carte = !!document.getElementById('tcCarteInstaller152');"
+      + " const c = document.getElementById('tcContinuer152'); if (c) c.click(); await new Promise(function (r) { setTimeout(r, 300); });"
+      + " return { avant: avant, carte: carte, prompts: window.__prompts, carteApres: !!document.getElementById('tcCarteInstaller152'), cachee: document.getElementById('tcInstaller140').style.display === 'none' };");
     const bip = "const ev = new Event('beforeinstallprompt', { cancelable: true }); ev.prompt = function () { return Promise.resolve(); }; ev.userChoice = Promise.resolve({ outcome: 'dismissed' }); window.dispatchEvent(ev);";
     R.installee = await js(bip + " window.dispatchEvent(new Event('appinstalled')); return document.getElementById('tcInstaller140').style.display;");
     R.fenetre = await js("const mm = window.matchMedia; window.matchMedia = function (q) { return /display-mode: standalone/.test(q) ? { matches: true } : mm.call(window, q); }; " + bip + " const v = document.getElementById('tcInstaller140').style.display; window.matchMedia = mm; _tcInstall140 = null; tcMajInstaller140(); return v;");
@@ -134,7 +137,7 @@ const portLibre = () => new Promise((ok2) => { const s = net.createServer(); s.l
   const A = R.avecEvenement || {};
   // Mission 144 : la ligne monte en haut du menu et devient bien visible.
   verifie('le navigateur le permet : « Installer TimeCool sur cet appareil » en haut du menu, bien visible ; son petit bandeau est retenu', A.retenu === true && A.visible === true && /Installer TimeCool sur cet appareil$/.test(A.texte || '') && A.enHaut === true && A.dansMenu === true && A.police >= 14, JSON.stringify(A));
-  verifie('le geste ouvre la fenêtre d’installation du navigateur, une fois ; la ligne s’en va', R.geste && R.geste.prompts === 1 && R.geste.cachee === true, JSON.stringify(R.geste));
+  verifie('le geste ouvre d’abord la carte (mission 152), puis « Continuer » la fenêtre d’installation du navigateur, une fois ; la ligne s’en va', R.geste && R.geste.avant === 0 && R.geste.carte === true && R.geste.prompts === 1 && R.geste.carteApres === false && R.geste.cachee === true, JSON.stringify(R.geste));
   verifie('déjà installé (appinstalled, ou ouvert dans sa fenêtre) : pas de ligne', R.installee === 'none' && R.fenetre === 'none', R.installee + ' ' + R.fenetre);
   verifie('dans l’application Android : pas de ligne', R.apk === 'none', R.apk);
   verifie('iPhone Safari : la ligne explique « Partager, puis Sur l’écran d’accueil » ; Chrome sur iPhone : rien', R.iphone && R.iphone.visible && /Installer TimeCool sur cet appareil/.test(R.iphone.texte) && /Partager/.test(R.iphone.texte) && /Sur l’écran d’accueil/.test(R.iphone.texte) && !R.iphone.bouton && R.iphoneChrome === 'none', JSON.stringify([R.iphone, R.iphoneChrome]));
