@@ -35,7 +35,7 @@ const toasts = [];
 let recharges = 0;
 const ctx = {
   console, window: { _adminAccess: true }, _tcUsersMoi: 'R00000000001', _tcUsersEtat: 'pret', _tcUsersMessage: '',
-  _tcTriUsers: 'alpha', _adminCurrentTab: 'users', _tcUsersServeur: [],
+  _tcTriUsers: 'alpha', _adminCurrentTab: 'users', _tcUsersServeur: [], _tcFiltreBloques157: false,
   document: { getElementById: (id) => (ecrans[id] = ecrans[id] || { innerHTML: '' }) },
   tcLibelleProvenance: () => 'Non renseigné',
   showToast: (t) => toasts.push(t),

@@ -4414,3 +4414,18 @@ Charles, 30/11 : « En visio » n'était qu'une étiquette, aucun lien n'était 
   - jamais pour @exemple-timecool.fr, « sonde. », « e2erdv », ni en mode_test.
   - Les réponses vont à email_reponse s'il est rempli, sinon à l'adresse d'expédition (Reply-To).
 - Vérifications : verif-bienvenue156, 19 vérifications. Les fonctions sont jouées par PHP : le texte exact, l'HTML, WhatsApp avec et sans numéro, les comptes exclus, le branchement dans l'inscription. Elle est rouge sur l'API d'avant.
+
+## 02/12/2026 — Mission 157 : les comptes bloqués en bleu ciel, et un bouton pour ne voir qu'eux (CODEUR, page administrateur)
+
+- Demande de Charles, 02/12 (son « 1 », captures validées) : dans la page administrateur, mieux voir les comptes bloqués.
+- La carte d'un compte bloqué a maintenant un fond bleu ciel, avec une bordure bleue claire. L'ancienne bordure rosée est partie. L'étiquette « BLOQUÉ » et le bouton « Débloquer » ne changent pas.
+- Un nouveau bouton, « Comptes bloqués (N) », est sur la ligne « Trier : », juste à droite de « Provenance » :
+  - N compte les comptes bloqués de l'onglet ;
+  - un toucher : seuls les comptes bloqués restent ; on le retouche, ou on choisit un autre tri, pour revoir tout le monde ;
+  - aucun compte bloqué : « (0) », et la liste dit « Aucun compte bloqué » ;
+  - comme le tri, le choix n'est pas gardé d'une ouverture à l'autre.
+- Même chose dans l'onglet « Tests » (c'est la même liste).
+- Sur téléphone, les boutons de tri passent sur deux lignes au lieu de défiler : le nouveau bouton se voit toujours en entier. La ligne de tri apparaît dès un compte (avant : deux).
+- Rien d'autre ne bouge : « Bloquer », « Supprimer », « Ranger dans Tests », l'ordre des cartes. Aucun changement dans l'API.
+- Vérifications : verif-comptes-bloques157, 11 vérifications dans Chrome, avec des comptes fictifs seulement (@example.com, @exemple-timecool.fr) ; rouge sur la page d'avant.
+- verif-admin-tests, verif-admin-champs et verif-admin-ranger-tests jouent l'onglet dans un bac à sable : elles y reçoivent la nouvelle variable (bouton éteint, liste complète). Leurs vérifications ne changent pas.

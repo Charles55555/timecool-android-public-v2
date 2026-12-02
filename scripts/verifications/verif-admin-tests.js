@@ -36,7 +36,7 @@ const toasts = [];
 const fichiers = [];
 const ctx = {
   console, window: { _adminAccess: true }, _tcUsersMoi: 'R1', _tcUsersEtat: 'pret', _tcUsersMessage: '',
-  _tcTriUsers: 'date_desc', _adminCurrentTab: 'users', _tcUsersServeur: [],
+  _tcTriUsers: 'date_desc', _adminCurrentTab: 'users', _tcUsersServeur: [], _tcFiltreBloques157: false,
   document: { getElementById: (id) => (ecrans[id] = ecrans[id] || { innerHTML: '' }) },
   tcLibelleProvenance: () => 'Non renseigné',
   showToast: (t) => toasts.push(t),

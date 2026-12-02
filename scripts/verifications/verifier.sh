@@ -312,6 +312,8 @@ lancer verif-heure-paris-admin "$PAGE"
 lancer verif-admin-tests "$PAGE"
 lancer verif-admin-champs "$PAGE" "$API"
 lancer verif-admin-ranger-tests "$PAGE" "$API"
+# Mission 157 : page administrateur, comptes bloqués en bleu ciel et bouton « Comptes bloqués (N) ».
+lancer verif-comptes-bloques157 "$PAGE"
 # Mission 150 : « Petite IA de TimeCool (à venir) », page administrateur seulement.
 lancer verif-petite-ia "$PAGE" "$API"
 lancer verif-rappels-stop-e2e "$PAGE" "$API"

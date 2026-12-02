@@ -28,7 +28,7 @@ const ecrans = {};
 const fichiers = [];
 const ctx = {
   console, window: { _adminAccess: true }, _tcUsersMoi: 'MOI', _tcUsersEtat: 'pret', _tcUsersMessage: '',
-  _tcTriUsers: 'date_desc', _adminCurrentTab: 'users', _tcUsersServeur: [],
+  _tcTriUsers: 'date_desc', _adminCurrentTab: 'users', _tcUsersServeur: [], _tcFiltreBloques157: false,
   document: { getElementById: (id) => (ecrans[id] = ecrans[id] || { innerHTML: '' }) },
   TC_PROVENANCE_LABELS: { autre: 'Autre' },
   showToast: () => {},

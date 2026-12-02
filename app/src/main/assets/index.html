@@ -44466,6 +44466,16 @@ function tcTrierUsers(users) {
 
 function tcChangerTriUsers(id) {
   _tcTriUsers = id;
+  _tcFiltreBloques157 = false;   // mission 157 : un autre tri remontre tout le monde
+  renderUsersTab();
+}
+
+/* Mission 157 (Charles, 02/12, son « 1 ») : « Comptes bloqués (N) », sur la ligne « Trier : », à droite de « Provenance ».
+   Un toucher : seuls les comptes bloqués ; on le retouche, ou un autre tri, pour revoir tout le monde. Même chose dans
+   l'onglet « Tests » (la même liste). Comme le tri, le choix n'est pas gardé entre deux ouvertures. */
+let _tcFiltreBloques157 = false;
+function tcBasculerBloques157() {
+  _tcFiltreBloques157 = !_tcFiltreBloques157;
   renderUsersTab();
 }
 
@@ -44497,7 +44507,8 @@ function renderUsersTab() {
     : _tcUsersEtat === 'erreur' ? vide('❌ ' + escapeHTMLSafe(_tcUsersMessage)
         + '<br><span onclick="tcChargerUtilisateurs()" style="color:var(--g-blue); font-weight:600; cursor:pointer;">Réessayer</span>')
     : users.length === 0 ? vide(tests ? 'Aucun compte de test pour le moment' : 'Aucun utilisateur inscrit pour le moment')
-    : tcTrierUsers(users).map(u => {
+    : (_tcFiltreBloques157 && !users.some(function (u) { return u.blocked === true; })) ? vide('Aucun compte bloqué')
+    : tcTrierUsers(_tcFiltreBloques157 ? users.filter(function (u) { return u.blocked === true; }) : users).map(u => {
         // Mission 98 : tout ce qui vient d'un compte passe par escapeHTMLSafe ; la référence ne garde que lettres et chiffres.
         const h = escapeHTMLSafe;
         const ref = String(u.reference || '').replace(/[^A-Za-z0-9_-]/g, '');
@@ -44506,7 +44517,7 @@ function renderUsersTab() {
         const dateStr = paris.date + ' ' + paris.heure;
         const isBlocked = u.blocked === true;
         return `
-          <div style="border:1px solid ${isBlocked ? '#f5b8b3' : '#e8eaed'}; background:${isBlocked ? '#fef7f6' : '#fff'}; border-radius:12px; padding:14px 16px; margin-bottom:10px; background:#fff;">
+          <div style="border:1px solid ${isBlocked ? '#a8cdf5' : '#e8eaed'}; border-radius:12px; padding:14px 16px; margin-bottom:10px; background:${isBlocked ? '#e3f1fd' : '#fff'};"${isBlocked ? ' data-bloque157="1"' : ''}>
             <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;">
               <span style="background:#e8f0fe; color:#1a73e8; font-size:11px; font-weight:700; padding:3px 8px; border-radius:8px;">#${u.id}</span>
               ${isBlocked ? '<span style="background:#fce8e6; color:#ea4335; font-size:11px; font-weight:700; padding:3px 8px; border-radius:8px;">🚫 BLOQUÉ</span>' : ''}
@@ -44558,12 +44569,13 @@ function renderUsersTab() {
               : users.length + ' utilisateur' + (users.length > 1 ? 's' : '') + ' enregistré' + (users.length > 1 ? 's' : ''))
           : _tcUsersEtat === 'chargement' ? '…' : '—'
       }</div>
-      ${_tcUsersEtat === 'pret' && users.length > 1 ? `
-      <div style="display:flex; gap:6px; overflow-x:auto; padding-bottom:10px; margin-bottom:6px; -webkit-overflow-scrolling:touch;">
+      ${_tcUsersEtat === 'pret' && users.length > 0 ? `
+      <div style="display:flex; flex-wrap:wrap; gap:6px; padding-bottom:10px; margin-bottom:6px;">
         <span style="flex-shrink:0; align-self:center; font-size:12px; color:#9aa0a6; margin-right:2px;">Trier :</span>
         ${TC_TRIS_USERS.map(t => `
           <button onclick="tcChangerTriUsers('${t.id}')" style="flex-shrink:0; padding:6px 12px; border-radius:16px; font-size:12px; font-weight:600; cursor:pointer; white-space:nowrap; border:1px solid ${_tcTriUsers === t.id ? 'var(--cat-travail)' : '#e8eaed'}; background:${_tcTriUsers === t.id ? 'var(--cat-travail)' : '#fff'}; color:${_tcTriUsers === t.id ? '#fff' : '#5f6368'};">${t.label}</button>
         `).join('')}
+        <button id="tcBoutonBloques157" onclick="tcBasculerBloques157()" aria-pressed="${_tcFiltreBloques157 ? 'true' : 'false'}" style="flex-shrink:0; padding:6px 12px; border-radius:16px; font-size:12px; font-weight:600; cursor:pointer; white-space:nowrap; border:1px solid ${_tcFiltreBloques157 ? '#1a73e8' : '#a8cdf5'}; background:${_tcFiltreBloques157 ? '#1a73e8' : '#e3f1fd'}; color:${_tcFiltreBloques157 ? '#fff' : '#1a56b8'};">Comptes bloqués (${users.filter(function (u) { return u.blocked === true; }).length})</button>
       </div>` : ''}
       ${userRows}
     </div>
