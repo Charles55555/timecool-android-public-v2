@@ -18762,7 +18762,11 @@ function tcPlusieursDatesOuRelatif(texteSansAccents) {
   // phrases passaient pour « deux dates » : les deux garde-fous de la date (faux conflit, date du bloc) ne jouaient plus.
   const t = (' ' + String(texteSansAccents || '').replace(/[’']/g, ' ').replace(/\s+/g, ' ') + ' ')
     .replace(/ apres (demain|midi) /g, ' apres-$1 ')
-    .replace(/ (lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche) (?=(?:le )?\d{1,2}(?:er)?(?:\/\d| (?!h\b|h\d|heures?\b)))/g, ' ');
+    // Examen de la 154 : le jour devient « le » devant un numéro seul (« vendredi 4 » = « le 4 », compté une fois) ; devant
+    // « 4 decembre » ou « 4/12 », il s'efface (la date est déjà comptée). « vendredi 4 et samedi 5 » reste deux dates.
+    .replace(/ (lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche) (?:le )?(?=\d{1,2}(?:er)?(?:\/\d| (?!h\b|h\d|heures?\b)))/g, function (tout, j, pos, s) {
+      return /^\d{1,2}(?:er)?(?:\/\d| (?:janv|fev|mars|avr|mai|juin|juil|aout|sept|oct|nov|dec))/.test(s.slice(pos + tout.length)) ? ' ' : ' le ';
+    });
   if (/ (veille|lendemain|avant|apres|rappel|rappelle|rappeler) /.test(t)) return true;
   const n = (t.match(/ (aujourd ?hui|ce soir|ce matin|demain|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|dans \d{1,2} (?:jours?|semaines?)|\d{1,2}(?:er)? (?:janvier|janv|fevrier|fevr|fev|mars|avril|avr|mai|juin|juillet|juil|aout|septembre|sept|octobre|oct|novembre|nov|decembre|dec)|\d{1,2}[\/-]\d{1,2}|le \d{1,2}(?![\dh:]| ?h))(?= )/g) || []).length;
   return n > 1;
@@ -18776,7 +18780,8 @@ function tcPlusieursDatesOuRelatif(texteSansAccents) {
 var _tcJourEnAttente154 = null;   // { texte, debut, fin, question } : la demande dont le jour ne collait pas, en attente de la réponse
 /** « vendredi 5 décembre » (un samedi) : { question, debut, fin } ; null si le jour et le numéro vont ensemble, ou s'il n'y a pas les deux. */
 function tcJourNumeroDiscordant154(texte, now) {
-  const brut = String(texte || '');
+  // Examen de la 154 : en NFC, pour que la place trouvée dans le texte sans accents soit la même dans le texte d'origine.
+  const brut = String(texte || '').normalize('NFC');
   const t = tcSansAccents(brut).toLowerCase();
   const m = /\b(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\s+(?:le\s+)?(\d{1,2})(?:er)?(?=[\s\/.,]|$)(?!\s?h(?:\b|\d)|\s+heures?\b)/.exec(t);
   if (!m) return null;
@@ -18796,8 +18801,10 @@ function tcJourNumeroDiscordant154(texte, now) {
   const proche = new Date(date.getFullYear(), date.getMonth(), date.getDate() + ecart);
   const court = function (d) { return (d.getDate() === 1 ? '1er' : d.getDate()) + ' ' + TC_MOIS_FR[d.getMonth()]; };
   const enLettres = function (d) { return TC_JOURS_FR[d.getDay()] + ' ' + court(d); };
+  // La place remplacée par la réponse va jusqu'au mois et à l'année qui suivent (« vendredi 5 décembre 2026 », « vendredi 5/12 »).
+  const suite = /^(?:er)?(?:\s+(?:janv\w*|fev\w*|mars|avr\w*|mai|juin|juil\w*|aout|sept\w*|oct\w*|nov\w*|dec\w*)(?:\s+\d{4})?|\/\d{1,2}(?:\/\d{2,4})?)/.exec(t.slice(m.index + m[0].length));
   return {
-    debut: m.index, fin: m.index + m[0].length,
+    texte: brut, debut: m.index, fin: m.index + m[0].length + (suite ? suite[0].length : 0),
     question: 'Le ' + court(date) + ' est un ' + TC_JOURS_FR[date.getDay()] + ', pas un ' + TC_JOURS_FR[dit] + '. Tu veux dire ' + enLettres(proche) + ' ou ' + enLettres(date) + ' ?'
   };
 }
@@ -21533,7 +21540,7 @@ async function charlySendMessage() {
     if (_rep154) { text = _rep154; _tcTexteTape = { tape: texteTape, corrige: text }; }
     const _d154 = typeof tcJourNumeroDiscordant154 === 'function' ? tcJourNumeroDiscordant154(text, new Date()) : null;
     if (_d154) {
-      _tcJourEnAttente154 = { texte: text, debut: _d154.debut, fin: _d154.fin, question: _d154.question };
+      _tcJourEnAttente154 = { texte: _d154.texte, debut: _d154.debut, fin: _d154.fin, question: _d154.question };
       charlyIA.history.push({ role: 'user', content: tcBulleTapee(text), _corrige: text });
       inp.value = ''; inp.style.height = 'auto';
       charlyIA.history.push({ role: 'assistant', nature: 'question', content: _d154.question });

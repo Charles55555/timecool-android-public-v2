@@ -4286,3 +4286,8 @@ Charles, 30/11 : « En visio » n'était qu'une étiquette, aucun lien n'était 
 - Reste (154 bis et 155) :
   - la batterie de plusieurs centaines de dates, sur plusieurs « aujourd'hui », selon la table de Charles du 02/12 ;
   - le contrôle de nuit avec le vrai modèle.
+- Examen de la 154 (À CORRIGER) : « vendredi 4 » sans mois comptait pour ZÉRO date. Des phrases à deux jours (« Dentiste vendredi 4 ou samedi 5 a 10h », « demain ou vendredi 4 ») passaient donc pour une seule date, et tcCorrigerPropositionsCharly réécrivait en silence la carte du modèle. Correctif :
+  - devant un numéro seul, le jour devient « le » (« vendredi 4 » = « le 4 », une date) ; devant « 4 decembre » ou « 4/12 », il s'efface comme avant ;
+  - la réponse à la question reprend aussi le mois et l'année d'origine (plus de « … 2026 décembre ») ;
+  - le texte est relu en NFC, pour que la place du jour soit la même avec ou sans accents.
+  - verif-dates-charly154 : 25 vérifications (+ deux cartes à deux jours qui gardent leur date, + le compte des dates). Elle est rouge sur 15993c9 (3 anomalies).

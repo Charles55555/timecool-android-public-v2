@@ -10,6 +10,7 @@
 // - un vrai conflit ce vendredi-là : la phrase de la page redit le jour en clair (« vendredi 4 décembre ») ;
 // - jour et numéro qui ne vont pas ensemble (« vendredi 5 décembre », « jeudi 4 decembre ») : Charly le dit et demande, sans carte
 //   ni modèle ; la réponse « vendredi 4 décembre » reprend la demande, avec son heure.
+// - examen : deux jours dans la phrase (« vendredi 4 ou samedi 5 ») : la carte du modèle garde sa date.
 // Usage : node verif-dates-charly154.js <index.html>   (TC_CHROME)
 const fs = require('fs');
 const path = require('path');
@@ -34,7 +35,10 @@ const ESSAIS = [
   { cle: 'vraiConflit', phrases: [CHARLES], modele: SA_REPONSE, plus: [{ id: 'v4', title: 'Réunion parents', date: '2026-12-04', startH: 14, startM: 0, endH: 18, endM: 0, mode: 'user', cat: 'perso' }] },
   { cle: 'cinq', phrases: ['Crée-moi un nouveau rendez-vous vendredi 5 décembre de 14h a 16h pour jouer au foot'], modele: DEMAIN },
   { cle: 'cinqReponse', phrases: ['Crée-moi un nouveau rendez-vous vendredi 5 décembre de 14h a 16h pour jouer au foot', 'vendredi 4 décembre'], modele: DEMAIN },
-  { cle: 'jeudi4', phrases: ['Crée-moi un nouveau rendez-vous jeudi 4 decembre de 14h a 16h pour jouer au foot'], modele: DEMAIN }
+  { cle: 'jeudi4', phrases: ['Crée-moi un nouveau rendez-vous jeudi 4 decembre de 14h a 16h pour jouer au foot'], modele: DEMAIN },
+  // Examen de la 154 : deux jours dans la phrase : la carte d'une ligne du modèle garde SA date (la page ne choisit pas entre les deux).
+  { cle: 'ouSamedi', phrases: ['Dentiste vendredi 4 ou samedi 5 a 10h, choisis pour moi'], modele: 'Je te propose samedi.\n[AGENDA]\n2026-12-05 | 10:00-11:00 | Dentiste | sante\n[/AGENDA]' },
+  { cle: 'ouVendredi', phrases: ['Cree un rdv dentiste demain ou vendredi 4 a 10h'], modele: 'Je te propose vendredi.\n[AGENDA]\n2026-12-04 | 10:00-11:00 | Dentiste | sante\n[/AGENDA]' }
 ].concat(VARIANTES.map((v, i) => ({ cle: 'v' + i, variante: v, phrases: ['Crée-moi un nouveau rendez-vous ' + v + ' de 14h a 16h pour jouer au foot'], modele: DEMAIN })));
 
 const js = `<script>window.addEventListener('load', function () { setTimeout(async function () {
@@ -67,6 +71,7 @@ const js = `<script>window.addEventListener('load', function () { setTimeout(asy
       } catch (er) { res.erreur = String(er && er.message || er); }
       R[e.cle] = res;
     }
+    R.plusieurs = ['vendredi 4 et samedi 5 tennis', 'lundi 7 et mardi 8 decembre', 'demain et vendredi 4', 'vendredi 4 decembre', 'vendredi le 4', 'vendredi 4/12'].map(function (x) { return tcPlusieursDatesOuRelatif(tcSansAccents(x)); });
     fin(R);
   } catch (e) { fin({ erreur: String(e && e.stack || e) }); }
 }, 1200); });</script>`;
@@ -102,6 +107,10 @@ const FR = R.cinqReponse || {};
 verifie('la réponse « vendredi 4 décembre » reprend la demande, avec son heure : la carte du vendredi 4, 14h-16h', vendredi(FR), J(FR.reponses));
 const J4 = R.jeudi4 || {};
 verifie('« jeudi 4 decembre » (un vendredi) : Charly demande « jeudi 3 décembre ou vendredi 4 décembre ? »', J4.modele === 0 && bloc(J4).length === 0 && /jeudi 3 d[ée]cembre ou vendredi 4 d[ée]cembre \?/.test(tout(J4)), J([J4.modele, J4.reponses]));
+const carteDe = (x) => { const b = bloc(x); return b.length === 1 ? b[0].slice(0, 10) : J(b); };
+verifie('« Dentiste vendredi 4 ou samedi 5 a 10h, choisis pour moi » : la carte du modèle (samedi 5) garde sa date', carteDe(R.ouSamedi) === '2026-12-05', J(R.ouSamedi && R.ouSamedi.reponses));
+verifie('« Cree un rdv dentiste demain ou vendredi 4 a 10h » : la carte du modèle (vendredi 4) garde sa date', carteDe(R.ouVendredi) === '2026-12-04', J(R.ouVendredi && R.ouVendredi.reponses));
+verifie('deux jours restent deux dates (« vendredi 4 et samedi 5 tennis », « lundi 7 et mardi 8 decembre », « demain et vendredi 4 ») ; « vendredi 4 decembre », « vendredi le 4 », « vendredi 4/12 » : une seule', J(R.plusieurs) === J([true, true, true, false, false, false]), J(R.plusieurs));
 VARIANTES.forEach((v, i) => {
   const x = R['v' + i] || {};
   verifie('« … ' + v + ' de 14h a 16h … » : la carte est le vendredi 4 décembre, 14h-16h' + (x.modele ? ' ; le modèle reçoit cette date' : ''), vendredi(x) && (!x.modele || /\(2026-12-04\)/.test(x.envoi || '')), J([x.modele, x.reponses]));
