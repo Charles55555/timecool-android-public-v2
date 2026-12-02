@@ -4353,3 +4353,7 @@ Charles, 30/11 : « En visio » n'était qu'une étiquette, aucun lien n'était 
   - Sur la page d'avant : 2 455 anomalies.
 - Suites adaptées : verif-charly-jamais-inventer, verif-malade-jour146 et verif-contact-rdv chargent tcDateDemandee, TC_MOIS_FR et tcISO dans leur bac à sable.
 - Pas couvert : la phrase du vrai modèle. Ce sera le contrôle de nuit (mission 155).
+- Examen de la 154 bis (À CORRIGER) : trois questions de date (« année passée », « le 2 » dit le 2, « trop vague ») se posaient aussi quand on consultait, annulait ou parlait au passé. Exemples : « Qu'est-ce que j'avais le 23 novembre 2026 ? », « Montre-moi mes rdv la semaine prochaine », « Annule mon rdv du 2 décembre ». Ces phrases n'avaient plus de réponse.
+  - Ces trois questions ne se posent plus que pour une création : un verbe de création, une heure, ou « rdv dentiste… » (pas « mes rdv », « mon rendez-vous ») ; jamais avec montre, quels, qu'est-ce que, j'ai / j'avais, a eu, annule, supprime, déplace, décale, libre…
+  - La contradiction entre le jour et le numéro (154) se demande toujours.
+  - verif-batterie-dates154bis : 7 566 vérifications (+ 9 phrases sans question, + 2 créations qui en posent une). Elle est rouge sur 2e086ad (9 anomalies).

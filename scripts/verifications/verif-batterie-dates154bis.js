@@ -128,6 +128,10 @@ const CHARLES = [
   { n: '2026-12-02', h: 16, mi: 15, e: 'le jeudi 10 decembre 2026', phrase: 'Crée-moi un rendez-vous le jeudi 10 decembre 2026 à 15h', att: '2026-12-10' }
 ];
 CHARLES.forEach((c) => UNITES.push(c));
+// Examen de la 154 bis : consulter, annuler, le passé : jamais de question ; en face, des créations qui en posent une.
+const CONSULTER = ['Qu’est-ce que j’avais le 23 novembre 2026 ?', 'Qu’est-ce que j’avais le 23/11/2026 ?', 'Montre-moi mes rdv du 23 novembre 2026', 'Mon fils a eu 2 ans le 2 décembre 2024',
+  'Montre-moi mes rdv la semaine prochaine', 'Quels sont mes rendez-vous le mois prochain', 'Mes rendez-vous de la semaine prochaine', 'Annule mon rdv du 2 décembre', 'Qu’est-ce que j’ai le 2 ?'];
+const CREER = ['Rdv dentiste le 10 décembre 2025 à 10h', 'Rdv dentiste la semaine prochaine'];
 // Le vrai chemin de Charly : chaque expression de la table et de la famille, au jour de Charles, à la veille du Nouvel An et à 23h50.
 const PARCOURS = [];
 [AUJOURDHUI[0], AUJOURDHUI[5], AUJOURDHUI[12]].forEach((n) => {
@@ -145,6 +149,7 @@ CHARLES.forEach((c) => PARCOURS.push(Object.assign({}, c)));
 const js = `<script>window.addEventListener('load', function () { setTimeout(async function () {
   var attendre = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
   var fin = function (res) { var pre = document.createElement('pre'); pre.id = 'res'; pre.textContent = JSON.stringify(res); document.body.appendChild(pre); };
+  var CO = ${JSON.stringify(CONSULTER)}, CR = ${JSON.stringify(CREER)}, RC = {};
   var U = ${JSON.stringify(UNITES.map((u) => [u.n, u.h, u.mi, u.phrase]))}, P = ${JSON.stringify(PARCOURS.map((u) => [u.n, u.h, u.mi, u.phrase]))};
   var quand = function (x) { var p = x[0].split('-').map(Number); return new Date(p[0], p[1] - 1, p[2], x[1], x[2]); };
   var RU = [], RP = [];
@@ -162,6 +167,8 @@ const js = `<script>window.addEventListener('load', function () { setTimeout(asy
       } catch (e) { r.err = String(e && e.message || e); }
       RU.push(r);
     });
+    { var q0 = typeof tcQuestionDate154bis === 'function' ? tcQuestionDate154bis : function () { return null; }; var n0d = new Date(2026, 11, 2, 16, 4);
+      RC.consulter = CO.map(function (p) { var q = q0(p, n0d); return q ? q.question : null; }); RC.creer = CR.map(function (p) { var q = q0(p, n0d); return q ? q.question : null; }); }
     document.querySelectorAll('#onboardingScreen,[id^=ob],#permissionsScreen,#welcomeSplash').forEach(function (e) { e.style.display = 'none'; });
     localStorage.setItem('tc_permissions_shown', '1');
     window.fetch = function () { return Promise.reject(new Error('hors ligne')); };
@@ -186,7 +193,7 @@ const js = `<script>window.addEventListener('load', function () { setTimeout(asy
       } catch (e) { r.err = String(e && e.message || e); }
       RP.push(r);
     }
-    fin({ U: RU, P: RP });
+    fin({ U: RU, P: RP, C: RC });
   } catch (e) { fin({ erreur: String(e && e.stack || e) }); }
 }, 1200); });</script>`;
 // L'horloge de la page, réglable phrase par phrase (heure locale du poste).
@@ -227,6 +234,9 @@ PARCOURS.forEach((u, i) => {
   if (!new RegExp(enLettres(u.att)).test(sansAccents(prose))) return faute(u, 'parcours : la phrase ne dit pas le jour en entier — ' + prose.slice(0, 200));
   ok++;
 });
+const RCx = R.C || {};
+CONSULTER.forEach((p, i) => { if (!RCx.consulter || RCx.consulter[i] !== null) { ko++; fautes.push('  KO 2026-12-02 16h04 | « ' + p + ' » | consulter, annuler, le passé : Charly ne doit rien demander — ' + (RCx.consulter ? RCx.consulter[i] : 'non joué')); } else ok++; });
+CREER.forEach((p, i) => { if (!RCx.creer || !RCx.creer[i]) { ko++; fautes.push('  KO 2026-12-02 16h04 | « ' + p + ' » | une création : Charly doit demander le jour'); } else ok++; });
 fautes.forEach((f) => console.log(f));
 console.log('  ' + UNITES.length + ' phrases × ' + AUJOURDHUI.length + ' « aujourd’hui » (dont celles de Charles), ' + PARCOURS.length + ' parcours complets de Charly');
 console.log((ko ? ko + ' anomalie(s)' : 'OK') + ' : ' + ok + ' vérifications');

@@ -18885,6 +18885,14 @@ function tcQuestionDate154bis(texte, now) {
   const NOMS = 'janvier|janv|fevrier|fevr|fev|mars|avril|avr|mai|juin|juillet|juil|aout|septembre|sept|octobre|oct|novembre|nov|decembre|dec';
   const rep = function (m, question, oui) { return { question: question, texte: brut, debut: m.index, fin: m.index + m[0].length, oui: oui || null }; };
   const aujourdhui = 'Aujourd’hui, ' + enLettres(jour0) + ', ou ';
+  // Examen de la 154 bis : « année passée », « le 2 dit le 2 » et « trop vague » ne se demandent que pour une CRÉATION : un verbe
+  // de création, une heure, ou « rdv dentiste… » (pas « mes rdv », « mon rendez-vous ») ; jamais pour consulter, annuler, déplacer,
+  // ni au passé (« Qu'est-ce que j'avais le 23 novembre 2026 ? », « Annule mon rdv du 2 décembre », « Mon fils a eu 2 ans le… »).
+  const tt = ' ' + t.replace(/[’'-]/g, ' ').replace(/\s+/g, ' ') + ' ';
+  const creation = !/ (montre[rsz]?|affiche[rsz]?|quels?|quelles?|qu est ce|est ce que|ai je|j ai|j avais|avais|avait|avez|a eu|ont eu|as eu|etait|annule[rsz]?|supprime[rsz]?|efface[rsz]?|enleve[rsz]?|retire[rsz]?|deplace[rsz]?|decale[rsz]?|repousse[rsz]?|reporte[rsz]?|avance[rsz]?|bouge[rsz]?|libre|libres|dispo|dispos|combien|liste) /.test(tt)
+    && ((typeof tcHeureDansTexte === 'function' && !!tcHeureDansTexte(t))
+      || / (cree[rsz]?|creer|ajoute[rsz]?|ajouter|mets?|mettre|note[rsz]?|noter|planifie[rsz]?|planifier|programme[rsz]?|programmer|prends?|prendre|inscris|saisis|enregistre[rsz]?|cale[rsz]?|bloque[rsz]?) /.test(tt)
+      || (/ (rdv|rendez vous|reunion) /.test(tt) && !/ (mes|mon|ma|du|des|les|tes|ton|ses|son|nos|vos|ce|cet|cette|le|la) (rdv|rendez vous|reunion) /.test(tt)));
   // Pas d'assertion arrière : les anciens Safari ne la lisent pas. Le premier groupe est ce qui précède ; on le retire.
   const cherche = function (re) {
     const x = re.exec(t);
@@ -18903,15 +18911,15 @@ function tcQuestionDate154bis(texte, now) {
     const d = valide(an || jour0.getFullYear(), mm, dd) || (an ? null : valide(jour0.getFullYear() + 1, mm, dd));
     if (!d && !valide(2028, mm, dd)) return rep(m, 'Le ' + dd + ' ' + TC_MOIS_FR[mm] + ' n’existe pas. Quel jour veux-tu dire ?');
     if (!d) return rep(m, 'Le ' + dd + ' ' + TC_MOIS_FR[mm] + ' ' + an + ' n’existe pas. Quel jour veux-tu dire ?');
-    if (an && d < jour0) {
+    if (an && d < jour0 && creation) {
       let s = null; for (let y = jour0.getFullYear(); y <= jour0.getFullYear() + 4 && !s; y++) { const c = valide(y, mm, dd); if (c && c >= jour0) s = c; }
       return rep(m, 'Le ' + court(d) + ' ' + an + ' est déjà passé.' + (s ? ' Tu veux dire ' + enLettres(s) + ' ' + s.getFullYear() + ' ?' : ' Quel jour veux-tu dire ?'), s);
     }
-    if (!an && tcISO(d) === tcISO(jour0)) return rep(m, aujourdhui + enLettres(new Date(d.getFullYear() + 1, mm, dd)) + ' ' + (d.getFullYear() + 1) + ' ?');
+    if (!an && tcISO(d) === tcISO(jour0) && creation) return rep(m, aujourdhui + enLettres(new Date(d.getFullYear() + 1, mm, dd)) + ' ' + (d.getFullYear() + 1) + ' ?');
     return null;
   }
   // « le 2 » dit le 2 : aujourd'hui, ou le 2 du mois suivant ?
-  if ((m = cherche(/(^|[^a-z0-9])le (\d{1,2})(?:er)?(?![\dh:\/a-z])(?! ?h\b)/)) && Number(m[1]) === jour0.getDate()) {
+  if (creation && (m = cherche(/(^|[^a-z0-9])le (\d{1,2})(?:er)?(?![\dh:\/a-z])(?! ?h\b)/)) && Number(m[1]) === jour0.getDate()) {
     let s = null;
     for (let k = 1; k < 14 && !s; k++) { const c = new Date(jour0.getFullYear(), jour0.getMonth() + k, 1); s = valide(c.getFullYear(), c.getMonth(), jour0.getDate()); }
     return rep(m, aujourdhui + (s ? enLettres(s) : 'le mois prochain') + ' ?');
@@ -18919,7 +18927,6 @@ function tcQuestionDate154bis(texte, now) {
   // Une création trop vague : Charly demande le jour.
   if (!/\?/.test(brut) && (m = cherche(/(^|[^a-z])(la semaine prochaine|le mois prochain|bientot|un de ces jours|prochainement|dans les prochains jours)(?![a-z])/))) {
     const d = tcDateDemandee(brut, now);
-    const creation = (typeof tcHeureDansTexte === 'function' && tcHeureDansTexte(t)) || /\b(cree[rsz]?|ajoute[rsz]?|mets?|note[rsz]?|planifie[rsz]?|programme[rsz]?|rdv|rendez[- ]vous|reunion)\b/.test(t.replace(/[’']/g, ' '));
     if (!(d && d.date) && creation) {
       let lundi = new Date(jour0); do { lundi.setDate(lundi.getDate() + 1); } while (lundi.getDay() !== 1);
       return rep(m, 'Quel jour exactement ? Par exemple : ' + enLettres(lundi) + '.');
