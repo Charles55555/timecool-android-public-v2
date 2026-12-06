@@ -211,6 +211,30 @@ body.maj-visible .tc-deplace-barre { bottom:152px; }
 .menu-item.active svg { fill:var(--g-blue); }
 .menu-item .menu-badge { margin-left:auto; background:var(--g-red); color:white; font-size:11px; font-weight:bold; min-width:18px; height:18px; border-radius:9px; display:flex; align-items:center; justify-content:center; padding:0 5px; }
 .menu-item.pro-premium { background:linear-gradient(135deg, #fff4e0, #e8f5e9); color:#c17900; font-weight:600; }
+/* Mission 160 (Charles, 06/12) : sur PC et tablette (768 px et plus), le menu reste à gauche, sur le modèle de YouTube Studio.
+   Fermé : une colonne de 60 px avec les seules icônes des pages (le nom en bulle au survol). Développé : le menu d'avant, à
+   gauche de la page. Les trois traits passent de l'un à l'autre ; le choix est retenu sur l'appareil. Sur téléphone (moins de
+   768 px), rien ne change : ces règles ne s'appliquent pas. */
+@media (min-width:768px) {
+  :root { --tc-rail160:60px; }
+  body.tc-menu-large160 { --tc-rail160:280px; }
+  .side-menu, .side-menu.open { left:0; top:var(--tc-haut160, 61px); width:var(--tc-rail160); box-shadow:none; border-right:1px solid var(--border); z-index:90; overflow-x:hidden; }
+  .menu-overlay, .menu-overlay.open { display:none; }
+  /* Charles, 06/12 : le logo TIMECOOL est déjà dans l'en-tête ; le menu développé ne garde que le nom de l'utilisateur. */
+  .side-menu .menu-logo { display:none; }
+  .side-menu .menu-subtitle { margin-top:0; }
+  body > .page:not(.auth-page) { margin-left:var(--tc-rail160); }
+  #charlyInputBar { left:var(--tc-rail160) !important; }
+  body:not(.tc-menu-large160) .side-menu .menu-header,
+  body:not(.tc-menu-large160) #tcInstaller140,
+  body:not(.tc-menu-large160) #menuItems > :not(.menu-item) { display:none !important; }
+  /* Le nom reste dans la page (lecteurs d'écran), caché à la vue : la bulle le montre au survol. */
+  body:not(.tc-menu-large160) .side-menu .menu-item > span:nth-child(2) { position:absolute; width:1px; height:1px; margin:-1px; padding:0; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0; }
+  body:not(.tc-menu-large160) .side-menu .menu-section { border-bottom:none; }
+  body:not(.tc-menu-large160) .side-menu .menu-item { justify-content:center; padding:9px 0; gap:0; position:relative; }
+  body:not(.tc-menu-large160) .side-menu .menu-badge { position:absolute; top:3px; right:6px; margin:0 !important; }
+}
+#tcBulle160 { position:fixed; z-index:95; display:none; background:#3c4043; color:#fff; font-size:12px; line-height:1.3; padding:6px 10px; border-radius:6px; pointer-events:none; white-space:nowrap; transform:translateY(-50%); box-shadow:0 2px 6px rgba(0,0,0,0.2); }
 
 .page { display:none; flex-direction:column; height:100%; overflow-y:auto; }
 
@@ -4231,11 +4255,78 @@ function isCalendarVisible(calendarId) {
 
 // ═══ MENU ═══
 function toggleMenu() {
+  // Mission 160 : sur PC et tablette, les trois traits passent de la colonne d'icônes au menu développé, et inversement.
+  if (typeof tcMenuLarge160Actif === 'function' && tcMenuLarge160Actif()) { tcBasculerMenu160(); return; }
   const opening = !document.getElementById('sideMenu').classList.contains('open');
   if (opening) renderMenu(); // toujours à jour à l'ouverture, quoi qu'il se soit passé entre-temps
   document.getElementById('sideMenu').classList.toggle('open');
   document.getElementById('menuOverlay').classList.toggle('open');
 }
+
+/* ═══ Mission 160 (Charles, 06/12) : menu de gauche en deux positions sur PC et tablette ═══
+   À partir de 768 px de large, le menu ne se cache plus : colonne d'icônes (fermé, par défaut) ou menu complet (développé), à
+   gauche, sous l'en-tête. Le choix est gardé sur l'appareil (tc_menu_developpe160). En dessous de 768 px : le menu d'avant. */
+function tcMenuLarge160Actif() {
+  try { return window.matchMedia('(min-width:768px)').matches; } catch (e) { return false; }
+}
+function tcHautMenu160() {
+  try {
+    const h = document.querySelector('.header');
+    const bas = h ? Math.max(0, Math.round(h.getBoundingClientRect().bottom)) : 0;
+    document.documentElement.style.setProperty('--tc-haut160', bas + 'px');
+  } catch (e) {}
+}
+// Le menu redessiné garde la pastille des messages non lus (renderMenu la remet à zéro).
+function tcRendreMenu160() { try { renderMenu(); if (typeof updateBadges === 'function') updateBadges(); } catch (e) {} }
+let _tcBulle160 = null;
+function tcCacherBulle160() { if (_tcBulle160) _tcBulle160.style.display = 'none'; }
+function tcBasculerMenu160() {
+  const large = !document.body.classList.contains('tc-menu-large160');
+  document.body.classList.toggle('tc-menu-large160', large);
+  try { localStorage.setItem('tc_menu_developpe160', large ? '1' : '0'); } catch (e) {}
+  tcCacherBulle160();
+  tcRendreMenu160();
+  // L'agenda recalcule ses colonnes sur la nouvelle largeur, une fois le menu en place.
+  setTimeout(function () { try { window.dispatchEvent(new Event('resize')); } catch (e) {} }, 240);
+}
+function tcInitMenu160() {
+  let dev = false;
+  try { dev = localStorage.getItem('tc_menu_developpe160') === '1'; } catch (e) {}
+  document.body.classList.toggle('tc-menu-large160', dev);
+  tcHautMenu160();
+  if (tcMenuLarge160Actif()) { tcRendreMenu160(); }
+}
+// Le nom de la page en bulle, au survol d'une icône de la colonne.
+document.addEventListener('mouseover', function (e) {
+  const it = (tcMenuLarge160Actif() && !document.body.classList.contains('tc-menu-large160') && e.target && e.target.closest)
+    ? e.target.closest('#sideMenu .menu-item') : null;
+  if (!it) { tcCacherBulle160(); return; }
+  if (!_tcBulle160) { _tcBulle160 = document.createElement('div'); _tcBulle160.id = 'tcBulle160'; document.body.appendChild(_tcBulle160); }
+  const r = it.getBoundingClientRect();
+  _tcBulle160.textContent = it.children[1] ? it.children[1].textContent.trim() : '';
+  _tcBulle160.style.left = Math.round(r.right + 8) + 'px';
+  _tcBulle160.style.top = Math.round(r.top + r.height / 2) + 'px';
+  _tcBulle160.style.display = 'block';
+});
+document.addEventListener('click', tcCacherBulle160, true);
+window.addEventListener('resize', function () { tcHautMenu160(); });
+// La position choisie est posée dès la lecture du script : pas d'à-coup au démarrage.
+try { document.body.classList.toggle('tc-menu-large160', localStorage.getItem('tc_menu_developpe160') === '1'); } catch (e) {}
+try { window.matchMedia('(min-width:768px)').addEventListener('change', function (m) { if (m.matches) { tcRendreMenu160(); } tcHautMenu160(); }); } catch (e) {}
+window.addEventListener('load', function () {
+  tcInitMenu160();
+  // La colonne suit chaque changement de page (badges, entrées visibles, hauteur de l'en-tête).
+  setTimeout(function () {
+    const avant160 = window.navigate;
+    if (typeof avant160 !== 'function') return;
+    window.navigate = function () {
+      const r = avant160.apply(this, arguments);
+      tcCacherBulle160();
+      if (tcMenuLarge160Actif()) { tcHautMenu160(); tcRendreMenu160(); }
+      return r;
+    };
+  }, 0);
+});
 
 // ═══ NAVIGATION ═══
 /**
@@ -37886,7 +37977,7 @@ function isolateCalendarView(calendarId) {
   _isolatedCalendarId = cal ? cal.id : null;
   _isolatedCalendarName = cal ? cal.name : null;
   updateHeaderAgendaLabel();
-  toggleMenu();
+  if (!(typeof tcMenuLarge160Actif === 'function' && tcMenuLarge160Actif())) toggleMenu(); // mission 160 : sur PC et tablette, le menu reste comme il est
   // Contourne navigate() volontairement : la remise à zéro des agendas
   // visibles n'a lieu que sur une navigation normale, pas ici.
   tcNoterDepart('calendar');

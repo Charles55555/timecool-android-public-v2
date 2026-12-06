@@ -210,6 +210,8 @@ lancer verif-boutons-charly "$PAGE"
 lancer verif-pastilles-une-ligne "$PAGE"
 # Mission 158 : les boutons en haut de Charly IA dans l'ordre de Charles, rien d'autre ne change.
 lancer verif-ordre-boutons158 "$PAGE"
+# Mission 160 (Charles, 06/12) : menu de gauche en deux positions sur PC et tablette (colonne d icônes / menu développé).
+lancer verif-menu-deux-positions160 "$PAGE"
 lancer verif-questionnaire-malade "$PAGE"
 lancer verif-malade-jour146 "$PAGE"
 lancer verif-saisie-charly "$PAGE"

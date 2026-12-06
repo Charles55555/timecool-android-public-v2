@@ -4448,3 +4448,19 @@ Charles, 30/11 : « En visio » n'était qu'une étiquette, aucun lien n'était 
 - Vérifications :
   - nouvelle suite verif-ordre-boutons158 : 17 vérifications (l'ordre, les textes, les couleurs, la forme, une seule rangée). Elle est rouge sur la page d'avant ;
   - verif-pastilles-une-ligne, verif-boutons-charly et verif-onglets-charly vérifiaient l'ancien ordre : elles attendent maintenant le nouveau, sans autre changement.
+
+## 06/12/2026 — Mission 160 : sur PC et tablette, le menu de gauche reste affiché, en deux positions (CODEUR, page)
+
+Charles, 06/12 : un menu de gauche comme celui de YouTube Studio, sur PC et tablette. Il a validé les captures et demandé une retouche : enlever le logo du menu développé.
+- À partir de 768 px de large, le menu ne se cache plus. Il a deux positions :
+  - fermé : une colonne de 60 px avec les icônes des pages ; le nom apparaît dans une bulle quand la souris passe dessus ;
+  - développé : le menu d'avant, à gauche de la page (280 px), sans voile gris. Le logo TIMECOOL n'y est plus, puisqu'il est déjà dans l'en-tête ; le nom de l'utilisateur reste.
+- Le bouton aux trois traits passe d'une position à l'autre.
+- Au premier lancement, le menu est fermé. Ensuite, chaque appareil retient le choix (tc_menu_developpe160), même après une déconnexion.
+- Dans la colonne fermée, il n'y a que les pages. Les agendas secondaires, « Se déconnecter » et « Créer un nouvel agenda » sont dans le menu développé.
+- Les entrées ne changent pas : même ordre, mêmes noms, mêmes icônes. renderMenu n'est pas touché : tout passe par le CSS, plus environ 60 lignes de code, sans bibliothèque.
+- Les pages commencent après le menu. La barre de saisie de Charly suit. Choisir un agenda dans le menu ne change pas sa position. L'agenda recalcule ses colonnes quand on change de position.
+- Sous 768 px (téléphone), rien ne change. À 390 et 700 px, l'image est identique au pixel près avant et après : agenda, menu ouvert, contacts.
+- Vérifications :
+  - nouvelle suite verif-menu-deux-positions160 : 48 vérifications dans Chrome, à 500, 700, 768 et 1280 px, sur 17 pages, avec le choix retrouvé au lancement. Elle est rouge sur la page d'avant (23 erreurs) ;
+  - verif-colonne-conversation mesure maintenant depuis le bord de la zone de conversation, et non plus depuis le bord de la fenêtre. Ce qu'elle vérifie ne change pas, et elle reste verte sur la page d'avant.

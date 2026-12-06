@@ -1,6 +1,8 @@
 // Mission 114 (Charles, 17/11 18h35) : dans la démonstration, la conversation de Charly tient dans une colonne centrée de 700 px
 // au plus ; sous 700 px de large, rien ne change ; hors démonstration, rien ne change (un seul réglage pour l'étendre).
 // Mission 115 (Charles, 17/11 19h) : comme WhatsApp, la bulle de Charly à la taille de son texte ; la colonne vaut aussi en vrai.
+// Mission 160 (06/12) : sur PC, le menu de gauche reste affiché (colonne d'icônes) ; les mesures se font donc depuis le bord
+// gauche de la zone de conversation, et non plus depuis le bord de la fenêtre. Ce qui est vérifié ne change pas.
 // Usage : node verif-colonne-conversation.js <index.html>
 const fs = require('fs');
 const path = require('path');
@@ -33,8 +35,8 @@ if (!exe) {
         var tous = Array.prototype.map.call(b.children, function (x) { return x.getBoundingClientRect(); }).filter(function (x) { return x.width > 0; });
         var user = Array.prototype.filter.call(b.querySelectorAll('div'), function (x) { return x.style && x.style.background === 'var(--g-blue)'; }).map(function (x) { return x.getBoundingClientRect(); });
         var boutons = Array.prototype.filter.call(b.querySelectorAll('button'), function (x) { return /Par téléphone|En personne|En visio/.test(x.innerText); }).map(function (x) { return Math.round(x.getBoundingClientRect().top); });
-        return { classe: b.classList.contains('tc-conv-colonne'), largeur: Math.round(r.width), gauche: Math.round(Math.min.apply(null, tous.map(function (x) { return x.left; }))),
-          droite: Math.round(Math.max.apply(null, tous.map(function (x) { return x.right; }))), userDroite: user.length ? Math.round(user[user.length - 1].right) : null, boutons: boutons };
+        return { classe: b.classList.contains('tc-conv-colonne'), largeur: Math.round(r.width), gauche: Math.round(Math.min.apply(null, tous.map(function (x) { return x.left; })) - r.left),
+          droite: Math.round(Math.max.apply(null, tous.map(function (x) { return x.right; })) - r.left), userDroite: user.length ? Math.round(user[user.length - 1].right - r.left) : null, boutons: boutons };
       };
       try {
         document.querySelectorAll('#onboardingScreen,[id^=ob],#permissionsScreen,#welcomeSplash').forEach(function (e) { e.style.display = 'none'; });
@@ -51,7 +53,7 @@ if (!exe) {
         await tcOuvrirDemo(); await attendre(300);
         await tcDemoJouer('michel'); await attendre(800);
         R.demo = mesure();
-        var p = document.querySelector('.tc-demo-pastille'); if (p) { var q = p.getBoundingClientRect(); R.pastille = Math.round((q.left + q.right) / 2); }
+        var p = document.querySelector('.tc-demo-pastille'); if (p) { var q = p.getBoundingClientRect(); R.pastille = Math.round((q.left + q.right) / 2 - document.getElementById('charlyChatBody').getBoundingClientRect().left); }
         tcQuitterDemo(); await attendre(500);
         charlyIA.history.push({ role: 'user', content: 'Bonjour Charly' }, { role: 'assistant', content: 'Bonjour !' }); renderCharlyChat(); await attendre(200);
         R.vrai = mesure();
