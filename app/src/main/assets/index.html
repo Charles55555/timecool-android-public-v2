@@ -17503,6 +17503,7 @@ function renderChatMessage(m) {
   // Mission 120 : la réponse d'un contact (bulle verte), et les citations d'un message de Charly.
   if (m.role === 'tiers') return tcRendreTiers120(m);
   if (m.role === 'assistant' && Array.isArray(m._cites) && m._cites.length && !m._citesFaites) return tcRendreAvecCites120(m);
+  if (m.role === 'user' && m._apercu162 && typeof tcApercuHTML162 === 'function') return tcApercuHTML162(m);   // mission 162
   if (m.role === 'user') {
     return `
       <div style="display:flex; justify-content:flex-end; margin-bottom:10px;">
@@ -26036,18 +26037,133 @@ function charlyAttachAction(type) {
   else if (type === 'file') document.getElementById('charlyFileInputFile').click();
 }
 
+/* ═══ Mission 162 (Charles, 06/12) : l'aperçu du fichier importé dans Charly IA ═══
+   La bulle de l'utilisateur montre une petite image (la photo, ou la 1re page d'un PDF, réduite à 360 px), le nom du fichier
+   en dessous ; un toucher l'agrandit, un autre la referme. L'aperçu reste sur cet appareil (clé timecool_apercus162, dans
+   TC_JAMAIS_TRANSFERE : ni serveur, ni appairage), jamais envoyé au modèle ; les 20 derniers sont gardés. La réponse de Charly
+   ne change pas. */
+const TC_APERCUS162 = 'timecool_apercus162';
+const TC_APERCUS162_MAX = 20;
+const TC_APERCU162_COTE = 360;
+let _tcApercus162 = null;
+// Le fichier lui-même, en mémoire seulement le temps de la session : l'agrandissement le montre net (après un rechargement, l'aperçu).
+const _tcFichiers162 = {};
+
+function tcApercus162() {
+  if (!_tcApercus162) {
+    try { _tcApercus162 = JSON.parse(localStorage.getItem(TC_APERCUS162) || '{}') || {}; } catch (e) { _tcApercus162 = {}; }
+  }
+  return _tcApercus162;
+}
+
+/** Garde un aperçu ; au-delà de 20 (ou si l'appareil est plein), les plus anciens partent. */
+function tcGarderApercu162(id, data) {
+  const a = tcApercus162();
+  a[id] = { d: data, t: Date.now() };
+  const ids = Object.keys(a).sort(function (x, y) { return a[x].t - a[y].t; });
+  while (ids.length > TC_APERCUS162_MAX) { const vieux = ids.shift(); delete a[vieux]; delete _tcFichiers162[vieux]; }   // le fichier en mémoire part avec
+  for (let essai = 0; essai < 3; essai++) {
+    try { localStorage.setItem(TC_APERCUS162, JSON.stringify(a)); return; } catch (e) {
+      const restants = Object.keys(a).sort(function (x, y) { return a[x].t - a[y].t; });
+      restants.slice(0, Math.max(1, Math.floor(restants.length / 2))).forEach(function (k) { if (k !== id) { delete a[k]; delete _tcFichiers162[k]; } });
+    }
+  }
+}
+
+/** La petite image d'un fichier : une photo réduite, ou la 1re page d'un PDF (PDF.js, déjà dans la page). '' sinon. */
+async function tcFabriquerApercu162(file, cote) {
+  const COTE = cote || TC_APERCU162_COTE;
+  const reduire = function (source, l, h) {
+    const k = Math.min(1, COTE / Math.max(l, h, 1));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(l * k)); c.height = Math.max(1, Math.round(h * k));
+    const g = c.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+    g.drawImage(source, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.75);
+  };
+  try {
+    if (file.type && file.type.indexOf('image/') === 0) {
+      const url = URL.createObjectURL(file);
+      try {
+        const img = new Image();
+        await new Promise(function (ok, ko) { img.onload = ok; img.onerror = ko; img.src = url; });
+        return reduire(img, img.naturalWidth, img.naturalHeight);
+      } finally { URL.revokeObjectURL(url); }
+    }
+    if ((file.type === 'application/pdf' || /\.pdf$/i.test(file.name || '')) && window.pdfjsLib) {
+      const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+      const page = await pdf.getPage(1);
+      const v1 = page.getViewport({ scale: 1 });
+      const vue = page.getViewport({ scale: Math.min(3, COTE / Math.max(v1.width, v1.height, 1)) });
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(vue.width)); c.height = Math.max(1, Math.round(vue.height));
+      const g = c.getContext('2d');
+      g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+      await page.render({ canvasContext: g, viewport: vue }).promise;
+      try { pdf.destroy(); } catch (e) {}
+      return c.toDataURL('image/jpeg', 0.75);
+    }
+  } catch (e) {}
+  return '';
+}
+
+/** La bulle de l'utilisateur avec l'aperçu (ou une icône tant qu'il n'y en a pas), et le nom du fichier en dessous. */
+function tcApercuHTML162(m) {
+  const ap = m._apercu162 || {};
+  const gard = tcApercus162()[ap.id];
+  const icone = ap.type === 'pdf' ? '📄' : (ap.type === 'image' ? '🖼️' : '📎');
+  const vignette = gard && gard.d
+    ? '<img src="' + gard.d + '" alt="" onclick="tcAgrandirApercu162(\'' + String(ap.id).replace(/[^\w-]/g, '') + '\')" style="display:block; max-width:200px; max-height:200px; width:auto; height:auto; border-radius:10px; cursor:zoom-in; background:#fff;">'
+    : '<div style="width:96px; height:96px; border-radius:10px; background:rgba(255,255,255,0.18); display:flex; align-items:center; justify-content:center; font-size:40px;">' + icone + '</div>';
+  return '<div style="display:flex; justify-content:flex-end; margin-bottom:10px;">'
+    + '<div class="tc-apercu162" style="max-width:80%; padding:8px 8px 8px; background:var(--g-blue); color:white; border-radius:16px 16px 4px 16px; font-size:14px; line-height:1.4; word-wrap:break-word;">'
+    + vignette
+    + '<div style="font-size:12.5px; margin-top:6px; padding:0 4px; word-break:break-all;">📎 ' + escapeHTML(String(ap.nom || '')) + '</div>'
+    + '</div></div>';
+}
+
+/** Un toucher sur l'aperçu : l'image en grand ; un toucher n'importe où la referme. */
+function tcAgrandirApercu162(id) {
+  const gard = tcApercus162()[id];
+  if (!gard || !gard.d) return;
+  const deja = document.getElementById('tcApercuGrand162');
+  if (deja) deja.remove();
+  const o = document.createElement('div');
+  o.id = 'tcApercuGrand162';
+  o.setAttribute('role', 'button');
+  o.setAttribute('aria-label', 'Fermer');
+  o.style.cssText = 'position:fixed; inset:0; z-index:10050; background:rgba(0,0,0,0.85); display:flex; align-items:center; justify-content:center; cursor:zoom-out; padding:16px; box-sizing:border-box;';
+  o.innerHTML = '<img src="' + gard.d + '" alt="" style="max-width:100%; max-height:100%; object-fit:contain; border-radius:8px; background:#fff;">';
+  o.onclick = function () { o.remove(); };
+  document.body.appendChild(o);
+  // Net en grand : le fichier encore en mémoire, réduit à la taille de l'écran (jamais l'original de 12 Mpx).
+  const f = _tcFichiers162[id];
+  if (f) tcFabriquerApercu162(f, Math.min(1600, Math.round(Math.max(window.innerWidth, window.innerHeight) * (window.devicePixelRatio || 1)))).then(function (d) {
+    const im = o.querySelector('img'); if (d && im && document.body.contains(o)) im.src = d;
+  }).catch(function () {});
+}
+
 async function handleCharlyFileSelected(event, sourceType) {
   const file = event.target.files[0];
   if (!file) return;
   event.target.value = ''; // reset pour pouvoir re-sélectionner le même fichier
 
   // Afficher un message dans le chat indiquant le fichier importé
+  // Mission 162 : avec son aperçu (fabriqué à côté, sans attendre : la conversation ne ralentit pas).
+  const ap162 = { id: 'ap162_' + Date.now(), nom: file.name,
+    type: (file.type === 'application/pdf' || /\.pdf$/i.test(file.name || '')) ? 'pdf' : ((file.type || '').indexOf('image/') === 0 ? 'image' : 'autre') };
   charlyIA.history.push({
     role: 'user',
     content: `📎 J'ai importé : ${file.name}`,
-    fileImport: true
+    fileImport: true,
+    _apercu162: ap162
   });
   renderCharlyChat();
+  if (typeof tcFabriquerApercu162 === 'function' && ap162.type !== 'autre') {
+    _tcFichiers162[ap162.id] = file;
+    tcFabriquerApercu162(file).then(function (d) { if (d) { tcGarderApercu162(ap162.id, d); renderCharlyChat(); } else delete _tcFichiers162[ap162.id]; }).catch(function () { delete _tcFichiers162[ap162.id]; });
+  }
 
   // Indicateur de loading
   tcDefinirStatutCharly('⏳ Charly analyse ton fichier…', true);
@@ -42316,8 +42432,10 @@ function tcViderDonneesDuCompte() {
   // Ces quatre-là ne sont pas « transférables » — elles voyagent par
   // leur propre champ dans le paquet d'appairage — mais elles
   // appartiennent bel et bien au compte.
+  // Examen 162 : les aperçus des fichiers importés dans Charly (mission 162) et les plages d'exemple gardées (mission 159) ne
+  // voyagent jamais (TC_JAMAIS_TRANSFERE), mais ils appartiennent au compte : ils partent avec lui.
   [TC_EVENTS_KEY, TC_TASKS_KEY, 'timecool_tasks', 'timecool_birthdays',
-   TC_SYNC_VERSION_KEY, TC_SYNC_EMPREINTES_KEY].forEach(function (k) {
+   TC_SYNC_VERSION_KEY, TC_SYNC_EMPREINTES_KEY, 'timecool_apercus162', 'timecool_dispo_exemples159'].forEach(function (k) {
     if (aEffacer.indexOf(k) < 0) aEffacer.push(k);
   });
   aEffacer.forEach(function (k) { try { localStorage.removeItem(k); } catch (e) {} });
@@ -42334,6 +42452,10 @@ function tcViderDonneesDuCompte() {
   // Les convocations des groupes appartiennent aussi au compte (mission 27c) : la synchro du compte suivant rapporte les siennes.
   if (typeof groupConvocations !== 'undefined') groupConvocations = [];
   if (typeof documentsList !== 'undefined') documentsList = [];
+  // Examen 162 : en mémoire aussi, les aperçus, les fichiers importés de la session et les plages (avec leurs exemples).
+  if (typeof _tcApercus162 !== 'undefined') _tcApercus162 = null;
+  if (typeof _tcFichiers162 !== 'undefined') Object.keys(_tcFichiers162).forEach(function (k) { delete _tcFichiers162[k]; });
+  if (typeof _dispoData !== 'undefined') _dispoData = null;
   try { localStorage.removeItem('tc_documents_a_effacer'); } catch (e) {}
   // Les copies dechiffrees ouvertes par le telephone (cache de l application Android) partent avec le compte (mission 40e).
   if (typeof window !== 'undefined' && window.TimeCoolNatif && typeof window.TimeCoolNatif.viderDocumentsOuverts === 'function') { try { window.TimeCoolNatif.viderDocumentsOuverts(); } catch (e) {} }
@@ -42867,6 +42989,7 @@ async function tcDechiffrerPaquet(cle, base64) {
  *   donnerait des lignes vides à l'arrivée.
  */
 const TC_JAMAIS_TRANSFERE = [
+  'timecool_apercus162',        // mission 162 : les aperçus des fichiers importés dans Charly restent sur cet appareil
   'timecool_dispo_exemples159', // mission 159 : les plages d'exemple gardées restent sur cet appareil (ni serveur, ni appairage)
   'tc_device_crypto_key',      // TC_DEVICE_KEY_STORAGE
   'tc_langue_avant_connexion', // langue choisie avant connexion : une marque de l appareil (mission 87)

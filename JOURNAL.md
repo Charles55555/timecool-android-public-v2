@@ -4511,3 +4511,23 @@ Charles, 06/12 : sur un compte de test, le contact « Dr Antoine Mercier » a un
 - Les rendez-vous déjà enregistrés ne bougent pas, ni au chargement, ni quand Charly les déplace.
 - Non couverts, signalés au chef : les rendez-vous arrivés du serveur (demande acceptée dans la messagerie), l'import .ics et l'appairage.
 - Vérifications : verif-lieu-contact161 (nouvelle), 15 vérifications, dont le cas de Charles joué dans Chrome par le vrai chemin. Elle est rouge sur la page d'avant (4 KO).
+- Complément de la mission 161 (après examen ; l'entrée ci-dessus date de la 1re version) :
+  - un rendez-vous en visio ou par téléphone ne reçoit jamais l'adresse postale du contact ;
+  - sur la fiche, quand on change de contact, l'adresse remplie d'office suit le nouveau contact. Elle s'efface s'il n'en a pas. Un lieu tapé à la main ne bouge jamais ;
+  - verif-lieu-contact161 fait 20 vérifications.
+
+## 06/12/2026 — Mission 162 : l'aperçu du fichier importé dans Charly IA (CODEUR, page)
+
+Charles, 06/12 : quand on importe une photo par le « + » de Charly, la bulle ne disait que « J'ai importé : nom-du-fichier.jpg ». On ne voyait pas ce qu'on avait importé.
+- La bulle de l'utilisateur montre une petite image, avec le nom du fichier en dessous :
+  - pour une photo, la photo réduite ;
+  - pour un PDF, sa 1re page, dessinée par PDF.js (déjà dans la page) ;
+  - pour un fichier texte, ou un PDF sans PDF.js, une icône.
+- Un toucher sur l'aperçu l'agrandit en plein écran, un autre le referme.
+  - Il n'existait pas d'agrandissement à reprendre ; celui-ci est minimal.
+  - L'image est nette pendant la session : elle part du fichier encore en mémoire, réduit à la taille de l'écran.
+- L'aperçu est réduit à 360 px (JPEG) avant d'être affiché, et fabriqué à part : la bulle apparaît tout de suite, et la conversation ne ralentit pas.
+- Il reste sur l'appareil : clé timecool_apercus162, dans TC_JAMAIS_TRANSFERE. Il ne va ni au serveur, ni à l'appairage, ni au modèle. Les 20 derniers sont gardés.
+- Examen : les aperçus partent avec le compte (déconnexion, suppression du compte), en stockage comme en mémoire, avec les fichiers de la session. Les plages d'exemple de la 159 (timecool_dispo_exemples159) aussi : elles survivaient à la déconnexion.
+- Le texte du message et la réponse de Charly ne changent pas : la lecture de la photo par Charly est un autre sujet (mission 163).
+- Vérifications : verif-apercu162 (nouvelle), 27 vérifications dans Chrome, à 500 et 1280 px, avec un vrai fichier, une déconnexion et une suppression de compte. Elle est rouge sur la page d'avant.

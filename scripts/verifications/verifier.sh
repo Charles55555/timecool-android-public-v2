@@ -196,6 +196,8 @@ lancer verif-batterie-dates154bis "$PAGE"
 lancer verif-libre-semaine159 "$PAGE"
 # Mission 161 (Charles, 06/12) : l adresse du contact devient le lieu du rendez-vous (à la création, jamais un lieu donné).
 lancer verif-lieu-contact161 "$PAGE"
+# Mission 162 (Charles, 06/12) : l aperçu du fichier importé dans Charly IA (sur l appareil seulement).
+lancer verif-apercu162 "$PAGE"
 # Mission 155 : une création dont la page connaît le jour : sa proposition quand le modèle répond sans carte (« déjà passée »…).
 lancer verif-proposition-page155 "$PAGE"
 lancer verif-charly-conflits "$PAGE"
