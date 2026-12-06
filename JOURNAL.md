@@ -4540,3 +4540,18 @@ Charles, 06/12 : le petit calendrier qui s'ouvre sous le titre du mois, dans l'a
 - Toucher un jour referme le panneau tout seul. Dans l'onglet Semaine, le jour choisi est mis en évidence (rond bleu clair cerclé de bleu, visible aussi sur les semaines à fond bleu clair) ; aujourd'hui garde son rond bleu plein. Le rond s'efface dès qu'on navigue autrement que par le petit calendrier (« Aujourd'hui », flèches, changement de vue), choix de Charles.
 - Rien d'autre ne change : flèches, titre, numéros de semaine, points sous les jours, rangée des mois. Le titre et le triangle referment toujours.
 - Vérifications : verif-minical164 (nouvelle), 20 vérifications dans Chrome, à 500 et 1280 px, dans les trois onglets. Elle est rouge sur la page d avant. verif-panneau-mois attendait l ancien comportement (le panneau restait ouvert) : elle attend maintenant la fermeture, puis le 15 marqué à la réouverture.
+
+## 06/12/2026 — Mission 165 : un rendez-vous à plusieurs réunit jusqu'à 30 personnes (CODEUR, page + API)
+
+Charles, 06/12 : pour présenter TimeCool aux entreprises, un dirigeant doit pouvoir réunir une vingtaine de collaborateurs par Charly. Les testeurs avaient trouvé deux limites (12 côté serveur, 9 dans « Avec qui ? ») et une attente trop longue (11 s à 8 personnes).
+- API : invitesRdvGroupe accepte 30 personnes au lieu de 12, pour /rdv/groupe/proposer comme pour /rdv/groupe/confirmer. Le message devient « Indiquez de 1 a 30 personnes. ». Pas de migration. Les règles d'accès ne changent pas : un invité qui n'a pas permis l'accès direct reste à part.
+- « Avec qui ? » : jusqu'à 30 contacts TimeCool. La liste en montre 9, puis « ➕ Voir les N autres », qui déplie le reste (pas de bulle de choix). Un prénom tapé plus loin dans la liste la déplie d'office.
+- Pendant la recherche, une seule étape résumée, « Charly consulte les agendas d'Alice, Bruno, Chloé et 17 autres… », puis « Charly compare les agendas… » : 2 s quel que soit le nombre. La démonstration garde son rythme d'une personne à la fois.
+- Vérifications :
+  - verif-groupe165 (nouvelle) : 12 vérifications, dont 20 personnes jusqu'aux créneaux, dans Chrome, le serveur simulé. Elle est rouge sur la page et l'API d'avant ;
+  - verif-rdv-groupe attend maintenant 30 ;
+  - e2e-rdv-groupe envoie 31 personnes (refus 400, avant comme après le déploiement) ;
+  - verif-bulle-attente attend l'étape résumée (1 s) puis la comparaison, au lieu d'une étape par personne.
+- Examen : un numéro tapé au-delà de 9 choisissait les mauvaises personnes (« 12 » donnait le 1er et le 2e). Un numéro de 1 à N désigne maintenant ce choix (« 12 », « 2 et 21 », « 10, 30 »). Hors liste, rien n'est choisi, sauf pour une question à un seul choix, où la lecture des mots suit (« 15 » garde « 15 minutes »).
+- À mesurer par les testeurs après le déploiement de l'API : la recherche à 12, 20 et 30 personnes. Si 30 dépasse 2 s, on redescend à 20.
+- Gardé pour des missions à part : la phrase « réunion d'équipe », le passage à la semaine suivante sans créneau commun, le récapitulatif avant de confirmer.

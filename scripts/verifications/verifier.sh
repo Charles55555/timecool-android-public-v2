@@ -200,6 +200,8 @@ lancer verif-lieu-contact161 "$PAGE"
 lancer verif-apercu162 "$PAGE"
 # Mission 164 (Charles, 06/12) : le petit calendrier (Fermer, fermeture au choix d un jour, jour mis en évidence).
 lancer verif-minical164 "$PAGE"
+# Mission 165 (Charles, 06/12) : un rendez-vous à plusieurs jusqu à 30 personnes (API, « Avec qui ? », attente résumée).
+lancer verif-groupe165 "$PAGE" "$API"
 # Mission 155 : une création dont la page connaît le jour : sa proposition quand le modèle répond sans carte (« déjà passée »…).
 lancer verif-proposition-page155 "$PAGE"
 lancer verif-charly-conflits "$PAGE"

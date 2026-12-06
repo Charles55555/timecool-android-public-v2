@@ -106,8 +106,9 @@ const J = (x) => JSON.stringify(x);
   verifie('une date passée est refusée (400)', r.status === 400, r.status);
   r = await appel('POST', '/rdv/groupe/confirmer', O.jeton, { references: [A.ref], date: s1.date, heure: 3, duree: 1 });
   verifie('une heure de nuit est refusée (400)', r.status === 400, r.status);
-  r = await appel('POST', '/rdv/groupe/proposer', O.jeton, { references: Array.from({ length: 13 }, (_, i) => 'REF' + i) });
-  verifie('plus de 12 personnes : 400', r.status === 400, r.status);
+  // Mission 165 : la limite passe à 30 (31 est refusé, avant comme après le déploiement de l'API).
+  r = await appel('POST', '/rdv/groupe/proposer', O.jeton, { references: Array.from({ length: 31 }, (_, i) => 'REF' + i) });
+  verifie('plus de 30 personnes : 400', r.status === 400, r.status);
   r = await appel('POST', '/rdv/groupe/proposer', O.jeton, { references: [O.ref] });
   verifie('soi-même seulement : personne à consulter, pas de plantage', r.status === 200 && ((r.data || {}).creneaux || []).length === 0, J(r.brut));
   await poser(B, [fiche(O, ['travail'], true)]);

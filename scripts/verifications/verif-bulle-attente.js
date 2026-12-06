@@ -180,9 +180,10 @@ if (!exe) {
         R.msTrois = Date.now() - t0; R.finTrois = film.length; R.phraseTrois = phrase;`, true);
   verifie('en vrai : lire un agenda, au moins 1 s, pas plus', V.pendant && V.pendant.texte === 'Charly consulte les préférences et les disponibilités de Michel…' && V.ms >= 950 && V.ms < 1600 && V.apres === null, JSON.stringify([V.pendant, V.ms, V.apres, V.erreur]));
   const trois = (V.film || []).slice(V.debutTrois, V.finTrois).filter((e) => e.texte).map((e) => e.texte);
-  verifie('en vrai : « … d’Alice… », « … de Chloé… », « … d’Hugo… », puis « Charly compare les agendas… », environ 1 s chacun',
-    JSON.stringify(trois) === JSON.stringify(['Charly consulte les préférences et les disponibilités d’Alice…', 'Charly consulte les préférences et les disponibilités de Chloé…',
-      'Charly consulte les préférences et les disponibilités d’Hugo…', 'Charly compare les agendas…']) && V.msTrois >= 3900 && V.msTrois < 5500, JSON.stringify([trois, V.msTrois]));
+  // Mission 165 (Charles, 06/12) : à plusieurs, une seule étape résumée puis la comparaison, environ 1 s chacune (moins de 3 s quel
+  // que soit le nombre ; une étape par personne prenait 11 s à 8 personnes, 40 s à 30).
+  verifie('en vrai : « Charly consulte les agendas d’Alice, Chloé et Hugo… », puis « Charly compare les agendas… », environ 1 s chacun (mission 165)',
+    JSON.stringify(trois) === JSON.stringify(['Charly consulte les agendas d’Alice, Chloé et Hugo…', 'Charly compare les agendas…']) && V.msTrois >= 1900 && V.msTrois < 3000, JSON.stringify([trois, V.msTrois]));
   verifie('la phrase de la conversation dit les mêmes personnes : « 🔎 Je consulte les préférences et les disponibilités d’Alice, Chloé et Hugo… »',
     V.phraseTrois === '🔎 Je consulte les préférences et les disponibilités d’Alice, Chloé et Hugo…', JSON.stringify(V.phraseTrois));
   verifie('en vrai : une étape à feuilles dure 5 s', V.msEnvoi >= 4950 && V.msEnvoi < 5600, V.msEnvoi);

@@ -1924,8 +1924,10 @@ function invitesRdvGroupe(array $moi, mixed $references, array &$sansAcces, ?arr
 {
     // Les références des personnes sans accès, dans le même ordre (deux contacts du même prénom ne se confondent plus).
     $sansAccesRefs = [];
-    if (!is_array($references) || $references === [] || count($references) > 12) {
-        Rep::erreur(400, 'participants_invalides', 'Indiquez de 1 a 12 personnes.');
+    // Mission 165 (Charles, 06/12) : un rendez-vous à plusieurs réunit jusqu'à 30 personnes (comme les convocations), pour
+    // /rdv/groupe/proposer comme pour /rdv/groupe/confirmer. Les règles d'accès ne changent pas (invités sans accès : $sansAcces).
+    if (!is_array($references) || $references === [] || count($references) > 30) {
+        Rep::erreur(400, 'participants_invalides', 'Indiquez de 1 a 30 personnes.');
     }
     $invites = [];
     $vus = [(int) $moi['id'] => true];

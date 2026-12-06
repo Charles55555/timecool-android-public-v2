@@ -130,7 +130,8 @@ const conf = api.slice(api.indexOf("case 'POST /rdv/groupe/confirmer':"), api.in
 verifie('proposer : passe par invitesRdvGroupe (autorisation par fiche) et creneauxCommuns', /invitesRdvGroupe\(\$moi/.test(prop) && /creneauxCommuns\(\(int\) \$moi\['id'\], \$invites, \$duree, \$combien, \$depuis, \$jusqua, \$parJour(?:, \$des)?\)/.test(prop) && /\$combien = \(\$combien !== null && \$combien >= 1 && \$combien <= 40\) \? \$combien : 3;/.test(prop) && /\$parJour = \(\$parJour !== null && \$parJour >= 1 && \$parJour <= 12\) \? \$parJour : 1;/.test(prop));
 verifie('proposer : duree bornee a 1-3 heures', /\$duree < 1 \|\| \$duree > 3/.test(prop));
 const inv = fonction(api, 'invitesRdvGroupe') || '';
-verifie('de 1 a 12 personnes, refus sinon', /count\(\$references\) > 12/.test(inv) && /Rep::erreur\(400, 'participants_invalides'/.test(inv));
+// Mission 165 (Charles, 06/12) : jusqu'à 30 personnes, comme les convocations.
+verifie('de 1 a 30 personnes, refus sinon', /count\(\$references\) > 30/.test(inv) && /Rep::erreur\(400, 'participants_invalides', 'Indiquez de 1 a 30 personnes\.'\)/.test(inv));
 verifie('un invite sans autorisation (ou bloque) est mis de cote sans dire pourquoi', /categoriesPourRdvAutomatique\(\(int\) \$c\['id'\], \$moi\)/.test(inv) && /\$sansAcces\[\] = texteSur/.test(inv));
 verifie('soi-meme et les doublons sont ignores', /\$vus = \[\(int\) \$moi\['id'\] => true\]/.test(inv) && /isset\(\$vus\[\(int\) \$c\['id'\]\]\)/.test(inv));
 verifie('confirmer : date, heure (8h-20h) et duree validees, creneau dans le futur et sous 30 jours', /\$heure < 8 \|\| \$heure \+ \$duree > 20/.test(conf) && /\$debutTs <= time\(\) \|\| \$debutTs > strtotime\('\+30 day'\)/.test(conf));

@@ -16558,6 +16558,13 @@ function tcTexteAttente(quoi, noms) {
   // Mission 113 : une personne à la fois, puis la comparaison.
   if (quoi === 'consulte' && p) return 'Charly consulte les préférences et les disponibilités ' + (/^[aeiouyhàâéèêëîïôöûüœ]/i.test(p) ? 'd’' : 'de ') + p + '…';
   if (quoi === 'compare') return 'Charly compare les agendas…';
+  // Mission 165 : à plusieurs, une seule ligne : « … d'Alice, Bruno, Chloé et 17 autres… » (trois prénoms au plus).
+  if (quoi === 'consulteResume' && Array.isArray(noms) && noms.length) {
+    const tete = noms.slice(0, 3), reste = noms.length - tete.length;
+    const liste = reste > 0 ? tete.join(', ') + ' et ' + reste + ' autre' + (reste > 1 ? 's' : '')
+      : (tete.length > 1 ? tete.slice(0, -1).join(', ') + ' et ' + tete[tete.length - 1] : tete[0]);
+    return 'Charly consulte les agendas ' + (/^[aeiouyhàâéèêëîïôöûüœ]/i.test(liste) ? 'd’' : 'de ') + liste + '…';
+  }
   if (quoi === 'agendaDe') return plusieurs || !p ? 'Charly regarde les agendas…' : 'Charly regarde l’agenda ' + (/^[aeiouyhàâéèêëîïôöûüœ]/i.test(p) ? 'd’' : 'de ') + p + '…';
   if (quoi === 'envoi' && p) return 'Charly envoie à ' + p + '…';
   if (quoi === 'reponse' && p) return p + (plusieurs ? ' répondent…' : ' répond…');
@@ -16580,6 +16587,13 @@ function tcPrenomsConsultes113(noms) {
 /** « Charly consulte … d'Alice… », « … de Chloé… », puis « Charly compare les agendas… » (deux personnes ou plus). */
 async function tcEtapesConsultation113(noms, sansComparer) {
   const p = tcPrenomsConsultes113(noms);
+  // Mission 165 (Charles, 06/12) : à plusieurs, une seule étape résumée puis la comparaison, quel que soit le nombre (moins de
+  // 3 s ; une étape par personne prenait 11 s à 8 personnes). La démonstration garde son rythme d'une personne à la fois.
+  if (p.length >= 2 && !(typeof tcDemoActive === 'function' && tcDemoActive())) {
+    await tcEtapeAttente(tcTexteAttente('consulteResume', p), null, TC_ATTENTE_DUREES.vrai);
+    if (!sansComparer) await tcEtapeAttente(tcTexteAttente('compare'), null, TC_ATTENTE_DUREES.vrai);
+    return;
+  }
   for (const n of p) await tcEtapeAttente(tcTexteAttente('consulte', [n]), null, tcDureeConsulte113());
   if (p.length >= 2 && !sansComparer) await tcEtapeAttente(tcTexteAttente('compare'), null, tcDureeConsulte113());
 }
@@ -17045,7 +17059,7 @@ if (typeof document !== 'undefined' && document.addEventListener) {
    on n'en ajoute pas. Pas de bulle pour ce qui n'est pas un choix de conversation (« Voir dans mon agenda », l'accueil,
    « Modifier », « Recommencer »).
    ═══════════════════════════════════════════════════════════════ */
-const TC_CHOIX_SANS_BULLE = /^(?:modifier|recommencer|voir dans mon agenda|voir l.agenda|importer mes contacts|quitter)$/i;
+const TC_CHOIX_SANS_BULLE = /^(?:modifier|recommencer|voir dans mon agenda|voir l.agenda|importer mes contacts|quitter|(?:➕ )?voir les \d+ autres)$/i;   // mission 165 : déplier n'est pas un choix
 
 /** Le texte d'un bouton tel qu'il s'affiche, sans le chiffre ni l'icône du début. */
 function tcLibelleChoix116(bouton) {
@@ -33298,7 +33312,9 @@ function tcQuestionnaireTexteNu(t) {
 function tcQuestionnaireChoixTape(choix, text) {
   const t = tcQuestionnaireTexteNu(text);
   if (!t) return null;
-  if (/^[1-9]$/.test(t)) { const n = parseInt(t, 10); return n <= choix.length ? n - 1 : null; }
+  // Examen 165 : jusqu'à 30 choix (« Avec qui ? ») : un numéro de 1 à N, à un ou deux chiffres ; hors liste, la lecture des mots
+  // suit (« 15 » garde « 15 minutes » dans les étapes de minutes).
+  if (/^\d{1,2}$/.test(t)) { const n = parseInt(t, 10); if (n >= 1 && n <= choix.length) return n - 1; }
   const exacts = [];
   choix.forEach(function (c, i) { if (tcQuestionnaireTexteNu(c.texte) === t) exacts.push(i); });
   if (exacts.length === 1) return exacts[0];
@@ -33319,8 +33335,12 @@ function tcQuestionnaireChoixTapes(choix, text) {
   const t = tcQuestionnaireTexteNu(text);
   const out = [];
   if (!t) return out;
-  if (/^[1-9]( ?(et|,|\+|&)? ?[1-9])*$/.test(t)) {
-    (t.match(/[1-9]/g) || []).forEach(function (n) { const i = Number(n) - 1; if (i < choix.length && out.indexOf(i) < 0) out.push(i); });
+  // Examen 165 : des numéros de 1 à N (« 12 », « 2 et 21 », « 10, 30 ») : un nombre n'est plus coupé en chiffres ; un seul
+  // numéro hors liste et rien n'est choisi (la relance le redemande).
+  if (/^\d{1,2}(?:\s*(?:et|,|\+|&)\s*\d{1,2}|\s+\d{1,2})*$/.test(t)) {
+    const nums = (t.match(/\d{1,2}/g) || []).map(Number);
+    if (nums.some(function (n) { return n < 1 || n > choix.length; })) return out;
+    nums.forEach(function (n) { const i = n - 1; if (out.indexOf(i) < 0) out.push(i); });
     return out;
   }
   choix.forEach(function (c, i) { if (c.mots && c.mots.test(t)) out.push(i); });
@@ -33388,7 +33408,13 @@ function tcRendreQuestionnaire(m) {
   const actif = q.etat === 'choix' && !!_tcQuestionnaire && _tcQuestionnaire.id === q.id;
   const NUM = ['1️⃣', '2️⃣', '3️⃣', '4️⃣', '5️⃣', '6️⃣', '7️⃣'];
   const couleurs = { rouge: ['#fce8e6', '#b3261e', '#f5b8b3'], gris: ['#f1f3f4', 'var(--text-sec)', 'var(--border)'], '': ['#e8f0fe', '#1a56b8', '#c8d7ee'] };
+  // Mission 165 : plus de neuf choix (« Avec qui ? » jusqu'à 30) : les neuf premiers, puis « Voir les N autres » qui déplie le
+  // reste ; une personne déjà choisie plus loin (prénom tapé) déplie la liste d'office.
+  const replie165 = q.choix.length > 9 && !q._tous165 && !(q.etat === 'choix' && q.multiple && q.choix.some(function (c, i) { return i >= 9 && q.selection.indexOf(c.cle) > -1; }))
+    && q.etat === 'choix';
+  const voir165 = replie165 ? '<button ' + (actif ? '' : 'disabled ') + 'onclick="tcQuestionnaireVoirTout165(\'' + q.id + '\')" style="padding:11px 12px; background:#fff; color:#1a56b8; border:1.5px dashed #c8d7ee; border-radius:10px; font-size:13px; font-weight:600; cursor:pointer; text-align:left;">➕ Voir les ' + (q.choix.length - 9) + ' autres</button>' : '';
   const boutons = q.choix.map(function (c, i) {
+    if (replie165 && i >= 9) return '';
     const k = couleurs[c.ton] || couleurs[''];
     const choisi = q.etat === 'fait' ? (Array.isArray(q.reponse) ? q.reponse.indexOf(c.cle) > -1 : q.reponse === c.cle) : (!!q.multiple && q.selection.indexOf(c.cle) > -1);
     return '<button ' + (actif ? '' : 'disabled ') + 'onclick="tcQuestionnaireRepondre(\'' + q.id + '\', ' + i + ')" style="padding:11px 12px; background:'
@@ -33403,7 +33429,13 @@ function tcRendreQuestionnaire(m) {
     : '';
   return tcBulleCharly(escapeHTMLSafe(q.question).replace(/\n/g, '<br>')
     + (m._plie134 && !m._plie134.ouvert && typeof tcBouton134 === 'function' ? '<div style="margin-top:8px;">' + tcBouton134(m._plie134.cle) + '</div>' : '')   // mission 134
-    + '<div style="display:flex; flex-direction:column; gap:6px; margin-top:8px;">' + boutons + valider + '</div>');
+    + '<div style="display:flex; flex-direction:column; gap:6px; margin-top:8px;">' + boutons + voir165 + valider + '</div>');
+}
+
+/** Mission 165 : « Voir les N autres » déplie toute la liste (la question reste la même). */
+function tcQuestionnaireVoirTout165(id) {
+  (Array.isArray(charlyIA.history) ? charlyIA.history : []).forEach(function (m) { if (m && m._questionnaire && m._questionnaire.id === id) m._questionnaire._tous165 = true; });
+  renderCharlyChat();
 }
 
 /* ── Ce que les parcours partagent ───────────────────────────── */
@@ -36045,10 +36077,11 @@ const TC_PLUSIEURS_QUAND = {
   date:      { texte: 'Je choisis une date', label: '',                     mots: /date|choisis|autre jour|plus tard/ }
 };
 
-/** Les contacts qui ont TimeCool (ni bloqués), les plus probables d'abord, neuf au plus (un numéro tapé par bouton). */
+/** Les contacts qui ont TimeCool (ni bloqués), les plus probables d'abord, trente au plus (mission 165 : un rendez-vous peut
+ *  réunir jusqu'à 30 personnes). La liste en montre neuf, puis « Voir les N autres » (tcRendreQuestionnaire). */
 function tcPlusieursComptes() {
   const liste = (Array.isArray(contactsList) ? contactsList : []).filter(function (c) { return c && c.referenceCompte && !c.blocked && String(c.name || '').trim(); });
-  return ((typeof tcClasserContacts === 'function') ? tcClasserContacts(liste.slice()) : liste).slice(0, 9);
+  return ((typeof tcClasserContacts === 'function') ? tcClasserContacts(liste.slice()) : liste).slice(0, 30);
 }
 
 /** Les jours (ISO) de la période choisie. */
