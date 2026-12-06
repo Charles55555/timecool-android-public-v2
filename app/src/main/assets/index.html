@@ -6371,6 +6371,24 @@ function tcContactDuRdv(e) {
   return contactsList.find(function (c) { return c.id === e.contact; }) || null;
 }
 
+/* Mission 161 (Charles, 06/12) : un rendez-vous lié à UN contact qui a une adresse postale, et sans lieu, prend cette adresse comme
+   lieu, dans toutes les rubriques. Un lieu déjà donné n'est jamais remplacé ; il reste modifiable au crayon. Un rendez-vous à
+   plusieurs (invités) ne reçoit rien d'office, ni un rendez-vous en visio ou par téléphone (examen : pas d'adresse postale).
+   Appelée seulement à la création (et quand on relie un contact à la fiche) : les rendez-vous déjà enregistrés ne bougent pas.
+   Vrai si le lieu a été rempli. */
+function tcLieuDuContact161(ev) {
+  try {
+    if (!ev || ev.lieu || !ev.contact) return false;
+    if (ev.type === 'visio' || ev.type === 'telephone') return false;
+    if (Array.isArray(ev.invites) && ev.invites.length > 1) return false;
+    const c = tcContactDuRdv(ev);
+    const adresse = c ? String(c.address || c.adresse || '').replace(/\s+/g, ' ').trim() : '';
+    if (!adresse) return false;
+    ev.lieu = adresse;
+    return true;
+  } catch (e) { return false; }
+}
+
 /**
  * Mission 107d : les personnes d'un rendez-vous : son contact, sinon les invités d'un rendez-vous à plusieurs (champ invites,
  * posé par le serveur : référence et prénom). Un invité absent du carnet reste joignable par la messagerie TimeCool (sa
@@ -6756,6 +6774,10 @@ function saveEventEdit() {
     if (minutes === tcDelaiRappel()) delete e.rappel;
     else e.rappel = minutes;
   }
+  // Mission 161 : l'adresse de l'ancien contact, si c'est elle qui sert de lieu (remplie d'office, non retouchée).
+  const ancienContact161 = e.contact || '';
+  const ancienLieu161 = e.lieu || '';
+  const ancienneAdresse161 = (function () { const c = typeof tcContactDuRdv === 'function' ? tcContactDuRdv(e) : null; return c ? String(c.address || c.adresse || '').replace(/\s+/g, ' ').trim() : ''; })();
   if (newLieu) e.lieu = newLieu; else delete e.lieu;
   const champContact = document.getElementById('editContact');
   if (champContact) {
@@ -6765,6 +6787,13 @@ function saveEventEdit() {
   // Seul un type choisi s'ecrit : un ancien rendez-vous qu'on ouvre pour changer l'heure reste sans type.
   const champType = document.getElementById('editTypeRdv');
   if (champType && tcTypeRdvValide(champType.value)) e.type = champType.value;
+  // Mission 161 (après le type : un rendez-vous en visio ou par téléphone ne prend pas d'adresse) : un contact qu'on vient de
+  // relier, et pas de lieu, donne son adresse ; un lieu qui n'était que l'adresse de l'ancien contact, laissé tel quel, suit le
+  // nouveau contact (ou s'efface s'il n'en a pas). Un lieu tapé à la main ne bouge jamais.
+  if (e.contact !== ancienContact161 && typeof tcLieuDuContact161 === 'function') {
+    if (ancienneAdresse161 && newLieu && newLieu === ancienLieu161 && newLieu === ancienneAdresse161) delete e.lieu;
+    if (!e.lieu) tcLieuDuContact161(e);
+  }
   closeEventModal();
   saveEventsToStorage();
   tcJournaliserRdvManuel('modifie', e);
@@ -19419,6 +19448,7 @@ function validateAgendaProposalFromMsg(msg) {
     // Importé d'un fichier : la marque suit le rendez-vous remplacé, sinon sa nouvelle
     // version partirait chez Google alors que l'original y est déjà (doublon).
     let importeHerite = false;
+    let remplace161 = false;   // mission 161 : un rendez-vous déplacé garde son lieu tel qu'il était (même vide)
     if (isModification) {
       const evMode = mode === 'pro' ? 'pro' : 'user';
       const i = tcRdvRemplace(events, p.title, dateStr, evMode);
@@ -19427,6 +19457,7 @@ function validateAgendaProposalFromMsg(msg) {
         contactHerite = events[i].contact || null;
         importeHerite = !!events[i].importe || String(events[i].id).indexOf('ics_') === 0;
         events.splice(i, 1);
+        remplace161 = true;
       }
     }
 
@@ -19461,6 +19492,8 @@ function validateAgendaProposalFromMsg(msg) {
       // mauvaise annee durerait douze mois.
       ...(p.dateFin && p.dateFin > dateStr ? { dateFin: p.dateFin } : {})
     });
+    // Mission 161 : un nouveau rendez-vous avec un contact qui a une adresse, sans lieu dit : l'adresse du contact.
+    if (!remplace161 && typeof tcLieuDuContact161 === 'function') tcLieuDuContact161(events[events.length - 1]);
     added++;
   });
 
@@ -28512,6 +28545,7 @@ async function tcAjouterCartePendante(text, msg) {
     const ev = { id: 'charly_ai_' + Date.now() + '_' + i, title: p.title, date: p.date, startH: p.startH, startM: p.startM, endH: p.endH, endM: p.endM, mode: evMode,
       cat: (typeof tcCategorieDuTitre === 'function' && tcCategorieDuTitre(p.title)) || 'perso' };
     if (p.contact) ev.contact = p.contact;
+    if (typeof tcLieuDuContact161 === 'function') tcLieuDuContact161(ev);   // mission 161
     events.push(ev);
     ajoutes.push(ev);
   });
@@ -30223,6 +30257,7 @@ function tcApresReponseEnvoyee(apres) {
     const c = Array.isArray(contactsList) ? contactsList.find(function (x) { return x && x.name && tcClasseNormaliser(x.name) === tcClasseNormaliser(a.nom); }) : null;
     const ev = { id: 'charly_ai_' + Date.now(), title: a.titre, date: a.date, startH: Math.floor(a.debut / 60), startM: a.debut % 60, endH: Math.floor(fin / 60), endM: fin % 60, cat: 'perso', mode: evMode };
     if (c && c.id) ev.contact = c.id;
+    if (typeof tcLieuDuContact161 === 'function') tcLieuDuContact161(ev);   // mission 161
     events.push(ev);
     try { saveEventsToStorage(); } catch (e) {}
     try { if (typeof currentPage !== 'undefined' && currentPage === 'calendar' && typeof render === 'function') render(); } catch (e) {}
@@ -35616,6 +35651,7 @@ async function tcNouveauRdvCreer(r) {
   const ev = { date: p.date, startH: p.startH, startM: p.startM, endH: p.endH, endM: p.endM, title: r._titre, cat: r._cat,
     mode: mode === 'pro' ? 'pro' : 'user', id: 'charly_ai_' + Date.now() + '_0' };
   if (r._contact) ev.contact = r._contact.id;
+  if (typeof tcLieuDuContact161 === 'function') tcLieuDuContact161(ev);   // mission 161
   events.push(ev);
   {
     const parts = p.date.split('-').map(Number);

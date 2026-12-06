@@ -4497,3 +4497,17 @@ Charles, 06/12 : un dimanche à 15h30, avec les exemples gardés, « quand suis 
   - Un contact pouvait alors réserver de 9h à 18h en semaine, alors que l'écran ne montrait que les horaires « Exemple ».
   - Désormais, une catégorie sans vraie plage reçoit ses plages douces (mardi et jeudi, 11h-12h et 14h-15h), comme sans démonstration, et garde ses exemples à côté.
   - verif-libre-semaine159 passe à 30 vérifications.
+
+## 06/12/2026 — Mission 161 : l'adresse du contact devient le lieu du rendez-vous (CODEUR, page)
+
+Charles, 06/12 : sur un compte de test, le contact « Dr Antoine Mercier » a une adresse dans sa fiche (61 rue Saint-Antoine, 75004 Paris). Un rendez-vous créé avec lui le jeudi 10/12 à 15h affichait pourtant « Lieu : Ajouter un lieu ».
+- Une seule règle, tcLieuDuContact161 : un rendez-vous lié à UN contact qui a une adresse, sans lieu, prend cette adresse comme lieu, dans toutes les rubriques.
+  - Un lieu donné, dans la phrase ou au crayon, n'est jamais remplacé.
+  - Le lieu reste modifiable au crayon ; s'il est effacé volontairement, il reste vide.
+  - Un rendez-vous à plusieurs (invités) ne reçoit rien d'office.
+- La règle est appelée à la création seulement :
+  - par Charly : proposition validée, carte ajoutée quand même, réponse envoyée qui inscrit un rendez-vous, questionnaire « Créer un nouveau rdv » ;
+  - par la fiche, quand on y relie un contact (le formulaire « Nouvel événement » n'a pas de champ contact).
+- Les rendez-vous déjà enregistrés ne bougent pas, ni au chargement, ni quand Charly les déplace.
+- Non couverts, signalés au chef : les rendez-vous arrivés du serveur (demande acceptée dans la messagerie), l'import .ics et l'appairage.
+- Vérifications : verif-lieu-contact161 (nouvelle), 15 vérifications, dont le cas de Charles joué dans Chrome par le vrai chemin. Elle est rouge sur la page d'avant (4 KO).
