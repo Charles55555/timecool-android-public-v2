@@ -220,6 +220,8 @@ body.maj-visible .tc-deplace-barre { bottom:152px; }
   body.tc-menu-large160 { --tc-rail160:280px; }
   .side-menu, .side-menu.open { left:0; top:var(--tc-haut160, 61px); width:var(--tc-rail160); box-shadow:none; border-right:1px solid var(--border); z-index:90; overflow-x:hidden; }
   .menu-overlay, .menu-overlay.open { display:none; }
+  /* Examen 160 : aucun menu tant qu'un écran d'accueil, d'inscription ou de connexion est ouvert (tc-auth160, posé par tcEtatAuth160). */
+  body.tc-auth160 .side-menu, body.tc-auth160 #tcBulle160 { display:none !important; }
   /* Charles, 06/12 : le logo TIMECOOL est déjà dans l'en-tête ; le menu développé ne garde que le nom de l'utilisateur. */
   .side-menu .menu-logo { display:none; }
   .side-menu .menu-subtitle { margin-top:0; }
@@ -4310,6 +4312,21 @@ document.addEventListener('mouseover', function (e) {
 });
 document.addEventListener('click', tcCacherBulle160, true);
 window.addEventListener('resize', function () { tcHautMenu160(); });
+// Examen 160 : pas de menu avant la connexion. Un écran d'accueil, d'inscription ou de connexion ouvert (.auth-page.active),
+// ou l'en-tête caché (showAuthFlow), pose tc-auth160 sur le corps. Un observateur sur ces seuls éléments suit chaque changement.
+function tcEtatAuth160() {
+  try {
+    const h = document.querySelector('header.header');
+    const auth = !!document.querySelector('.auth-page.active') || !h || h.style.display === 'none';
+    document.body.classList.toggle('tc-auth160', auth);
+    if (!auth) tcHautMenu160();
+  } catch (e) {}
+}
+try {
+  const obs160 = new MutationObserver(tcEtatAuth160);
+  document.querySelectorAll('.auth-page, header.header').forEach(function (el) { obs160.observe(el, { attributes: true, attributeFilter: ['class', 'style'] }); });
+} catch (e) {}
+tcEtatAuth160();
 // La position choisie est posée dès la lecture du script : pas d'à-coup au démarrage.
 try { document.body.classList.toggle('tc-menu-large160', localStorage.getItem('tc_menu_developpe160') === '1'); } catch (e) {}
 try { window.matchMedia('(min-width:768px)').addEventListener('change', function (m) { if (m.matches) { tcRendreMenu160(); } tcHautMenu160(); }); } catch (e) {}

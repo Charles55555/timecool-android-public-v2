@@ -125,17 +125,46 @@ async function dansLaPage(PAGES) {
   fin(R);
 }
 
-function jouer(largeur, developpe) {
+/** Dans la page, avant la connexion (examen 160) : aucun menu tant qu'un écran d'accueil, d'inscription ou de connexion est ouvert. */
+async function dansLaPageAuth(connecte) {
+  const attendre = (ms) => new Promise((r) => setTimeout(r, ms));
+  const fin = (res) => { const pre = document.createElement('pre'); pre.id = 'res'; pre.textContent = JSON.stringify(res); document.body.appendChild(pre); };
+  const R = {};
+  const mesure = () => {
+    const menu = document.getElementById('sideMenu'), b = menu.getBoundingClientRect(), cs = getComputedStyle(menu);
+    const auPoint = document.elementsFromPoint(30, 300).filter((x) => menu.contains(x)).map((x) => x.id || x.className || x.tagName);
+    const ecran = document.querySelector('.auth-page.active');
+    return { ecran: ecran ? ecran.id : null, auPoint: auPoint, display: cs.display, droite: Math.round(b.right), largeur: Math.round(b.width), gauche: Math.round(b.left),
+      cache: cs.display === 'none' || b.right <= 0 || b.width === 0 };
+  };
+  try {
+    R.largeur = innerWidth;
+    if (!connecte) { R.accueil = mesure(); }
+    else {
+      document.querySelectorAll('#onboardingScreen,[id^=ob],#permissionsScreen,#welcomeSplash').forEach((e) => { e.style.display = 'none'; });
+      if (typeof hideAuthFlow === 'function') hideAuthFlow(); await attendre(400);
+      R.connecte = mesure();
+      showAuthFlow('auth-signup'); await attendre(400);
+      R.inscription = mesure();
+      hideAuthFlow(); await attendre(400);
+      R.retour = mesure();
+    }
+  } catch (e) { R.exception = String(e && e.stack || e); }
+  fin(R);
+}
+
+function jouer(largeur, developpe, auth) {
   const compte = JSON.stringify({ firstname: 'Camille', lastname: 'Essai', email: 'camille.menu@exemple-timecool.fr', reference: 'REFESSAIMENU160' });
   const tete = '<script>(function () { window.__erreurs = [];'
     + ' window.addEventListener("error", function (e) { window.__erreurs.push(String(e && e.message)); });'
     + ' window.fetch = function () { return Promise.reject(new Error("hors ligne")); };'
-    + ' try { localStorage.clear(); localStorage.setItem("timecool_user_account", ' + JSON.stringify(compte) + '); localStorage.setItem("timecool_session_active", "true");'
+    + ' try { localStorage.clear();' + (auth === 'sans-compte' ? '' : ' localStorage.setItem("timecool_user_account", ' + JSON.stringify(compte) + '); localStorage.setItem("timecool_session_active", "true");')
     + ' localStorage.setItem("tc_onboarding_done", "1"); localStorage.setItem("tc_permissions_shown", "1");'
     + (developpe === null ? '' : ' localStorage.setItem("tc_menu_developpe160", "' + (developpe ? '1' : '0') + '");')
     + ' } catch (e) {}'
     + ' })();</script><style>*, *::before, *::after { transition:none !important; animation-duration:0s !important; }</style>';
-  const corpsJs = '<script>window.addEventListener("load", function () { setTimeout(function () { (' + dansLaPage.toString() + ')(' + JSON.stringify(PAGES) + '); }, 1500); });</script>';
+  const appel = auth ? '(' + dansLaPageAuth.toString() + ')(' + (auth === 'connecte') + ')' : '(' + dansLaPage.toString() + ')(' + JSON.stringify(PAGES) + ')';
+  const corpsJs = '<script>window.addEventListener("load", function () { setTimeout(function () { ' + appel + '; }, 1500); });</script>';
   const dossier = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-menu-'));
   fs.writeFileSync(path.join(dossier, 'p.html'), page.replace('<head>', () => '<head>' + tete).replace('</body>', () => corpsJs + '</body>'));
   const args = ['--headless=new', '--disable-gpu', '--no-first-run', '--allow-file-access-from-files', '--host-resolver-rules=MAP * ~NOTFOUND', '--user-data-dir=' + path.join(dossier, 'pr'),
@@ -192,6 +221,19 @@ for (const largeur of [768, 1280]) {
   verifie('les trois traits encore : de nouveau la colonne de 60 px', !B.large && B.menu.l === 60 && B.nomsVus === 0, j(B));
   verifie('la pastille des messages non lus reste sur l’icône après un changement de page', T.pastille.vue && T.pastille.texte === '2', j(T.pastille));
   verifie('aucune erreur dans la page', !T.erreurs || T.erreurs.length === 0, j(T.erreurs));
+}
+// Examen 160 : avant la connexion, aucun menu (ni colonne, ni menu développé) : l'écran d'accueil ne fait que 480 px de large.
+for (const largeur of [800, 1280]) {
+  for (const dev of [false, true]) {
+    titre(largeur + ' px, menu ' + (dev ? 'développé' : 'fermé') + ' retenu : avant la connexion, aucun menu');
+    const S = jouer(largeur, dev, 'sans-compte');
+    if (S.erreur || S.exception || !S.accueil) { verifie('Chrome a joué le parcours', false, S.erreur || S.exception || j(S).slice(0, 700)); continue; }
+    verifie('visiteur sans compte, écran « Bienvenue » : rien du menu à gauche (ni au point 30, 300, ni ailleurs à l’écran)', S.accueil.ecran === 'page-auth-welcome' && S.accueil.auPoint.length === 0 && S.accueil.cache, j(S.accueil));
+    const C = jouer(largeur, dev, 'connecte');
+    if (C.erreur || C.exception || !C.inscription) { verifie('Chrome a joué le parcours', false, C.erreur || C.exception || j(C).slice(0, 700)); continue; }
+    verifie('connecté : le menu est là ; « Inscription » ouverte (showAuthFlow) : plus de menu ; refermée : le menu revient', !C.connecte.cache && C.connecte.gauche === 0 && C.connecte.largeur === (dev ? 280 : 60)
+      && C.inscription.ecran === 'page-auth-signup' && C.inscription.auPoint.length === 0 && C.inscription.cache && !C.retour.cache && C.retour.largeur === (dev ? 280 : 60), j([C.connecte, C.inscription, C.retour]));
+  }
 }
 titre('1280 px : le choix « développé » retrouvé au lancement');
 {

@@ -4464,3 +4464,8 @@ Charles, 06/12 : un menu de gauche comme celui de YouTube Studio, sur PC et tabl
 - Vérifications :
   - nouvelle suite verif-menu-deux-positions160 : 48 vérifications dans Chrome, à 500, 700, 768 et 1280 px, sur 17 pages, avec le choix retrouvé au lancement. Elle est rouge sur la page d'avant (23 erreurs) ;
   - verif-colonne-conversation mesure maintenant depuis le bord de la zone de conversation, et non plus depuis le bord de la fenêtre. Ce qu'elle vérifie ne change pas, et elle reste verte sur la page d'avant.
+- Correction après examen : avant la connexion, aucun menu ne s'affiche. L'examinateur avait trouvé la colonne d'icônes sur l'écran « Bienvenue » : cet écran fait 480 px de large et ne couvre pas la gauche.
+  - Tant qu'un écran d'accueil, d'inscription ou de connexion est ouvert (.auth-page.active), ou que l'en-tête est caché, le corps de la page porte la classe tc-auth160, et le menu est caché.
+  - Un observateur suit ces seuls éléments ; il ne coûte rien.
+  - La suite passe à 56 vérifications. Elle teste à 800 et 1280 px, menu fermé ou développé : visiteur sans compte, puis inscription ouverte et refermée par un compte connecté. Elle est rouge sur 07c4457.
+  - Pendant la démonstration de Charly, la colonne reste à gauche : c'est voulu, la démonstration se joue dans la page Charly.
