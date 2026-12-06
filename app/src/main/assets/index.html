@@ -16563,7 +16563,8 @@ function tcTexteAttente(quoi, noms) {
     const tete = noms.slice(0, 3), reste = noms.length - tete.length;
     const liste = reste > 0 ? tete.join(', ') + ' et ' + reste + ' autre' + (reste > 1 ? 's' : '')
       : (tete.length > 1 ? tete.slice(0, -1).join(', ') + ' et ' + tete[tete.length - 1] : tete[0]);
-    return 'Charly consulte les agendas ' + (/^[aeiouyhàâéèêëîïôöûüœ]/i.test(liste) ? 'd’' : 'de ') + liste + '…';
+    // Chef, 06/12 : les mots validés par Charles (« selon vos préférences et vos disponibilités ») : personne ne montre son agenda.
+    return 'Charly consulte les préférences et les disponibilités ' + (/^[aeiouyhàâéèêëîïôöûüœ]/i.test(liste) ? 'd’' : 'de ') + liste + '…';
   }
   if (quoi === 'agendaDe') return plusieurs || !p ? 'Charly regarde les agendas…' : 'Charly regarde l’agenda ' + (/^[aeiouyhàâéèêëîïôöûüœ]/i.test(p) ? 'd’' : 'de ') + p + '…';
   if (quoi === 'envoi' && p) return 'Charly envoie à ' + p + '…';
