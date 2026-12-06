@@ -80,9 +80,10 @@ Préviens Paul que j’aurai 10 minutes de retard |  | texte:Je préviens Paul d
 Je suis malade, décale ma journée de demain |  | texte:malade
 Trouve un rendez-vous commun avec Alice, Chloé et Virginie |  | texte:Par téléphone, en personne ou en visio
 Quand suis-je libre demain ? |  | jour:+1 && texte:libre
-# Correction de date (chef, 20/11) : un vendredi ou un samedi, demain est un jour de week-end, sans créneau par défaut (règle 43b).
-Quand suis-je libre demain ? | @jour:vendredi | texte:je ne propose pas de créneau le week-end && sans:je ne peux && sans:pas bien compris
-Quand suis-je libre demain ? | @jour:samedi | texte:je ne propose pas de créneau le week-end && sans:je ne peux && sans:pas bien compris
+# Correction de date (chef, 20/11) : un vendredi ou un samedi, demain est un jour de week-end.
+# Mission 159 (Charles, 06/12) : pour soi, le week-end compte aussi (heures de l'agenda sans plage) ; la règle 43b reste pour les contacts.
+Quand suis-je libre demain ? | @jour:vendredi | texte:Voici ce qui est libre demain && sans:je ne propose pas de créneau le week-end && sans:je ne peux && sans:pas bien compris
+Quand suis-je libre demain ? | @jour:samedi | texte:Voici ce qui est libre demain && sans:je ne propose pas de créneau le week-end && sans:je ne peux && sans:pas bien compris
 Annule le sport de vendredi |  | texte:Sport
 
 # --- Examen 117 (EXAMINATEUR, 17/11) : un mot qui répond à une question de Charly n'est pas une nouvelle consultation ---
@@ -231,3 +232,10 @@ remets-les | Je suis malade, décale tous mes rendez-vous de demain ⏎ oui | te
 
 # --- Mission 154 (Charles, 02/12 16h04, « le BABA ») : une date écrite en toutes lettres, sans accents ; jamais lue « demain » (jouée le mardi 24/11 ; en démonstration, le modèle est neutre : on vérifie la date qu’il reçoit, lue par la page) ---
 Crée-moi un nouveau rendez-vous vendredi 4 decembre de 14h a 16h pour jouer au foot |  | modele && envoi:vendredi 4 décembre 2026 .2026-12-04. && sans:déjà occupé
+
+# --- Mission 159 (Charles, 06/12 15h30) : « cette semaine » un dimanche est ambigu : la question, puis la réponse avec ses mots, sans bouton ---
+quand suis je libre cette semaine ? | @jour:dimanche | texte:Tu parles de la semaine à venir ou de cette fin de semaine && sans:Voici
+je te parle de la semaine à venir | quand suis je libre cette semaine ? ⏎ @jour:dimanche | texte:libre la semaine à venir \(du lundi && sans:cette semaine
+la semaine prochaine | quand suis je libre cette semaine ? ⏎ @jour:dimanche | texte:libre la semaine à venir \(du lundi && sans:cette semaine
+cette fin de semaine | quand suis je libre cette semaine ? ⏎ @jour:dimanche | texte:cette fin de semaine \(ce dimanche && sans:cette semaine
+quand suis-je libre cette semaine ? | @jour:lundi | texte:libre cette semaine && sans:Tu parles de la semaine

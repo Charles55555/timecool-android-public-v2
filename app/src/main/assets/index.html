@@ -15204,6 +15204,8 @@ const TC_DEMO_V_TEXTES = {
   garder: 'Garder les exemples',
   supprime: 'C’est fait : tout est supprimé. Tes vrais contacts et tes vrais rendez-vous sont là, comme avant.',
   garde: 'C’est gardé. Chaque contact et chaque rendez-vous d’exemple porte le mot « Exemple ». Rien ne leur est jamais envoyé.\nPour les enlever : Paramètres, puis « Supprimer les exemples ».',
+  // Mission 159 : quand les horaires de la démonstration sont gardés aussi.
+  gardeHoraires159: 'C’est gardé. Chaque contact, chaque rendez-vous et chaque horaire d’exemple porte le mot « Exemple ». Rien ne leur est jamais envoyé, et tes contacts ne voient pas ces horaires : ils servent seulement à toi.\nPour les enlever : Paramètres, puis « Supprimer les exemples ».',
   supprimerExemples: 'Supprimer les exemples',
   exemplesSupprimes: 'Les exemples sont supprimés.',
   exemple: 'Exemple',
@@ -15455,7 +15457,10 @@ function tcRepondreStopDemo(garder) {
 function tcExemplesGardes() {
   const c = Array.isArray(contactsList) ? contactsList.filter(function (x) { return x && x.exemple; }).length : 0;
   const e = Array.isArray(events) ? events.filter(function (x) { return x && x.exemple; }).length : 0;
-  return { contacts: c, events: e, total: c + e };
+  // Mission 159 : les plages d'exemple gardées comptent aussi (le cadre de Paramètres reste tant qu'il en reste).
+  let p = 0;
+  try { const ex = JSON.parse(localStorage.getItem(TC_DISPO_EXEMPLES_KEY159) || 'null') || {}; Object.keys(ex).forEach(function (k) { if (Array.isArray(ex[k])) p += ex[k].length; }); } catch (err) {}
+  return { contacts: c, events: e, plages: p, total: c + e + p };
 }
 
 /** « Supprimer les exemples » : les contacts et les rendez-vous d'exemple gardés quittent l'appareil ; le reste ne bouge pas. */
@@ -15465,6 +15470,10 @@ async function tcSupprimerExemples() {
   events = (events || []).filter(function (e) { return !(e && e.exemple); });
   saveContacts();
   try { await saveEventsToStorage(); } catch (e) {}
+  // Mission 159 : les plages d'exemple aussi ; les vraies ne bougent pas.
+  try { localStorage.removeItem(TC_DISPO_EXEMPLES_KEY159); } catch (e) {}
+  if (typeof _dispoData !== 'undefined') _dispoData = null;
+  if (typeof currentPage !== 'undefined' && currentPage === 'dispo' && typeof renderDispo === 'function') { try { renderDispo(); } catch (e) {} }
   if (typeof showToast === 'function') showToast('🗑️ ' + tcDemoTexte(TC_DEMO_V_TEXTES.exemplesSupprimes));
   try { if (typeof render === 'function') render(); } catch (e) {}
   if (typeof currentPage !== 'undefined') {
@@ -16385,7 +16394,23 @@ function tcQuitterDemo(options) {
     events = (events || []).filter(function (e) { return !(e && eids[e.id]); }).concat(garder.events || []);
     try { saveContacts(); } catch (e) {}
     try { Promise.resolve(saveEventsToStorage()).catch(function () {}); } catch (e) {}
-    charlyIA.history.push({ role: 'assistant', content: TC_DEMO_V_TEXTES.garde, appText: true, _app: true, _demo: { garde: true } });
+    // Mission 159 (Charles, 06/12) : les plages de la démonstration aussi, marquées « Exemple », seulement si le compte n'a
+    // aucune plage à lui. Elles restent sur cet appareil et ne servent qu'à soi (jamais à un contact).
+    let plages159 = false;
+    try {
+      if (typeof loadDispo === 'function' && typeof tcDemoDispoValerie === 'function') {
+        loadDispo();
+        const aDesPlages = Object.keys(_dispoData || {}).some(function (c) { return Array.isArray(_dispoData[c]) && _dispoData[c].length; });
+        if (!aDesPlages) {
+          const ex = tcDemoDispoValerie();
+          Object.keys(ex).forEach(function (c) { _dispoData[c] = (ex[c] || []).map(function (p) { return { jours: p.jours.slice(), debut: p.debut, fin: p.fin, exemple: true }; }); });
+          saveDispo();
+          plages159 = true;
+        }
+        _dispoData = null;
+      }
+    } catch (e) {}
+    charlyIA.history.push({ role: 'assistant', content: plages159 ? TC_DEMO_V_TEXTES.gardeHoraires159 : TC_DEMO_V_TEXTES.garde, appText: true, _app: true, _demo: { garde: true } });
   } else {
     if (etat.valerie) charlyIA.history.push({ role: 'assistant', content: TC_DEMO_V_TEXTES.supprime, appText: true, _app: true, _demo: {} });
     charlyIA.history.push({ role: 'assistant', content: etat.pro ? TC_DEMO_TEXTES_PRO.apresQuitter : TC_DEMO_TEXTES.apresQuitter, appText: true, _app: true, _demo: { importer: true } });
@@ -20155,17 +20180,28 @@ function tcHeureLisible(minutes) {
  * rien savoir répondre.
  */
 /** Le compte a-t-il déclaré au moins une plage ouverte (hors « Mon temps libre », qui protège) ? */
-function tcDesPlagesDeclarees() {
+/** Des plages ouvertes ? Les plages d'exemple (démonstration gardée, mission 159) ne comptent que pour soi (avecExemples). */
+function tcDesPlagesDeclarees(avecExemples) {
   return Object.keys(_dispoData || {}).some(function (cat) {
     return cat !== 'personnel' && Array.isArray(_dispoData[cat]) && _dispoData[cat].some(function (p) {
       if (!p || !Array.isArray(p.jours) || !p.jours.length) return false;
+      if (p.exemple && !avecExemples) return false;
       const d = tcMinutesDeHeure(p.debut), f = tcMinutesDeHeure(p.fin);
       return d !== null && f !== null && f > d;
     });
   });
 }
 
-function tcPlagesDuJour(date) {
+/** Mission 159 : les heures affichées de l'agenda (Paramètres, « Heures affichées »), en heures entières ; 8h-19h si illisibles. */
+function tcHeuresAgenda159() {
+  let d = 8, f = 19;
+  try { if (typeof agendaStartH === 'number' && isFinite(agendaStartH)) d = agendaStartH; if (typeof agendaEndH === 'number' && isFinite(agendaEndH)) f = agendaEndH; } catch (e) {}
+  d = Math.max(0, Math.min(23, Math.floor(d)));
+  f = Math.max(1, Math.min(24, Math.floor(f)));
+  return f > d ? { debut: d, fin: f } : { debut: 8, fin: 19 };
+}
+
+function tcPlagesDuJour(date, heuresAgenda159) {
   // Mission 133 : dans la démonstration du dentiste, les heures du cabinet (jamais la pause de midi ni le soir).
   if (typeof tcDemoPro === 'function' && tcDemoPro() && typeof tcDemoCabinetOuvert133 === 'function') {
     return { plages: tcDemoCabinetOuvert133(date) ? [{ debut: 9 * 60, fin: 13 * 60 }, { debut: 14 * 60, fin: 18 * 60 }] : [], defaut: false };
@@ -20178,6 +20214,7 @@ function tcPlagesDuJour(date) {
     if (!Array.isArray(plages)) return;
     plages.forEach(function (p) {
       if (!p || !Array.isArray(p.jours) || p.jours.indexOf(jour) === -1) return;
+      if (p.exemple && !heuresAgenda159) return;   // mission 159 : une plage d'exemple ne sert qu'à soi, jamais à un contact
       const d = tcMinutesDeHeure(p.debut), f = tcMinutesDeHeure(p.fin);
       if (d === null || f === null || f <= d) return;
       // « Mon temps libre » est protégé : jamais proposé, même s'il recouvre une plage ouverte.
@@ -20187,9 +20224,13 @@ function tcPlagesDuJour(date) {
   if (!brutes.length) {
     // Un jour sans plage alors que d'autres en ont : fermé, c'est le réglage. Sans aucune plage nulle part, une journée
     // ordinaire sert de repli, du lundi au vendredi seulement : jamais un créneau le week-end par défaut (43b, 15/10).
-    if (tcDesPlagesDeclarees()) return { plages: [], defaut: false };
-    if (jour >= 6) return { plages: [], defaut: true };
-    return { plages: tcSansTempsProtege([{ debut: 9 * 60, fin: 18 * 60 }], protegees), defaut: true };
+    if (tcDesPlagesDeclarees(!!heuresAgenda159)) return { plages: [], defaut: false };
+    // Mission 159 (Charles, 06/12) : pour soi (« quand suis-je libre ? »), tous les jours, week-end compris, aux heures affichées
+    // de son agenda (Paramètres), plus le 9h-18h fixe. Pour les autres (proposer, envoyer des créneaux à un contact), la règle
+    // 43b reste entière : pas de week-end sans plage ouverte ces jours-là. Les autres chemins gardent la journée d'avant.
+    if (jour >= 6 && !heuresAgenda159) return { plages: [], defaut: true };
+    const _h159 = (heuresAgenda159 && typeof tcHeuresAgenda159 === 'function') ? tcHeuresAgenda159() : { debut: 9, fin: 18 };
+    return { plages: tcSansTempsProtege([{ debut: _h159.debut * 60, fin: _h159.fin * 60 }], protegees), defaut: true };
   }
   brutes.sort(function (a, b) { return a.debut - b.debut; });
   const fusion = [brutes[0]];
@@ -20223,8 +20264,12 @@ function tcOccupationsDuJour(dateISO) {
  * ne lit pas. Une heure minimum, sinon on proposerait des trous où
  * rien ne tient.
  */
-function tcCreneauxDisponibles(periode, maxi) {
-  const limite = maxi || 5;
+function tcCreneauxDisponibles(periode, maxi, opts159) {
+  // Mission 159 (Charles, 06/12) : « quand suis-je libre ? » : une période demandée reçoit TOUS ses créneaux libres (ni cinq au plus,
+  // ni deux par jour) ; sans plage ouverte, les heures de l'agenda. Les autres appels ne changent pas.
+  const tous159 = !!(opts159 && opts159.tous), heures159 = !!(opts159 && opts159.heuresAgenda);
+  const limite = tous159 ? Infinity : (maxi || 5);
+  const parJour = tous159 ? Infinity : 2;
   const MINIMUM = 60;
   const now = new Date();
   const aujourdhui = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -20239,7 +20284,7 @@ function tcCreneauxDisponibles(periode, maxi) {
 
   while (jour <= fin && trouves.length < limite) {
     const dateISO = tcISO(jour);
-    const info = tcPlagesDuJour(jour);
+    const info = tcPlagesDuJour(jour, heures159);
     if (info.defaut) defautUtilise = true;
     const pris = tcOccupationsDuJour(dateISO);
     // Aujourd'hui, ce qui est passé n'est plus disponible.
@@ -20247,10 +20292,10 @@ function tcCreneauxDisponibles(periode, maxi) {
     let duJour = 0;
 
     info.plages.forEach(function (plage) {
-      if (duJour >= 2 || trouves.length >= limite) return;
+      if (duJour >= parJour || trouves.length >= limite) return;
       let curseur = Math.max(plage.debut, plancher);
       pris.forEach(function (o) {
-        if (duJour >= 2 || trouves.length >= limite) return;
+        if (duJour >= parJour || trouves.length >= limite) return;
         // Hors de la plage : sans effet sur elle.
         if (o.fin <= curseur || o.debut >= plage.fin) return;
         if (o.debut - curseur >= MINIMUM) {
@@ -20259,7 +20304,7 @@ function tcCreneauxDisponibles(periode, maxi) {
         }
         curseur = Math.max(curseur, o.fin);
       });
-      if (duJour < 2 && trouves.length < limite && plage.fin - curseur >= MINIMUM) {
+      if (duJour < parJour && trouves.length < limite && plage.fin - curseur >= MINIMUM) {
         trouves.push({ date: dateISO, debut: curseur, fin: plage.fin });
         duJour++;
       }
@@ -20319,7 +20364,7 @@ function detecterDemandeCreneau(text) {
  * Les jours d'une période sont-ils tous fermés dans « Mes disponibilités » ? `defaut` : parce qu'aucune plage n'est
  * déclarée (le week-end du repli), et non par choix ; `occupe` : quelque chose y est déjà noté.
  */
-function tcJoursFermes(periode) {
+function tcJoursFermes(periode, heuresAgenda159) {
   const now = new Date();
   const debut = (periode && periode.debut) ? new Date(periode.debut) : new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const fin = (periode && periode.fin) ? new Date(periode.fin) : new Date(debut.getFullYear(), debut.getMonth(), debut.getDate() + 13);
@@ -20327,12 +20372,54 @@ function tcJoursFermes(periode) {
   for (let jour = new Date(debut), n = 0; jour <= fin && n < 400; jour.setDate(jour.getDate() + 1), n++) {
     const dateISO = tcISO(jour);
     if (periode && periode.jours && periode.jours.indexOf(dateISO) < 0) continue;
-    const info = tcPlagesDuJour(jour);
+    const info = tcPlagesDuJour(jour, !!heuresAgenda159);   // mission 159 : pour soi, les heures de l'agenda, week-end compris
     if (info.plages.length) { bilan.tous = false; break; }
     if (info.defaut) bilan.defaut = true;
     if (tcOccupationsDuJour(dateISO).length) bilan.occupe = true;
   }
   return bilan;
+}
+
+/* ═══ Mission 159 (Charles, 06/12) : « quand suis-je libre cette semaine ? » le dimanche ou le samedi soir ═══
+   « Cette semaine » est alors ambigu : Charly demande « Tu parles de la semaine à venir ou de cette fin de semaine ? », sans bouton
+   (on répond avec ses mots, à la voix ou par écrit), puis donne les créneaux. Du lundi au samedi en journée, ou avec une demande
+   déjà précise (« la semaine prochaine », « aujourd'hui »), pas de question. Le libellé dit toujours la vraie période. */
+let _tcPeriodeEnAttente159 = null;
+const TC_QUESTION_SEMAINE159 = 'Tu parles de la semaine à venir ou de cette fin de semaine ?';
+
+/** Dimanche, ou samedi à partir de 18h, et une demande qui dit « cette semaine » sans rien de plus précis. */
+function tcSemaineAmbigue159(text, maintenant) {
+  const n = maintenant || new Date();
+  const j = n.getDay();
+  if (!(j === 0 || (j === 6 && n.getHours() >= 18))) return false;
+  const t = tcSansAccents(String(text || '').toLowerCase()).replace(/[’']/g, ' ');
+  if (!/\bcette semaine\b/.test(t)) return false;
+  return !/\b(prochaine|a venir|qui vient|suivante|fin de (?:la )?semaine|week ?-?end|aujourd ?hui|ce soir|demain|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\b/.test(t);
+}
+
+/** La réponse à la question : la période qu'elle désigne (avec un libellé vrai), ou null si elle ne parle pas de période. */
+function tcPeriodeReponse159(text, maintenant) {
+  const n = maintenant || new Date();
+  const t = tcSansAccents(String(text || '').toLowerCase()).replace(/[’']/g, ' ');
+  const d0 = new Date(n.getFullYear(), n.getMonth(), n.getDate());
+  const plus = function (d, k) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() + k); };
+  const J = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+  const M = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+  const num = function (d) { return d.getDate() === 1 ? '1er' : String(d.getDate()); };
+  const jm = function (d) { return J[d.getDay()] + ' ' + num(d) + ' ' + M[d.getMonth()]; };
+  const j = n.getDay();
+  if (/\b(semaine (?:a venir|prochaine|qui vient|suivante|d apres)|prochaine semaine|a venir)\b/.test(t)) {
+    const lundi = plus(d0, j === 0 ? 1 : 8 - j), dim = plus(lundi, 6);
+    return { debut: lundi, fin: dim, label: 'la semaine à venir (du ' + jm(lundi) + ' au ' + jm(dim) + ')' };
+  }
+  if (/\b(fin de (?:la )?semaine|week ?-?end|cette fin)\b/.test(t)) {
+    const dim = j === 0 ? d0 : plus(d0, 7 - j);
+    const dates = j === 0 ? 'ce ' + jm(d0) : J[d0.getDay()] + ' ' + num(d0) + (d0.getMonth() !== dim.getMonth() ? ' ' + M[d0.getMonth()] : '') + ' et ' + jm(dim);
+    return { debut: d0, fin: dim, label: 'cette fin de semaine (' + dates + ')' };
+  }
+  if (/\bce soir\b/.test(t)) return { debut: d0, fin: d0, label: 'd’ici ce soir' };
+  if (/\baujourd ?hui\b/.test(t)) return { debut: d0, fin: d0, label: 'aujourd’hui' };
+  return null;
 }
 
 async function tcGererDemandeCreneau(text, intent) {
@@ -20347,14 +20434,23 @@ async function tcGererDemandeCreneau(text, intent) {
   // Chef, 18/11 : « … avec ma femme », « … avec mon assistante » sans fiche : « Je ne trouve pas … », le bouton, puis mes créneaux libres.
   { const _r131 = typeof tcRolesSansFiche131 === 'function' ? tcRolesSansFiche131(text) : null; if (_r131) charlyIA.history.push(tcMessageRolesSansFiche131(_r131)); }
   let periode = intent && intent.periode;
+  // Mission 159 : « cette semaine » le dimanche ou le samedi soir : la question d'abord, les créneaux avec la réponse.
+  if (!(intent && intent._precise159) && periode && typeof tcSemaineAmbigue159 === 'function' && tcSemaineAmbigue159(text, new Date())) {
+    _tcPeriodeEnAttente159 = { duree: (intent && intent.duree) ? Number(intent.duree) : 0 };
+    charlyIA.history.push({ role: 'assistant', nature: 'question', content: TC_QUESTION_SEMAINE159, _question159: true });
+    renderCharlyChat();
+    return;
+  }
   // Un seul jour demande (« vendredi », « aujourd'hui ») : la reponse s y limite, jamais les deux semaines (mission 19).
   if (periode && periode.debut && !periode.fin) periode = { debut: periode.debut, fin: periode.debut, label: periode.label, jours: periode.jours };
   const quand = (periode && periode.label) ? periode.label : 'dans les deux semaines qui viennent';
   // Une duree voulue (« 2 heures de libre ») : seuls les creneaux assez longs (mission 54).
   const duree = (intent && intent.duree) ? Number(intent.duree) : 0;
-  const r = tcCreneauxDisponibles(periode, duree ? 40 : 5);
+  // Mission 159 : une période demandée, tous ses créneaux ; sans période, cinq sur deux semaines, comme avant.
+  const _tous159 = !!(periode && periode.debut);
+  const r = tcCreneauxDisponibles(periode, duree ? 40 : 5, { tous: _tous159, heuresAgenda: true });
   const avantFiltre = r.creneaux.length;
-  if (duree) { r.creneaux = r.creneaux.filter(function (c) { return c.fin - c.debut >= duree; }).slice(0, 5); }
+  if (duree) { r.creneaux = r.creneaux.filter(function (c) { return c.fin - c.debut >= duree; }).slice(0, _tous159 ? Infinity : 5); }
   const pour = duree ? ' pour ' + (duree % 60 ? Math.floor(duree / 60) + 'h' + String(duree % 60).padStart(2, '0') : (duree / 60) + ' h') : '';
 
   if (!r.creneaux.length) {
@@ -20366,7 +20462,7 @@ async function tcGererDemandeCreneau(text, intent) {
     }
     // Un jour fermé dans « Mes disponibilités » (ou le week-end, sans plage déclarée) n'est pas « sans créneau libre » :
     // on dit ce qui est vrai (examen de la mission 44, 15/10).
-    const fermes = tcJoursFermes(periode);
+    const fermes = tcJoursFermes(periode, true);
     let texte;
     if (fermes.tous && fermes.defaut) texte = 'Sans plages ouvertes dans Mes disponibilités, je ne propose pas de créneau le week-end.';
     else if (fermes.tous) texte = 'Tes disponibilités ne sont pas ouvertes ' + quand + ' : je ne propose pas de créneau en dehors de tes plages.';
@@ -20385,8 +20481,9 @@ async function tcGererDemandeCreneau(text, intent) {
   let reponse = 'Voici ce qui est libre ' + quand + pour + ' :\n' + lignes.join('\n')
     + '\n\nDis-moi lequel te va, et avec qui, je le note.';
   if (r.defaut) {
-    reponse += '\n\n(Je pars d\'une journée de 9h à 18h : tu n\'as pas encore ouvert de plages '
-      + 'dans Mes disponibilités.)';
+    const _h159 = typeof tcHeuresAgenda159 === 'function' ? tcHeuresAgenda159() : { debut: 9, fin: 18 };
+    reponse += '\n\n(Tu n\'as pas encore ouvert de plages dans Mes disponibilités : je pars des heures de ton agenda, de '
+      + _h159.debut + 'h à ' + _h159.fin + 'h.)';
   }
   // Les créneaux affichés, gardés avec le message : « n'importe » juste après propose le premier (mission 64).
   charlyIA.history.push({ role: 'assistant', content: reponse, _creneaux: r.creneaux.map(function (c) { return { date: c.date, debut: c.debut, fin: c.fin }; }) });
@@ -21852,6 +21949,14 @@ async function charlySendMessage() {
       renderCharlyChat();
       return;
     }
+  }
+  // Mission 159 : la réponse à « Tu parles de la semaine à venir ou de cette fin de semaine ? » (avec ses mots, sans bouton) :
+  // les créneaux de la période dite. Une réponse qui ne parle pas de période suit son chemin habituel ; la question tombe.
+  {
+    const _att159 = typeof tcPeriodeReponse159 === 'function' ? _tcPeriodeEnAttente159 : null;
+    if (_att159) _tcPeriodeEnAttente159 = null;
+    const _p159 = _att159 ? tcPeriodeReponse159(text, new Date()) : null;
+    if (_p159) { await tcGererDemandeCreneau(text, { periode: _p159, duree: _att159.duree || 0, _precise159: true }); return; }
   }
   // Mission 77 : « … et attends ma validation », « fais-le directement » : cette demande suit le profil dit, le réglage ne change pas.
   // La phrase est ôtée de ce que lisent les détecteurs et le modèle. Sans elle, une réponse à une question garde le profil du
@@ -28435,7 +28540,8 @@ function tcAucunCreneau(intent) {
     let periode = intent && intent.periode;
     if (periode && periode.debut && !periode.fin) periode = { debut: periode.debut, fin: periode.debut, label: periode.label, jours: periode.jours };
     const duree = (intent && intent.duree) ? Number(intent.duree) : 0;
-    const r = tcCreneauxDisponibles(periode, duree ? 40 : 5);
+    // Mission 159 : « suis-je libre d'ici vendredi ? » est une question pour soi : les heures de l'agenda, week-end compris.
+    const r = tcCreneauxDisponibles(periode, duree ? 40 : 5, { heuresAgenda: true });
     const creneaux = duree ? r.creneaux.filter(function (c) { return c.fin - c.debut >= duree; }) : r.creneaux;
     return !creneaux.length;
   } catch (e) { return false; }
@@ -28449,12 +28555,12 @@ async function tcDireAucunCreneau(text, intent) {
   const quand = (periode && periode.label) ? periode.label : 'dans les deux semaines qui viennent';
   const duree = (intent && intent.duree) ? Number(intent.duree) : 0;
   let texte;
-  const r = tcCreneauxDisponibles(periode, duree ? 40 : 5);
+  const r = tcCreneauxDisponibles(periode, duree ? 40 : 5, { heuresAgenda: true });   // mission 159 : pour soi
   if (duree && r.creneaux.length) {
     const pour = duree % 60 ? Math.floor(duree / 60) + 'h' + String(duree % 60).padStart(2, '0') : (duree / 60) + ' h';
     texte = 'Je ne vois aucun créneau libre de ' + pour + ' ' + quand + ' dans tes disponibilités. Tu veux que je regarde plus loin, ou une durée plus courte ?';
   } else {
-    const fermes = tcJoursFermes(periode);
+    const fermes = tcJoursFermes(periode, true);
     if (fermes.tous && fermes.defaut) texte = 'Sans plages ouvertes dans Mes disponibilités, je ne propose pas de créneau le week-end.';
     else if (fermes.tous) texte = 'Tes disponibilités ne sont pas ouvertes ' + quand + ' : je ne propose pas de créneau en dehors de tes plages.';
     else texte = 'Je ne vois aucun créneau libre ' + quand + '.';
@@ -42725,6 +42831,7 @@ async function tcDechiffrerPaquet(cle, base64) {
  *   donnerait des lignes vides à l'arrivée.
  */
 const TC_JAMAIS_TRANSFERE = [
+  'timecool_dispo_exemples159', // mission 159 : les plages d'exemple gardées restent sur cet appareil (ni serveur, ni appairage)
   'tc_device_crypto_key',      // TC_DEVICE_KEY_STORAGE
   'tc_langue_avant_connexion', // langue choisie avant connexion : une marque de l appareil (mission 87)
   'tc_reglages_gardes',        // langue et theme gardes au menage du compte : a l appareil, jamais au serveur
@@ -45277,6 +45384,10 @@ async function translatePageWithGoogle(targetLang, silent) {
 
 // === MES DISPONIBILITES ===
 var TC_DISPO_KEY = 'timecool_disponibilites';
+// Mission 159 : les plages d'exemple gardées de la démonstration, à part, sur cet appareil seulement. Elles rejoignent
+// _dispoData à la lecture (marquées exemple) et le quittent à l'écriture : le serveur ne les voit jamais, et un contact
+// ne peut jamais prendre rendez-vous dans une plage inventée.
+var TC_DISPO_EXEMPLES_KEY159 = 'timecool_dispo_exemples159';
 
 /*
  * « Toujours attendre ma validation » : coché tant que la personne n'a rien
@@ -45402,10 +45513,28 @@ function loadDispo() {
   DISPO_CATEGORIES.forEach(function(cat) {
     if (!Array.isArray(_dispoData[cat.id])) _dispoData[cat.id] = [];
   });
+  // Mission 159 : les plages d'exemple gardées (démonstration), marquées « Exemple ».
+  try {
+    var ex = JSON.parse(localStorage.getItem(TC_DISPO_EXEMPLES_KEY159) || 'null');
+    if (ex && typeof ex === 'object') Object.keys(ex).forEach(function (c) {
+      if (!Array.isArray(ex[c])) return;
+      if (!Array.isArray(_dispoData[c])) _dispoData[c] = [];
+      ex[c].forEach(function (p) { if (p && Array.isArray(p.jours)) _dispoData[c].push({ jours: p.jours.slice(), debut: p.debut, fin: p.fin, exemple: true }); });
+    });
+  } catch (e) {}
 }
 
 function saveDispo() {
-  try { localStorage.setItem(TC_DISPO_KEY, JSON.stringify(_dispoData)); } catch(e) {}
+  // Mission 159 : les plages d'exemple partent dans leur propre tiroir (cet appareil seulement), les vraies comme avant.
+  var vraies = {}, exemples = {}, n = 0;
+  Object.keys(_dispoData || {}).forEach(function (c) {
+    var l = Array.isArray(_dispoData[c]) ? _dispoData[c] : [];
+    vraies[c] = l.filter(function (p) { return !(p && p.exemple); });
+    var e = l.filter(function (p) { return p && p.exemple; }).map(function (p) { return { jours: p.jours, debut: p.debut, fin: p.fin }; });
+    if (e.length) { exemples[c] = e; n += e.length; }
+  });
+  try { localStorage.setItem(TC_DISPO_KEY, JSON.stringify(vraies)); } catch(e) {}
+  try { if (n) localStorage.setItem(TC_DISPO_EXEMPLES_KEY159, JSON.stringify(exemples)); else localStorage.removeItem(TC_DISPO_EXEMPLES_KEY159); } catch(e) {}
 }
 
 function formatJours(jours) {
@@ -45634,7 +45763,7 @@ function renderDispo() {
     } else {
       plages.forEach(function(p, idx) {
         html += '<div style="display:flex;align-items:center;gap:6px;margin-bottom:6px;">';
-        html += '<div style="flex:1;font-size:12.5px;color:' + cat.texte + ';line-height:1.5;font-weight:500;">' + phraseDispo(p, cat.id) + '</div>';
+        html += '<div style="flex:1;font-size:12.5px;color:' + cat.texte + ';line-height:1.5;font-weight:500;">' + phraseDispo(p, cat.id) + (p && p.exemple && typeof tcMarqueExemple === 'function' ? ' ' + tcMarqueExemple(p) : '') + '</div>';
         html += '<button onclick="editDispoPlage(\'' + cat.id + '\',' + idx + ')" style="background:#fff;border:1px solid ' + cat.color + ';color:' + cat.texte + ';font-size:13px;cursor:pointer;padding:4px 8px;border-radius:6px;">\u270f\ufe0f</button>';
         html += '<button onclick="deleteDispoPlage(\'' + cat.id + '\',' + idx + ')" style="background:#fff;border:1px solid #f5b8b3;color:#ea4335;font-size:13px;cursor:pointer;padding:4px 8px;border-radius:6px;">\u2715</button>';
         html += '</div>';

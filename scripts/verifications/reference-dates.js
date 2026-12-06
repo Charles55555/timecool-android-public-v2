@@ -62,4 +62,17 @@ function attendu(expr, maintenant, heure) {
   }
   return null;
 }
-module.exports = { attendu, iso, jour, plusJours, dernierDuMois, plusMois, sansAccents, JOURS, MOIS, MOIS_FR };
+// Mission 159 (Charles, 06/12) : « quand suis-je libre cette semaine ? ». Le dimanche, et le samedi à partir de 18h, Charly demande
+// « Tu parles de la semaine à venir ou de cette fin de semaine ? » ; les autres jours, jamais. La réponse donne :
+//   'a venir' : du lundi qui vient au dimanche d'après ; 'fin' : d'aujourd'hui au dimanche (aujourd'hui, le dimanche) ;
+//   'soir' et 'aujourd hui' : aujourd'hui seulement.
+// semaine159(maintenant, choix?) → { question: bool } sans choix ; { debut: 'AAAA-MM-JJ', fin: 'AAAA-MM-JJ' } avec un choix.
+function semaine159(maintenant, choix) {
+  const auj = jour(maintenant.getFullYear(), maintenant.getMonth(), maintenant.getDate());
+  const j = auj.getDay();
+  if (!choix) return { question: j === 0 || (j === 6 && maintenant.getHours() >= 18) };
+  if (choix === 'a venir') { const lundi = plusJours(auj, j === 0 ? 1 : 8 - j); return { debut: iso(lundi), fin: iso(plusJours(lundi, 6)) }; }
+  if (choix === 'fin') return { debut: iso(auj), fin: iso(plusJours(auj, j === 0 ? 0 : 7 - j)) };
+  return { debut: iso(auj), fin: iso(auj) };
+}
+module.exports = { attendu, iso, jour, plusJours, dernierDuMois, plusMois, sansAccents, JOURS, MOIS, MOIS_FR, semaine159 };

@@ -4469,3 +4469,26 @@ Charles, 06/12 : un menu de gauche comme celui de YouTube Studio, sur PC et tabl
   - Un observateur suit ces seuls éléments ; il ne coûte rien.
   - La suite passe à 56 vérifications. Elle teste à 800 et 1280 px, menu fermé ou développé : visiteur sans compte, puis inscription ouverte et refermée par un compte connecté. Elle est rouge sur 07c4457.
   - Pendant la démonstration de Charly, la colonne reste à gauche : c'est voulu, la démonstration se joue dans la page Charly.
+
+## 06/12/2026 — Mission 159 : « quand suis-je libre cette semaine ? » : la bonne semaine, tous les créneaux, ses heures (CODEUR, page)
+
+Charles, 06/12 : un dimanche à 15h30, avec les exemples gardés, « quand suis je libre cette semaine ? » a donné cinq créneaux qui s'arrêtaient au mercredi, de 9h à 18h. Les exemples gardés contiennent les rendez-vous, mais pas les plages.
+- Le dimanche, ou le samedi à partir de 18h, Charly demande : « Tu parles de la semaine à venir ou de cette fin de semaine ? ». Il n'y a pas de bouton : on répond avec ses mots.
+  - « La semaine à venir », « la semaine prochaine » : du lundi au dimanche qui suivent.
+  - « Cette fin de semaine », « ce week-end » : d'aujourd'hui à dimanche.
+  - « Ce soir », « aujourd'hui » : aujourd'hui.
+  - Le libellé donne toujours les vraies dates.
+  - Une réponse qui ne parle pas de période fait tomber la question.
+  - Il n'y a pas de question du lundi au samedi en journée, ni quand la demande est déjà précise.
+- Avec une période, Charly donne TOUS les créneaux libres : plus de limite à cinq, ni à deux par jour. Sans période, il en donne cinq sur deux semaines, comme avant.
+- Sans plage ouverte, pour soi, Charly prend les heures affichées de l'agenda (Paramètres) au lieu de 9h-18h, et sa phrase le dit. Les autres chemins (« demain matin » à 9h…) ne changent pas.
+- Choix 1 (Charles) : pour soi, le week-end compte aussi, aux heures de l'agenda. Trois chemins sont concernés : tcGererDemandeCreneau, tcAucunCreneau et tcDireAucunCreneau. Pour les contacts, la règle 43b (15/10) reste entière : premier créneau libre, questionnaire, propositions.
+- Choix 2 (Charles) : « Garder les exemples » garde aussi les plages de la démonstration, seulement si le compte n'a aucune plage à lui.
+  - Ces plages sont rangées à part (timecool_dispo_exemples159), sur l'appareil seulement, et inscrites dans TC_JAMAIS_TRANSFERE : ni serveur, ni appairage.
+  - Chacune porte le mot « Exemple » dans Mes disponibilités. Elles ne servent qu'à soi : un contact ne peut jamais prendre rendez-vous dans un horaire inventé.
+  - « Supprimer les exemples » les enlève, et la phrase de « gardé » le dit.
+- Vérifications :
+  - verif-libre-semaine159 (nouvelle) fait 29 vérifications : 1054 cas contre reference-dates.js (semaine159), puis 11 conversations dans Chrome. Elle est rouge sur la page d'avant.
+  - 5 phrases de Charles ajoutées à phrases-charles.txt. Les lignes 84-85 (« quand suis-je libre demain ? » le vendredi et le samedi) attendent maintenant les créneaux (choix 1).
+  - verif-classement-charly et verif-imprevu suivent le choix 1 ; le cas du week-end fermé par ses plages y est gardé.
+- Non touché : l'annulation de la mission 58 un dimanche (libellé « cette semaine (du lundi…) »). Le seuil du samedi soir est à 18h.

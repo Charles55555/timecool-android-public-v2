@@ -216,7 +216,8 @@ const memoire = () => vm.runInContext('_tcMarcheArriere', ctx);
   const reponse = async (periode) => { ctx.charlyIA.history = []; await ctx.tcGererDemandeCreneau('Quand suis-je libre ' + periode.label + ' ?', { periode: periode }); return dernier().content; };
   reinit([]); ctx._dispoData = {};
   let rep8 = await reponse(SAMEDI);
-  verifie('compte sans plage, agenda vide, samedi : « Sans plages ouvertes … je ne propose pas de créneau le week-end. Rien n’est noté … »', /^Sans plages ouvertes dans Mes disponibilités, je ne propose pas de créneau le week-end\. Rien n’est noté dans ton agenda samedi\. Tu veux que je regarde un autre jour \?$/.test(rep8) && !/aucun créneau libre/.test(rep8), rep8);
+  // Mission 159 (Charles, 06/12) : pour soi, sans plage ouverte, le week-end aussi, aux heures de l'agenda (dit dans la réponse).
+  verifie('compte sans plage, agenda vide, samedi : les créneaux du samedi, aux heures de l’agenda, et la phrase qui le dit (mission 159)', /^Voici ce qui est libre samedi/.test(rep8) && /je pars des heures de ton agenda/.test(rep8) && !/aucun créneau libre/.test(rep8) && !/je ne propose pas de créneau le week-end/.test(rep8), rep8);
   ctx._dispoData = { travail: [{ jours: [1, 2, 3, 4, 5], debut: '09:00', fin: '18:00' }] };
   rep8 = await reponse(SAMEDI);
   verifie('plages lundi-vendredi, samedi : « Tes disponibilités ne sont pas ouvertes samedi … Rien n’est noté … »', /^Tes disponibilités ne sont pas ouvertes samedi : je ne propose pas de créneau en dehors de tes plages\. Rien n’est noté dans ton agenda samedi\. Tu veux que je regarde un autre jour \?$/.test(rep8), rep8);

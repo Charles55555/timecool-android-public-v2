@@ -191,6 +191,9 @@ lancer verif-charly-dates "$PAGE"
 lancer verif-dates-charly154 "$PAGE"
 # Mission 154 bis : batterie de dates (table de Charles du 02/12), plusieurs « aujourd'hui » ; un seul écart = ÉCHEC.
 lancer verif-batterie-dates154bis "$PAGE"
+# Mission 159 (Charles, 06/12) : « quand suis-je libre cette semaine ? » (question le dimanche, tous les créneaux, heures de l agenda,
+# week-end pour soi seulement, plages d exemple gardées sur l appareil).
+lancer verif-libre-semaine159 "$PAGE"
 # Mission 155 : une création dont la page connaît le jour : sa proposition quand le modèle répond sans carte (« déjà passée »…).
 lancer verif-proposition-page155 "$PAGE"
 lancer verif-charly-conflits "$PAGE"
