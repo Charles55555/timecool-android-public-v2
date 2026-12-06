@@ -4429,3 +4429,22 @@ Charles, 30/11 : « En visio » n'était qu'une étiquette, aucun lien n'était 
 - Rien d'autre ne bouge : « Bloquer », « Supprimer », « Ranger dans Tests », l'ordre des cartes. Aucun changement dans l'API.
 - Vérifications : verif-comptes-bloques157, 11 vérifications dans Chrome, avec des comptes fictifs seulement (@example.com, @exemple-timecool.fr) ; rouge sur la page d'avant.
 - verif-admin-tests, verif-admin-champs et verif-admin-ranger-tests jouent l'onglet dans un bac à sable : elles y reçoivent la nouvelle variable (bouton éteint, liste complète). Leurs vérifications ne changent pas.
+
+## 06/12/2026 — Mission 158 : un nouvel ordre pour les boutons en haut de Charly IA (CODEUR, page)
+
+- Demande de Charles, 06/12 : changer l'ordre des boutons en haut de Charly IA, et seulement leur ordre.
+- Le nouvel ordre :
+  1. Créer un nouveau rdv
+  2. Quand suis-je libre ?
+  3. Photo → rendez-vous
+  4. Créer mon agenda
+  5. Prévenir d'un retard
+  6. Gérer un imprévu
+  7. Je suis malade, décale tout
+  8. Rendez-vous à plusieurs
+  9. Retrouver un contact
+- Chaque bouton est déplacé tel quel : même texte, même icône, mêmes couleurs, même geste. Les boutons qui ne tiennent pas sur la ligne vont toujours dans « ⋯ Plus » (mission 151), dans le nouvel ordre.
+- La rangée n'existe qu'à un seul endroit dans la page : le mode démo, le téléphone, le PC et toutes les langues utilisent la même.
+- Vérifications :
+  - nouvelle suite verif-ordre-boutons158 : 17 vérifications (l'ordre, les textes, les couleurs, la forme, une seule rangée). Elle est rouge sur la page d'avant ;
+  - verif-pastilles-une-ligne, verif-boutons-charly et verif-onglets-charly vérifiaient l'ancien ordre : elles attendent maintenant le nouveau, sans autre changement.

@@ -20,9 +20,10 @@ if (!exe) {
   process.exit(1);
 }
 
-const ORDRE = ['agenda', 'rdv', 'impprevu', 'retard', 'groupe', 'malade', 'libre', 'photo', 'contact'];
-const LIBELLES = ['📅 Créer mon agenda', '➕ Créer un nouveau rdv', '⚡ Gérer un imprévu', '⏰ Prévenir d\'un retard', '👥 Rendez-vous à plusieurs',
-  '🤒 Je suis malade, décale tout', '🕐 Quand suis-je libre ?', '📸 Photo → rendez-vous', '👤 Retrouver un contact'];
+// Mission 158 (Charles, 06/12) : l'ordre des pastilles change, et seulement lui (libellés inchangés).
+const ORDRE = ['rdv', 'libre', 'photo', 'agenda', 'retard', 'impprevu', 'malade', 'groupe', 'contact'];
+const LIBELLES = ['➕ Créer un nouveau rdv', '🕐 Quand suis-je libre ?', '📸 Photo → rendez-vous', '📅 Créer mon agenda', '⏰ Prévenir d\'un retard',
+  '⚡ Gérer un imprévu', '🤒 Je suis malade, décale tout', '👥 Rendez-vous à plusieurs', '👤 Retrouver un contact'];
 
 /** Dans la page. */
 async function dansLaPage() {
