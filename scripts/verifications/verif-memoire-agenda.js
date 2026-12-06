@@ -107,7 +107,7 @@ titre('Un message sans carte est inchange');
 titre('Les deux chemins (OpenAI, Anthropic) passent par le meme filtre');
 {
   const n = (page.match(/\.\.\.tcHistoriquePourIA\(\)/g) || []).length;
-  verifie('deux sites d appel utilisent tcHistoriquePourIA', n === 2, 'trouve ' + n);
+  verifie('trois sites d appel utilisent tcHistoriquePourIA (conversation, fichier, phrase d un bouton)', n === 3, 'trouve ' + n);
   verifie('plus aucun envoi direct de charlyIA.history au modele',
     !/charlyIA\.history\.filter\(m => m\.role==='user' \|\| m\.role==='assistant'\)\.map\(m => \(\{role:m\.role, content:m\.content\}\)\)/.test(page));
 }

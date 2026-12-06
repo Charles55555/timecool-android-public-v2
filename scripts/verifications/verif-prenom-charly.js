@@ -80,7 +80,7 @@ verifie('pas de tiret long, pas d apostrophe droite', consigne.indexOf('—') < 
 
 console.log('-- 3. La page --');
 const appels = (page.match(/tcPromptSysteme\(\) \+ tcConsignePrenom\(\) \+ tcLangInstruction\(\)/g) || []).length;
-verifie('les trois appels du modèle ajoutent la consigne du prénom', appels === 3 && page.indexOf('tcPromptSysteme() + tcLangInstruction()') < 0, appels);
+verifie('les quatre appels du modèle (dont la phrase d un bouton) ajoutent la consigne du prénom', appels === 4 && page.indexOf('tcPromptSysteme() + tcLangInstruction()') < 0, appels);
 verifie('le prompt modifiable dans les réglages ne contient pas la consigne (elle s ajoute à l envoi)', /escapeHTMLSafe\(tcPromptSysteme\(\)\)/.test(page) && extraire('tcPromptSysteme').indexOf('Prenom') < 0);
 // Mission 106 : les deux chemins rangent tcMessageAccueilCharly(), qui prend tcPrenomUtilisateur (verif-accueil-charly).
 // Mission 128 : la première ouverture de Charly Pro IA range le même accueil (troisième endroit).

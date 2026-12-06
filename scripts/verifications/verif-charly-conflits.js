@@ -57,7 +57,7 @@ verifie('lundi 19 : le notaire, dans la fenetre', /^• lundi 19\/10 \(2026-10-1
 verifie('hors fenetre : hier et le 25 decembre, a plat', /HORS DE CES JOURS[^\n]*\n2026-10-10 \(samedi\) 09:00-10:00 — Hier matin\n2026-12-25 \(vendredi\) 20:00-21:00 — Réveillon/.test(ag), ag.slice(ag.indexOf('HORS'), ag.indexOf('HORS') + 160));
 verifie('la regle : un conflit n existe que le MEME JOUR, un autre jour n est jamais un conflit ; deplacer = un rdv du jour dit', /LE MÊME JOUR/.test(ag) && /n[’']est JAMAIS un conflit/.test(ag) && /demande lequel/.test(ag) && /la liste ci-dessus a raison, pas ta memoire/.test(ag));
 verifie('sans date injectee : la vraie date du jour (pas d erreur)', /^• /m.test(ctx.tcAgendaSnapshotPourIA()));
-verifie('les deux appels du modele envoient toujours tcAgendaSnapshotPourIA()', (page.match(/volatil: dateContext \+ '\\n\\n' \+ tcAgendaSnapshotPourIA\(\)/g) || []).length === 2);
+verifie('les trois appels du modele (dont la phrase d un bouton) envoient toujours tcAgendaSnapshotPourIA()', (page.match(/volatil: dateContext \+ '\\n\\n' \+ tcAgendaSnapshotPourIA\(\)/g) || []).length === 3);
 
 titre('2. Les jours que cite une phrase');
 const J = (x) => ctx.tcJoursCites(x, NOW).join(',');

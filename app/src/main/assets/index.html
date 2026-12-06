@@ -9971,8 +9971,7 @@ function validateAgendaChecklist() {
     if (inp) {
       navigate('assistant');
       setTimeout(() => {
-        inp.value = "Je n'ai rien de particulier à planifier pour le moment.";
-        charlySendMessage();
+        tcEnvoyerDepuisBouton("Je n'ai rien de particulier à planifier pour le moment.");
       }, 300);
       return;
     }
@@ -9985,8 +9984,7 @@ function validateAgendaChecklist() {
   setTimeout(() => {
     const inp = document.getElementById('charlyInput');
     if (inp) {
-      inp.value = prompt;
-      charlySendMessage();
+      tcEnvoyerDepuisBouton(prompt);
     }
   }, 300);
 }
@@ -19826,8 +19824,7 @@ function charlyQuickAction(action) {
   };
   const prompt = prompts[action];
   if (!prompt) return;
-  document.getElementById('charlyInput').value = prompt;
-  charlySendMessage();
+  tcEnvoyerDepuisBouton(prompt);
 }
 
 // ═══ DÉTECTION D'INTENTION — Places / Directions / Custom Search ═══
@@ -20402,7 +20399,17 @@ function detecterDemandeCreneau(text) {
   // Verbes qui posent un rendez-vous déjà décidé.
   if (/\b(ajoute|mets?|crée|cree|note|planifie|réserve|reserve|annule|supprime|déplace|deplace)\b/.test(t)) return null;
 
-  const proposition = /\b(propose|proposer|trouve|trouver|donne|donner|sugg[èe]re|sugg[ée]rer|cherche|chercher)[- ]?(moi|me)?\b[^.?!]{0,40}\b(cr[ée]neau|cr[ée]neaux|rendez-vous|rdv|moment|horaire|dispo\w*|libre|libres|temps libre|heures? de libre)\b/;
+  const _propositionLarge = /\b(propose|proposer|trouve|trouver|donne|donner|sugg[èe]re|sugg[ée]rer)[- ]?(moi|me)?\b[^.?!]{0,40}\b(cr[ée]neau|cr[ée]neaux|rendez-vous|rdv|moment|horaire|dispo\w*|libre|libres|temps libre|heures? de libre)\b/;
+  // « chercher » : le créneau à 30 lettres au plus, sans ponctuation, et sans lieu entre les deux (« à », « au », « chez ») :
+  // « cherche-moi pour jeudi un créneau » oui ; « chercher les enfants à l'école rendez-vous médicaux » (même sans virgule) non.
+  const _propositionChercher = /\bcherche(r)?([- ]?moi)?\b((?!\s(?:à|a|au|aux|chez)\s)[^.?!,;:]){0,30}?\b(cr[ée]neau|cr[ée]neaux|rendez-vous|rdv|moment|horaire|dispo\w*|temps libre|heures? de libre)\b/;
+  const proposition = { test: function (x) { return _propositionLarge.test(x) || _propositionChercher.test(x); } };
+  // Correctif « Créer mon agenda » (06/12) : « (aller) chercher les enfants à l'école, rendez-vous médicaux » n'est pas « cherche-moi un
+  // rendez-vous » : la même proposition seulement (ni virgule ni point-virgule entre les deux), et « aller / passer chercher »
+  // (quelqu'un, quelque chose) ne compte pas, sauf avec un autre verbe de demande (« propose », « trouve »…).
+  const _allerChercher = /\b(aller|vais|va|vas|allons|allez|vont|passer|passe|passes|repasser|venir|viens) (re)?chercher\b/.test(t)
+    && !/\b(propose|proposer|trouve|trouver|donne|donner|sugg[èe]re|sugg[ée]rer)\b/.test(t);
+  const _demandeProposition = proposition.test(t) && !_allerChercher;
   const question = /\bquand\b[^.?!]{0,30}\b(je (peux|pourrais|suis|serais?)|suis-je|puis-je)\b/;
   // « quels sont mes créneaux libres mardi ? », « je suis libre quand cette semaine » : les créneaux (mission 53).
   const creneauxLibres = /\b(mes|les|des) (cr[ée]neaux?|moments?|heures|plages|dispos?|disponibilit[ée]s) (libres?|dispo\w*|disponibles?)\b|\bcr[ée]neaux? (libres?|disponibles?)\b|\bje suis (libre|dispo\w*) quand\b/;
@@ -20411,10 +20418,10 @@ function detecterDemandeCreneau(text) {
   if (avant) return { periode: avant };
   // « une heure de libre la semaine prochaine » (sans verbe) : les creneaux ; « j'ai une heure de libre demain » est une affirmation (mission 55).
   const dureeLibre = duree > 0 && !/^(j ?ai|je suis|j ?aurai|je serai|j ?avais)\b/.test(tcSansAccents(t).replace(/[’']/g, ' '));
-  if (!proposition.test(t) && !question.test(t) && !creneauxLibres.test(t) && !dureeLibre) return null;
+  if (!_demandeProposition && !question.test(t) && !creneauxLibres.test(t) && !dureeLibre) return null;
 
   // « je suis libre quand tu veux » : une affirmation, pas une question (mission 54).
-  if (/\bquand (tu veux|vous voulez|ca t arrange|ça t'arrange|tu peux)\b/.test(tcSansAccents(t).replace(/[’']/g, "'")) && !proposition.test(t)) return null;
+  if (/\bquand (tu veux|vous voulez|ca t arrange|ça t'arrange|tu peux)\b/.test(tcSansAccents(t).replace(/[’']/g, "'")) && !_demandeProposition) return null;
   // Un jour nomme (« vendredi ») compte aussi (mission 19) ; la duree voulue, s il y en a une.
   return { periode: tcPeriodeAgenda(t) || tcPeriodeJourNomme(text), duree: duree || dureeB || 0 };
 }
@@ -21974,6 +21981,54 @@ const TC_CHARLY_CE_QUE_JE_FAIS = 'Pour la saisie d’un nouveau rendez-vous ou p
   + '• Un PDF ou un fichier texte avec une date de rendez-vous : je le lis et j’en fais un nouveau rendez-vous dans ton agenda.\n'
   + 'Dis-moi ce que tu veux faire, ou touche un bouton en haut : je te montre.';
 
+/* Correctif « Créer mon agenda » (Charles, 06/12, 23h52) : une phrase envoyée par un BOUTON de Charly (la liste cochée de
+   « Créer mon agenda », « Je n'ai rien de particulier… », « Réserver », le trajet de la démo simulée) va droit au modèle, par sa
+   provenance et non par ses mots : aucun détecteur de la page ne la lit (« chercher les enfants à l'école, rendez-vous médicaux »
+   partait sur les créneaux libres et une fausse « Proposition d'agenda » de 8h à 19h), et la première réponse ne porte aucune
+   carte : Charly pose ses questions, une par une. Les réponses tapées ensuite suivent le chemin habituel. */
+let _tcParcoursBouton = null;
+function tcEnvoyerDepuisBouton(texte) {
+  const inp = document.getElementById('charlyInput');
+  if (!inp) return;
+  inp.value = texte;
+  _tcParcoursBouton = String(texte).trim();
+  return charlySendMessage();
+}
+async function tcParcoursVersModele(text) {
+  const inp = document.getElementById('charlyInput');
+  if (charlyIA.isLoading) { showToast('Charly cherche déjà…'); return; }
+  if (!charlyIA.config.enabled) { showToast('⚠️ Charly IA est désactivé. Active-le dans Configuration IA.'); return; }
+  charlyIA.history.push({ role: 'user', content: text, _corrige: text, _bouton: true });
+  if (inp) { inp.value = ''; inp.style.height = 'auto'; }
+  renderCharlyChat();
+  tcDefinirStatutCharly('Charly cherche…', true);
+  try {
+    let reply;
+    if (charlyIA.config.demoMode && !(typeof tcDemoActive === 'function' && tcDemoActive())) {
+      reply = await simulateDemoReply(text);
+    } else {
+      const dateContext = tcContexteDatePourIA(new Date());
+      reply = await callOpenAI([
+        { role: 'system', content: tcPromptSysteme() + tcConsignePrenom() + tcLangInstruction(), volatil: dateContext + '\n\n' + tcAgendaSnapshotPourIA() },
+        ...tcHistoriquePourIA()
+      ]);
+    }
+    reply = String(reply || '');
+    // Jamais de carte ni de rendez-vous à la première réponse d'un parcours : des questions.
+    reply = reply.replace(/\[AGENDA\][\s\S]*?(\[\/AGENDA\]|$)/g, '').trim();
+    if (typeof tcSansFaussesActions === 'function') reply = tcSansFaussesActions(reply);
+    if (typeof tcSansFormulesFaites === 'function') reply = tcSansFormulesFaites(reply);
+    if (typeof tcSansNotesInternes === 'function') reply = tcSansNotesInternes(reply);
+    charlyIA.history.push({ role: 'assistant', content: tcReplyOuRepli(reply), tempId: 'msg_' + Date.now(), nature: 'question' });
+    renderCharlyChat();
+  } catch (err) {
+    charlyIA.history.push({ role: 'system_info', content: '❌ Erreur : ' + String(err && err.message || err).substring(0, 120) });
+    renderCharlyChat();
+    showToast('❌ Erreur API : ' + String(err && err.message || err).substring(0, 60));
+  }
+  tcDefinirStatutCharly('🔒 Votre Assistant Intelligent', false);
+}
+
 async function charlySendMessage() {
   const inp = document.getElementById('charlyInput');
   // Mission 51 : les abréviations et fautes courantes sont corrigées avant tout (« dem » → « demain », « anule » → « annule »,
@@ -21984,6 +22039,12 @@ async function charlySendMessage() {
   if (typeof tcNormaliserMoments117 === 'function') text = tcNormaliserMoments117(text); if (typeof tcLieuALEntree118 === 'function') text = tcLieuALEntree118(text);   // missions 117 et 118
   _tcTexteTape = { tape: texteTape, corrige: text };
   if (!text) return;
+  // Correctif « Créer mon agenda » : la phrase d'un bouton, telle quelle, va droit au modèle (provenance, pas les mots).
+  {
+    const _bouton = typeof _tcParcoursBouton !== 'undefined' ? _tcParcoursBouton : null;
+    _tcParcoursBouton = null;
+    if (_bouton !== null && _bouton === texteTape) return tcParcoursVersModele(texteTape);
+  }
   // Mission 93 : la réponse à « À quelle heure ? » complète la demande d'avant (« Dîner avec Paul et Marie samedi » + « 20h »).
   {
     const _attenteHeure = typeof _tcHeureEnAttente !== 'undefined' ? _tcHeureEnAttente : null;

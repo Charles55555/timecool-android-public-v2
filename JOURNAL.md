@@ -4556,3 +4556,9 @@ Charles, 06/12 : pour présenter TimeCool aux entreprises, un dirigeant doit pou
 - À mesurer par les testeurs après le déploiement de l'API : la recherche à 12, 20 et 30 personnes. Si 30 dépasse 2 s, on redescend à 20.
 - Gardé pour des missions à part : la phrase « réunion d'équipe », le passage à la semaine suivante sans créneau commun, le récapitulatif avant de confirmer.
 - Texte (chef, 06/12) : la ligne d'attente garde les mots validés par Charles. Elle dit « Charly consulte les préférences et les disponibilités d'Alice, Bruno, Chloé et 17 autres… », car personne ne montre son agenda. « Charly compare les agendas… » est la formule d'avant la 165 : elle est gardée.
+
+## 07/12/2026 — Correctif « Créer mon agenda » (session Codeur)
+- Vu par Charles le 06/12 à 23h52 : la liste cochée partait sur les créneaux libres, avec une fausse « Proposition d'agenda » (8h-19h) validable.
+- Cause : detecterDemandeCreneau (« chercher … rendez-vous » à moins de 40 lettres). Déjà présent à a2396e8 (157) ; l'expression date du 24/09 (5601caa).
+- Correctif : provenance (tcEnvoyerDepuisBouton → tcParcoursVersModele, sans détecteur, première réponse sans carte) + « chercher » resserré.
+- Vérifié : verif-parcours-boutons (25, rouge sur 5afafa1), verif-phrases-charles (1049 essais, 8 phrases ajoutées, rouge sur 5afafa1).

@@ -239,3 +239,13 @@ je te parle de la semaine à venir | quand suis je libre cette semaine ? ⏎ @jo
 la semaine prochaine | quand suis je libre cette semaine ? ⏎ @jour:dimanche | texte:libre la semaine à venir \(du lundi && sans:cette semaine
 cette fin de semaine | quand suis je libre cette semaine ? ⏎ @jour:dimanche | texte:cette fin de semaine \(ce dimanche && sans:cette semaine
 quand suis-je libre cette semaine ? | @jour:lundi | texte:libre cette semaine && sans:Tu parles de la semaine
+
+# --- Correctif « Créer mon agenda » (Charles, 06/12 23h52) : les phrases des boutons de Charly ne passent jamais par les créneaux libres ---
+Voici ce que j'ai dans ma vie quotidienne : sport régulier, chercher les enfants à l’école, rendez-vous médicaux, travail avec horaires fixes, courses. Aide-moi à organiser mon agenda en me posant les questions nécessaires, une par une, pour chaque élément. |  | modele && sans:libre dans les && sans:Proposition d
+Voici ce que j'ai dans ma vie quotidienne : sport régulier, marche ou vélo, chercher les enfants à l’école, obligations familiales, rendez-vous médicaux, prise de médicaments, travail avec horaires fixes, réunions et appels, courses, tâches administratives, préparation des repas. Aide-moi à organiser mon agenda en me posant les questions nécessaires, une par une, pour chaque élément. |  | modele && sans:libre dans les && sans:Proposition d
+Voici ce que j'ai dans ma vie quotidienne : rendez-vous médicaux. Aide-moi à organiser mon agenda en me posant les questions nécessaires, une par une, pour chaque élément. |  | modele && sans:libre dans les && sans:Proposition d
+Je n'ai rien de particulier à planifier pour le moment. |  | modele && sans:libre dans les && sans:Proposition d
+J'aimerais faire une réservation (restaurant ou hôtel). Pose-moi les questions nécessaires. |  | modele && sans:libre dans les && sans:Proposition d
+J'aimerais calculer un trajet. Demande-moi les adresses de départ et d'arrivée et l'heure du rendez-vous. |  | modele && sans:libre dans les && sans:Proposition d
+je vais chercher Paul puis rendez-vous chez le médecin |  | modele && sans:libre dans les
+cherche-moi un rendez-vous jeudi |  | texte:jeudi
