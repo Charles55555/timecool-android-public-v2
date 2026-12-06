@@ -142,7 +142,9 @@ const PREPARER = "try { if (!sessionStorage.getItem('__p159')) { localStorage.cl
       + " const transf = tcReglagesTransferables(); const regl = TC_SYNC_TYPES.reglage.lire().map(function (o) { return o.id; });"
       + " const r = { nVraies: nVraies, nEx: ex ? Object.keys(ex).reduce(function (n, k) { return n + ex[k].length; }, 0) : 0, marques: marques, transfere: 'timecool_dispo_exemples159' in transf, synchro: regl.indexOf('timecool_dispo_exemples159') > -1,"
       + "  contact: tcCreneauxDisponibles(p, 1000).creneaux.length, premier: tcPremierCreneauLibre(p, {}, null), declareContact: tcDesPlagesDeclarees(), declareSoi: tcDesPlagesDeclarees(true), cadre: tcExemplesGardes().plages };"
-      + " await tcSupprimerExemples(); loadDispo(); r.apres = { ex: localStorage.getItem('timecool_dispo_exemples159'), soi: tcDesPlagesDeclarees(true), total: tcExemplesGardes().total };"
+      + " const nDouces = tcOuvrirPlagesDouces(); const v2 = JSON.parse(localStorage.getItem('timecool_disponibilites') || '{}');"
+      + " r.douces = { n: nDouces, travail: v2.travail || null, contact: tcDesPlagesDeclarees(false), exemplesGardes: tcExemplesGardes().plages };"
+      + " await tcSupprimerExemples(); loadDispo(); r.apres = { ex: localStorage.getItem('timecool_dispo_exemples159'), vraies: (JSON.parse(localStorage.getItem('timecool_disponibilites') || '{}').travail || []).length, total: tcExemplesGardes().total };"
       + " return r;");
   } catch (e) { R.erreur = String(e && e.stack || e); }
   try { ws && ws.close(); } catch (e) {}
@@ -192,7 +194,8 @@ const PREPARER = "try { if (!sessionStorage.getItem('__p159')) { localStorage.cl
   verifie('choix 2 : chaque plage porte le mot « Exemple » dans « Mes disponibilités »', pl.marques === 12, pl.marques);
   verifie('choix 2 : jamais au serveur ni à l’appairage (synchronisation des réglages, paquet d’appairage)', pl.transfere === false && pl.synchro === false, JSON.stringify([pl.transfere, pl.synchro]));
   verifie('choix 2 : pour un contact, les plages d’exemple n’existent pas (règle 43b : rien le week-end)', pl.contact === 0 && pl.premier === null && pl.declareContact === false && pl.declareSoi === true, JSON.stringify(pl));
-  verifie('choix 2 : Paramètres les compte, « Supprimer les exemples » les enlève', pl.cadre === 12 && pl.apres && pl.apres.ex === null && pl.apres.soi === false && pl.apres.total === 0, JSON.stringify([pl.cadre, pl.apres]));
+  verifie('examen : « Démarrer doucement » (case décochée) ouvre les plages douces partout, comme sans démonstration ; les exemples restent à côté', pl.douces && pl.douces.n === 5 && JSON.stringify(pl.douces.travail) === JSON.stringify([{ jours: [2, 4], debut: '11:00', fin: '12:00' }, { jours: [2, 4], debut: '14:00', fin: '15:00' }]) && pl.douces.contact === true && pl.douces.exemplesGardes === 12, JSON.stringify(pl.douces));
+  verifie('choix 2 : Paramètres les compte, « Supprimer les exemples » les enlève (les vraies plages restent)', pl.cadre === 12 && pl.apres && pl.apres.ex === null && pl.apres.vraies === 2 && pl.apres.total === 0, JSON.stringify([pl.cadre, pl.apres]));
   console.log('');
   console.log(ko ? 'ÉCHEC : ' + ko + ' vérification(s) sur ' + (ok + ko) + '.' : 'OK : ' + ok + ' vérifications.');
   process.exit(ko ? 1 : 0);

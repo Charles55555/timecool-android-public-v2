@@ -4492,3 +4492,8 @@ Charles, 06/12 : un dimanche à 15h30, avec les exemples gardés, « quand suis 
   - 5 phrases de Charles ajoutées à phrases-charles.txt. Les lignes 84-85 (« quand suis-je libre demain ? » le vendredi et le samedi) attendent maintenant les créneaux (choix 1).
   - verif-classement-charly et verif-imprevu suivent le choix 1 ; le cas du week-end fermé par ses plages y est gardé.
 - Non touché : l'annulation de la mission 58 un dimanche (libellé « cette semaine (du lundi…) »). Le seuil du samedi soir est à 18h.
+- Correction après examen : les plages d'exemple bloquaient « Démarrer doucement ».
+  - Au décochage de « Toujours attendre ma validation », tcOuvrirPlagesDouces comptait les plages d'exemple comme de vraies plages : aucune plage douce ne s'ouvrait.
+  - Un contact pouvait alors réserver de 9h à 18h en semaine, alors que l'écran ne montrait que les horaires « Exemple ».
+  - Désormais, une catégorie sans vraie plage reçoit ses plages douces (mardi et jeudi, 11h-12h et 14h-15h), comme sans démonstration, et garde ses exemples à côté.
+  - verif-libre-semaine159 passe à 30 vérifications.

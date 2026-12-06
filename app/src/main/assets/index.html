@@ -45410,10 +45410,13 @@ function tcOuvrirPlagesDouces() {
   if (!_dispoData) loadDispo();
   var ouvertes = 0;
   DISPO_CATEGORIES.forEach(function (cat) {
-    if (cat.id === 'personnel' || (_dispoData[cat.id] || []).length > 0) return;   // vide = rien de protégé
+    // Examen 159 : une plage d'exemple (démonstration gardée) n'est pas une vraie plage : la catégorie reçoit ses plages douces,
+    // comme sans démonstration, et garde ses exemples à côté (ils ne servent qu'à soi).
+    const exemples159 = (_dispoData[cat.id] || []).filter(function (p) { return p && p.exemple; });
+    if (cat.id === 'personnel' || (_dispoData[cat.id] || []).length > exemples159.length) return;   // vide = rien de protégé
     _dispoData[cat.id] = TC_PLAGES_DOUCES.map(function (p) {
       return { jours: [2, 4], debut: p.debut, fin: p.fin };
-    });
+    }).concat(exemples159);
     ouvertes++;
   });
   if (ouvertes > 0) saveDispo();
