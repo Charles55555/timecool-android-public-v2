@@ -4531,3 +4531,12 @@ Charles, 06/12 : quand on importe une photo par le « + » de Charly, la bulle n
 - Examen : les aperçus partent avec le compte (déconnexion, suppression du compte), en stockage comme en mémoire, avec les fichiers de la session. Les plages d'exemple de la 159 (timecool_dispo_exemples159) aussi : elles survivaient à la déconnexion.
 - Le texte du message et la réponse de Charly ne changent pas : la lecture de la photo par Charly est un autre sujet (mission 163).
 - Vérifications : verif-apercu162 (nouvelle), 27 vérifications dans Chrome, à 500 et 1280 px, avec un vrai fichier, une déconnexion et une suppression de compte. Elle est rouge sur la page d'avant.
+
+## 06/12/2026 — Mission 164 : le petit calendrier sous « Décembre 2026 » se ferme seul, avec un bouton « Fermer » (CODEUR, page)
+
+Charles, 06/12 : le petit calendrier qui s'ouvre sous le titre du mois, dans l'agenda.
+- Avant : toucher un jour mettait déjà la vue sur ce jour (Semaine : sa semaine ; Jour : ce jour ; Mois : son mois). Mais le jour n'était pas mis en évidence, et le panneau restait ouvert : seuls le titre ou le triangle le refermaient.
+- Un bouton « Fermer », à gauche, replie le panneau sans rien choisir.
+- Toucher un jour referme le panneau tout seul. Dans l'onglet Semaine, le jour choisi est mis en évidence (rond bleu clair cerclé de bleu, visible aussi sur les semaines à fond bleu clair) ; aujourd'hui garde son rond bleu plein. Le rond s'efface dès qu'on navigue autrement que par le petit calendrier (« Aujourd'hui », flèches, changement de vue), choix de Charles.
+- Rien d'autre ne change : flèches, titre, numéros de semaine, points sous les jours, rangée des mois. Le titre et le triangle referment toujours.
+- Vérifications : verif-minical164 (nouvelle), 20 vérifications dans Chrome, à 500 et 1280 px, dans les trois onglets. Elle est rouge sur la page d avant. verif-panneau-mois attendait l ancien comportement (le panneau restait ouvert) : elle attend maintenant la fermeture, puis le 15 marqué à la réouverture.

@@ -130,6 +130,9 @@ body { display:flex; flex-direction:column; }
 .week-day-num { font-size:20px; font-weight:400; color:var(--text); margin-top:2px; display:inline-flex; width:32px; height:32px; align-items:center; justify-content:center; border-radius:50%; }
 .week-day-header.today .week-day-name { color:var(--g-blue); }
 .week-day-header.today .week-day-num { background:var(--g-blue); color:white; }
+/* Mission 164 : le jour choisi dans le petit calendrier, mis en évidence dans la semaine (comme dans le petit calendrier). */
+/* Examen : un fond un ton plus soutenu et un contour bleu, pour se voir aussi sur les semaines à fond bleu clair (current-week). */
+.week-day-header.choisi164 .week-day-num { background:#d2e3fc; color:var(--g-blue); font-weight:600; box-shadow:inset 0 0 0 2px var(--g-blue); }
 .week-day-header.closed { background:#fafafa; }
 .week-day-header.closed .week-day-name, .week-day-header.closed .week-day-num { color:#bdc1c6; }
 .week-day-header.current-week { background:#e8f0fe; }
@@ -4406,6 +4409,7 @@ function navigate(page) {
 
 // ═══ CALENDAR ═══
 function switchView(v, keepDate) {
+  if (typeof _tcJourChoisi164 !== 'undefined') _tcJourChoisi164 = null;   // mission 164 (Charles) : on navigue autrement, le rond s'efface
   // Si on bascule sur la vue Jour depuis l'onglet (pas depuis une case du mois), revenir à aujourd'hui
   // (panneau du mois ouvert : le jour qu'on y a choisi est gardé)
   const panneauOuvert = document.getElementById('tcMoisPanneau');
@@ -4425,6 +4429,7 @@ function switchView(v, keepDate) {
 }
 
 function prevPeriod() {
+  if (typeof _tcJourChoisi164 !== 'undefined') _tcJourChoisi164 = null;   // mission 164
   if (currentView==='week') viewDate.setDate(viewDate.getDate()-7);
   else if (currentView==='month') viewDate.setMonth(viewDate.getMonth()-1);
   else viewDate.setDate(viewDate.getDate()-1);
@@ -4435,6 +4440,7 @@ function prevPeriod() {
   }
 }
 function nextPeriod() {
+  if (typeof _tcJourChoisi164 !== 'undefined') _tcJourChoisi164 = null;   // mission 164
   if (currentView==='week') viewDate.setDate(viewDate.getDate()+7);
   else if (currentView==='month') viewDate.setMonth(viewDate.getMonth()+1);
   else viewDate.setDate(viewDate.getDate()+1);
@@ -4444,7 +4450,7 @@ function nextPeriod() {
     if (el) { el.classList.remove('week-slide-right','week-slide-left'); void el.offsetWidth; el.classList.add('week-slide-right'); }
   }
 }
-function goToToday() { viewDate = new Date(); today = new Date(); render(); }
+function goToToday() { if (typeof _tcJourChoisi164 !== 'undefined') _tcJourChoisi164 = null; viewDate = new Date(); today = new Date(); render(); }   // mission 164
 
 function getISOWeek(date) {
   const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
@@ -4548,11 +4554,14 @@ function tcPanneauMoisHTML(moisDate, aujourdhuiISO, joursAvecRdv, choisiISO) {
   debut.setDate(premier.getDate() - tcDecalageSemaine(premier));
   // Centré et de largeur raisonnable, même sur un grand écran.
   let html = '<div style="max-width:480px; margin:0 auto;">';
-  html += '<div style="display:flex; align-items:center; justify-content:space-between; padding:0 2px 2px;">'
+  // Mission 164 (Charles, 06/12) : « Fermer », à gauche, replie le panneau sans rien choisir ; les flèches et le titre ne changent pas.
+  html += '<div style="display:flex; align-items:center; gap:6px; padding:0 2px 2px;">'
+    + '<button id="tcMoisFermer164" onclick="tcFermerPanneauMois()" class="today-btn" style="flex-shrink:0;">Fermer</button>'
+    + '<div style="flex:1; display:flex; align-items:center; justify-content:space-between;">'
     + '<button onclick="tcPanneauMoisChanger(-1)" class="nav-btn" aria-label="Mois précédent"><svg viewBox="0 0 24 24"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg></button>'
     + '<div style="font-size:15px; font-weight:600;">' + MONTHS[mois] + ' ' + an + '</div>'
     + '<button onclick="tcPanneauMoisChanger(1)" class="nav-btn" aria-label="Mois suivant"><svg viewBox="0 0 24 24"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg></button>'
-    + '</div>';
+    + '</div></div>';
   html += '<div style="display:grid; grid-template-columns:26px repeat(7, 1fr); gap:1px 0; text-align:center; font-size:13px;">';
   html += '<div></div>' + tcJoursEnOrdre().map(function (g) { return ['D', 'L', 'M', 'M', 'J', 'V', 'S'][g]; }).map(function (j) { return '<div style="font-size:11px; color:var(--text-sec); padding:2px 0;">' + j + '</div>'; }).join('');
   for (let semaine = 0; semaine < 6; semaine++) {
@@ -4655,13 +4664,18 @@ function tcPanneauMoisChoisir(an, mois) {
   tcDessinerPanneauMois();
 }
 
-/** Toucher un jour : la vue en cours s'y rend ; le panneau reste ouvert (le titre ou le triangle le referme). */
+/** Mission 164 : le jour touché dans le petit calendrier, mis en évidence dans la semaine affichée. */
+let _tcJourChoisi164 = null;
+
+/** Toucher un jour : la vue en cours s'y rend (Semaine : sa semaine, le jour mis en évidence ; Jour : ce jour ; Mois : son mois),
+ *  puis le panneau se referme tout seul (mission 164 ; avant, il restait ouvert). */
 function tcPanneauMoisAller(iso) {
   const p = String(iso || '').split('-').map(Number);
   if (p.length !== 3 || p.some(isNaN)) return;
   viewDate = new Date(p[0], p[1] - 1, p[2]);
+  _tcJourChoisi164 = tcISO(viewDate);
+  tcFermerPanneauMois();
   render();
-  tcDessinerPanneauMois();
 }
 
 function render() {
@@ -5121,6 +5135,7 @@ function renderWeek() {
     const col = document.createElement('div');
     col.className = 'week-day-header';
     if (sameDay(d, today)) col.classList.add('today');
+    else if (typeof _tcJourChoisi164 !== 'undefined' && _tcJourChoisi164 && tcISO(d) === _tcJourChoisi164) col.classList.add('choisi164');   // mission 164
     if (mode==='pro' && isProClosed((d.getDay()+6)%7)) col.classList.add('closed');
     // Alternating header background based on week number
     const jan1 = new Date(viewDate.getFullYear(), 0, 1);

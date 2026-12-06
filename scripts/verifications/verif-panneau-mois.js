@@ -156,8 +156,11 @@ verifie('la rangée va alors de janv. 2025 à janv. 2030, « 2027 » rappelé', 
 ctx.tcPanneauMoisChoisir(2026, 9); vider();
 verifie('revenir sur ce mois-ci : la vue va sur aujourd hui', ctx.viewDate.getFullYear() === 2026 && ctx.viewDate.getMonth() === 9 && ctx.viewDate.getDate() === 6);
 ctx.tcPanneauMoisAller('2026-10-15'); vider();
-verifie('toucher le 15 : la vue y va, le panneau reste ouvert et marque le 15', ctx.viewDate.getDate() === 15 && trace.rendus === 4 && panneau.style.display === 'block' && /background:#e8f0fe/.test(cellule(panneau.innerHTML, '2026-10-15')));
-verifie('toujours la marque « mois-ouvert »', trace.classes.has('mois-ouvert'));
+// Mission 164 (Charles, 06/12) : toucher un jour referme le panneau tout seul (avant, il restait ouvert).
+verifie('toucher le 15 : la vue y va, et le panneau se referme tout seul (mission 164)', ctx.viewDate.getDate() === 15 && trace.rendus === 4 && panneau.style.display === 'none');
+verifie('la marque « mois-ouvert » s efface avec lui (le numéro de semaine revient)', !trace.classes.has('mois-ouvert'));
+ctx.tcBasculerPanneauMois();
+verifie('rouvert, il marque le 15 (le jour de la vue)', panneau.style.display === 'block' && /background:#e8f0fe/.test(cellule(panneau.innerHTML, '2026-10-15')) && trace.classes.has('mois-ouvert'));
 ctx.tcBasculerPanneauMois();
 verifie('toucher le titre referme, et la marque s efface (le numéro de semaine revient)', panneau.style.display === 'none' && !trace.classes.has('mois-ouvert'));
 ctx.tcBasculerPanneauMois(); vider();
