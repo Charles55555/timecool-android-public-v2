@@ -204,6 +204,8 @@ lancer verif-apercu162 "$PAGE"
 lancer verif-minical164 "$PAGE"
 # Mission 165 (Charles, 06/12) : un rendez-vous à plusieurs jusqu à 30 personnes (API, « Avec qui ? », attente résumée).
 lancer verif-groupe165 "$PAGE" "$API"
+# Mission 163 (Charles, 06/12, revue le 07/12) : Charly lit la carte de visite ou la convocation.
+lancer verif-lecture163 "$PAGE"
 # Mission 155 : une création dont la page connaît le jour : sa proposition quand le modèle répond sans carte (« déjà passée »…).
 lancer verif-proposition-page155 "$PAGE"
 lancer verif-charly-conflits "$PAGE"

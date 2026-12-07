@@ -5982,6 +5982,8 @@ function tcMessageProposition(tempId) {
  * demande.
  */
 function tcContactDeProposition(msg, p) {
+  // Mission 163 : la proposition faite pour la personne qu'on vient de lire est reliée à sa fiche.
+  if (typeof tcContactLu163 === 'function') { const c163 = tcContactLu163(msg); if (c163) return c163; }
   const nom = tcDesignationPour(msg, p);
   if (!nom) return null;
   const cle = tcSansAccents(nom);
@@ -17652,6 +17654,7 @@ function renderChatMessage(m) {
   if (m && m._boutonsEnvoi) return tcRendreBoutonsEnvoi(m);
   if (m && m._demande122) return tcRendreDemande122(m);   // mission 122
   if (m && m._visio149 && typeof tcRendreVisio149 === 'function') return tcRendreVisio149(m);   // mission 149
+  if (m && (m._carte163 || m._rdv163) && typeof tcRendreQuestion163 === 'function') return tcRendreQuestion163(m);   // mission 163
   // Mission 120 : la réponse d'un contact (bulle verte), et les citations d'un message de Charly.
   if (m.role === 'tiers') return tcRendreTiers120(m);
   if (m.role === 'assistant' && Array.isArray(m._cites) && m._cites.length && !m._citesFaites) return tcRendreAvecCites120(m);
@@ -18236,7 +18239,7 @@ function tcDateDemandee(texte, now, opts) {
  * « rdv aujourd hui 10h avec le plombier » → « Plombier ». Vide si la demande ne dit vraiment rien.
  */
 function tcTitreDepuisDemande(texte) {
-  const VIDES = /^(jusqu|jusque|rdv|rendez-?vous|rendez|vous|saisis|saisir|inscris|inscrire|mets?|met|mettre|ajoute[sz]?|ajouter|cree[sz]?|creer|prends?|prend|prendre|reserve[sz]?|reserver|bloque[sz]?|bloquer|note[sz]?|noter|planifie[sz]?|planifier|programme[sz]?|programmer|cale[sz]?|caler|organise[sz]?|organiser|change[sz]?|changer|modifie[sz]?|modifier|un|une|le|la|les|l|de|du|des|d|moi|me|pour|avec|chez|au|aux|en|et|a|ds|dans|ici|ce|cet|cette|ces|mon|ma|mes|ton|ta|tes|son|sa|ses|stp|svp|s|m|t|n|j|c|qu|il|te|pourriez|pouvez|peux|plait|merci|pourriez-vous|pouvez-vous|peux-tu|tu|je|prie|voudrais|veux|aimerais|faut|y|ai|besoin|aujourd|hui|demain|apres-demain|hier|matin|midi|soir|apres-midi|apres|prochaine?|jour|jours|semaine|semaines|mois|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|h|heure|heures|min|minutes|durant|pendant|vers|environ|que|qui|quand)$/;
+  const VIDES = /^(jusqu|jusque|rdv|rendez-?vous|rendez|vous|saisis|saisir|inscris|inscrire|mets?|met|mettre|ajoute[sz]?|ajouter|cree[sz]?|creer|prends?|prend|prendre|reserve[sz]?|reserver|bloque[sz]?|bloquer|note[sz]?|noter|planifie[sz]?|planifier|programme[sz]?|programmer|fixe[sz]?|fixer|cale[sz]?|caler|organise[sz]?|organiser|change[sz]?|changer|modifie[sz]?|modifier|un|une|le|la|les|l|de|du|des|d|moi|me|pour|avec|chez|au|aux|en|et|a|ds|dans|ici|ce|cet|cette|ces|mon|ma|mes|ton|ta|tes|son|sa|ses|stp|svp|s|m|t|n|j|c|qu|il|te|pourriez|pouvez|peux|plait|merci|pourriez-vous|pouvez-vous|peux-tu|tu|je|prie|voudrais|veux|aimerais|faut|y|ai|besoin|aujourd|hui|demain|apres-demain|hier|matin|midi|soir|apres-midi|apres|prochaine?|jour|jours|semaine|semaines|mois|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|h|heure|heures|min|minutes|durant|pendant|vers|environ|que|qui|quand)$/;
   // Les apostrophes separent les mots : « aujourd'hui », « m'ajouter », « s'il te plait » (apostrophe droite ou typographique).
   // Mission 106 : « un nouveau rendez-vous chez mon dentiste » donne « Dentiste » (« nouveau » devant « rendez-vous » n'est pas le titre).
   // Mission 110 : « dans mon agenda », « sur mon calendrier » ne sont pas le titre.
@@ -22183,6 +22186,12 @@ async function charlySendMessage() {
     }
   }
   if (charlyIA.isLoading) { showToast('Charly cherche déjà…'); return; }
+  // Mission 163 : les réponses aux questions de la carte lue, et « ce monsieur » / « avec elle » (la personne qu'on vient de lire).
+  if (typeof tcEntree163 === 'function') {
+    const _r163 = tcEntree163(text);
+    if (_r163 === true) return;
+    if (typeof _r163 === 'string') { text = _r163; _tcTexteTape = { tape: texteTape, corrige: text }; }
+  }
   // Mission 154 : la réponse à « Tu veux dire vendredi 4 décembre ou samedi 5 décembre ? » complète la demande d'avant ; un jour
   // de la semaine qui ne va pas avec le numéro se demande, avant tout (ni carte, ni modèle).
   {
@@ -26359,6 +26368,361 @@ function tcAgrandirApercu162(id) {
   }).catch(function () {});
 }
 
+/* ═══ Mission 163 (Charles, 06/12, revue le 07/12) : Charly lit la photo ou le document importé ═══
+   Une carte de visite (photo ou PDF) : « J'ai lu cette carte de visite : » puis une ligne par champ lu (Prénom et nom, Fonction,
+   Société, Téléphone, E-mail, Adresse ; un champ absent n'est pas montré), et « Je l'ajoute à tes contacts ? ». Oui : la fiche est
+   créée, puis « C'est fait. Veux-tu que je te cale un rendez-vous avec … ? Quel jour, et à quelle heure ? ». Non : pas de fiche,
+   le rendez-vous est quand même proposé. Un jour et une heure : la proposition habituelle, avec cette personne (le contact s'il
+   existe), son adresse comme lieu, jamais « qui est-ce ? ». « non » : Charly s'arrête poliment. « ce monsieur », « cette
+   personne », « avec lui », « avec elle » : la personne qu'on vient de lire (30 minutes). Déjà dans les contacts (même téléphone
+   ou même e-mail) : Charly le dit et propose de compléter la fiche, sans doublon. Une convocation, un carton, une ordonnance : la
+   date, l'heure et le lieu lus deviennent une proposition ; au moindre doute sur la date, Charly demande. Lecture par Claude
+   Haiku 4.5, image réduite à 1024 px (mesures du 06/12 : 1,9 s, 0,0019 $ par image). Rien de plus n'est affiché ni gardé. */
+const TC_MODELE163 = 'claude-haiku-4-5';
+const TC_CONSIGNE163 = 'Lis ce document (carte de visite, convocation, carton de rendez-vous, ordonnance, ou autre chose). Réponds UNIQUEMENT par un objet JSON, '
+  + 'sans habillage ni texte autour : {"type":"carte"|"rendez-vous"|"autre","prenom":"","nom":"le nom de famille","fonction":"","societe":"","telephone":"","email":"","adresse":"",'
+  + '"designation":"le mot courant pour cette personne, au singulier et sans article : banquier, dentiste, médecin, avocat, notaire, kiné, coiffeur… ou vide",'
+  + '"titre":"pour un rendez-vous : un titre court (ex. Dentiste Dr Martin)","resume":"en une phrase, ce que montre le document",'
+  + '"rdv":{"date":"AAAA-MM-JJ ou vide","jour_ecrit":"le jour de la semaine tel qu\'il est écrit, ou vide","annee_ecrite":true,"heure":"HH:MM ou vide","lieu":""}}. '
+  + 'Recopie exactement ce qui est écrit ; laisse vide ce qui n\'y est pas ; n\'invente rien.';
+let _tcLecture163 = null;    // la question en attente (contact à créer, fiche à compléter, rendez-vous à caler, date à confirmer)
+let _tcPersonne163 = null;   // la personne qu'on vient de lire : { nom, contactId, adresse, quand }
+let _tcLien163 = null;       // la demande en cours pour cette personne : { nom, contactId, depuis } (la proposition est reliée à sa fiche)
+const TC_TEXTES163 = {
+  entete: 'J’ai lu cette carte de visite :',
+  ajouter: 'Je l’ajoute à tes contacts ?',
+  libelles: [['nomComplet', 'Prénom et nom'], ['metier', 'Fonction'], ['entreprise', 'Société'], ['telephone', 'Téléphone'], ['email', 'E-mail'], ['adresse', 'Adresse']],
+  oui: 'Oui, ajoute-le',
+  non: 'Non',
+  ouiCompleter: 'Oui, complète',
+  rdv: function (nom) { return 'Veux-tu que je te cale un rendez-vous avec ' + nom + ' ? Quel jour, et à quelle heure ?'; },
+  rdvRelance: 'Quel jour, et à quelle heure ?',
+  fait: 'C’est fait.',
+  pasAjoute: 'D’accord, je ne l’ajoute pas.',
+  deja: function (nom) { return nom + ' est déjà dans tes contacts.'; },
+  completer: 'Je complète sa fiche avec ce que j’ai lu ?',
+  complete: 'C’est fait : sa fiche est complétée.',
+  pasComplete: 'D’accord, je n’y touche pas.',
+  stop: function (nom) { return 'D’accord. Si tu veux un rendez-vous avec ' + nom + ' plus tard, dis-le-moi.'; }
+};
+
+/** Le JSON de la réponse, sans l'habillage ```json éventuel ; null s'il est illisible. */
+function tcLireJSON163(brut) {
+  const t = String(brut || '').replace(/```(?:json)?/gi, '').trim();
+  const a = t.indexOf('{'), b = t.lastIndexOf('}');
+  if (a < 0 || b <= a) return null;
+  try { const o = JSON.parse(t.slice(a, b + 1)); return o && typeof o === 'object' ? o : null; } catch (e) { return null; }
+}
+
+/** Lit le fichier (image réduite à 1024 px, ou texte déjà extrait d'un PDF). Vrai si Charly a répondu lui-même. */
+async function tcLireFichier163(file, texte) {
+  if (typeof tcRelais !== 'function' || (typeof tcJeton === 'function' && !tcJeton())) return false;
+  let contenu;
+  if (texte) contenu = [{ type: 'text', text: 'Voici le texte d’un document importé :\n' + String(texte).slice(0, 4000) + '\n\n' + TC_CONSIGNE163 }];
+  else {
+    const d = typeof tcFabriquerApercu162 === 'function' ? await tcFabriquerApercu162(file, 1024) : '';
+    if (!d || d.indexOf(',') < 0) return false;
+    contenu = [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: d.split(',')[1] } }, { type: 'text', text: TC_CONSIGNE163 }];
+  }
+  let lu = null;
+  try {
+    const res = await tcRelais('anthropic', { model: TC_MODELE163, max_tokens: 600, messages: [{ role: 'user', content: contenu }] });
+    if (!res || !res.ok) return false;
+    const data = await res.json();
+    const brut = (Array.isArray(data.content) ? data.content : []).filter(function (b) { return b && b.type === 'text'; }).map(function (b) { return b.text; }).join('');
+    lu = tcLireJSON163(brut);
+  } catch (e) { return false; }
+  if (!lu) return false;
+  const propre = function (x) { return String(x || '').replace(/\s+/g, ' ').trim(); };
+  ['type', 'prenom', 'nom', 'fonction', 'societe', 'telephone', 'email', 'adresse', 'designation', 'titre', 'resume'].forEach(function (k) { lu[k] = propre(lu[k]); });
+  lu.metier = lu.fonction; lu.entreprise = lu.societe;
+  lu.nomComplet = (lu.prenom + ' ' + lu.nom).trim();
+  if (lu.type === 'carte' && lu.nomComplet) { tcProposerContact163(lu); return true; }
+  if (lu.type === 'rendez-vous' && lu.rdv && lu.rdv.date) { tcProposerRdv163(lu); return true; }
+  if (!texte && lu.resume) {
+    tcDefinirStatutCharly('🔒 Votre Assistant Intelligent', false);
+    charlyIA.history.push({ role: 'assistant', nature: 'question', content: 'J’ai lu la photo : ' + lu.resume.replace(/\.$/, '') + '. Qu’est-ce que tu veux que j’en fasse ?' });
+    renderCharlyChat();
+    return true;
+  }
+  return false;
+}
+
+/** Le contact déjà dans le carnet : même mobile ou même e-mail (Charles, 07/12). */
+function tcContactExistant163(lu) {
+  const tel = lu.telephone && typeof tcNormaliserTelephone === 'function' ? tcNormaliserTelephone(lu.telephone, '+33') : '';
+  const mail = String(lu.email || '').toLowerCase();
+  return (Array.isArray(contactsList) ? contactsList : []).find(function (c) {
+    // Examen : un contact importé du téléphone ou de Google garde son numéro tel quel (« 06 12 34 56 78 ») : on compare les deux normalisés.
+    const sien = c && c.phone ? tcNormaliserTelephone(String(c.phone), '+33') : '';
+    return c && !c.exemple && ((tel && sien === tel) || (mail && String(c.email || '').toLowerCase() === mail));
+  }) || null;
+}
+
+/** Le mot qu'on emploie pour cette personne (« banquier »), d'un seul mot, en minuscules ; vide sinon. */
+function tcDesignation163(lu) {
+  let d = tcSansAccents(String(lu.designation || '').toLowerCase()).replace(/^(mon|ma|le|la|l)\s+/, '').trim();
+  if (!d && /\bbanque|bancaire\b/.test(tcSansAccents(String(lu.entreprise + ' ' + lu.metier).toLowerCase()))) d = 'banquier';
+  return /^[a-z][a-z-]{2,24}$/.test(d) ? d : '';
+}
+
+/** Les lignes lues sur la carte : [libellé, valeur], seulement les champs présents. */
+function tcLignesCarte163(lu) {
+  return TC_TEXTES163.libelles.filter(function (x) { return lu[x[0]]; }).map(function (x) { return [x[1], lu[x[0]]]; });
+}
+
+/** Ce que la carte apporte de plus à une fiche existante (champs vides de la fiche). */
+function tcAComplete163(c, lu) {
+  const r = {};
+  if (lu.telephone && !c.phone) r.phone = tcNormaliserTelephone(lu.telephone, '+33');
+  if (lu.email && !c.email) r.email = lu.email;
+  if (lu.adresse && !c.address) r.address = lu.adresse;
+  if (lu.metier && !c.metier) r.metier = lu.metier;
+  if (lu.entreprise && !c.entreprise) r.entreprise = lu.entreprise;
+  return r;
+}
+
+function tcRetenirPersonne163(nom, contactId, adresse) {
+  _tcLieu118 = null;   // un lieu d'une demande d'avant ne passe pas à cette personne
+  _tcPersonne163 = { nom: nom, contactId: contactId || null, adresse: String(adresse || '').replace(/\s+/g, ' ').trim(), quand: Date.now() };
+}
+
+function tcProposerContact163(lu) {
+  tcDefinirStatutCharly('🔒 Votre Assistant Intelligent', false);
+  const deja = tcContactExistant163(lu);
+  const texteCarte = TC_TEXTES163.entete + '\n' + tcLignesCarte163(lu).map(function (l) { return l[0] + ' : ' + l[1]; }).join('\n');
+  if (deja) {
+    const des = tcDesignation163(lu);
+    if (des && typeof tcRetenirSurnom === 'function') tcRetenirSurnom(des, deja.id);
+    tcRetenirPersonne163(deja.name, deja.id, deja.address || lu.adresse);
+    const plus = tcAComplete163(deja, lu);
+    if (Object.keys(plus).length) {
+      const m = { role: 'assistant', nature: 'question', content: texteCarte + '\n' + TC_TEXTES163.deja(deja.name) + ' ' + TC_TEXTES163.completer,
+        _carte163: { lu: lu, completer: deja.id, repondu: false }, _cle163: 'l163_' + Date.now() };
+      _tcLecture163 = m;
+      charlyIA.history.push(m);
+      renderCharlyChat();
+      return;
+    }
+    charlyIA.history.push({ role: 'assistant', content: texteCarte + '\n' + TC_TEXTES163.deja(deja.name), _carte163: { lu: lu, repondu: true } });
+    tcQuestionRdv163();
+    return;
+  }
+  tcRetenirPersonne163(lu.nomComplet, null, lu.adresse);
+  const m = { role: 'assistant', nature: 'question', content: texteCarte + '\n' + TC_TEXTES163.ajouter,
+    _carte163: { lu: lu, repondu: false }, _cle163: 'l163_' + Date.now() };
+  _tcLecture163 = m;
+  charlyIA.history.push(m);
+  renderCharlyChat();
+}
+
+/** « Veux-tu que je te cale un rendez-vous avec … ? Quel jour, et à quelle heure ? » (avant : la phrase de ce qui vient d'être fait). */
+function tcQuestionRdv163(avant) {
+  const P = _tcPersonne163;
+  if (!P) { renderCharlyChat(); return; }
+  const m = { role: 'assistant', nature: 'question', content: (avant ? avant + ' ' : '') + TC_TEXTES163.rdv(P.nom), _q163: 'rdv' };
+  _tcLecture163 = m;
+  charlyIA.history.push(m);
+  renderCharlyChat();
+}
+
+/** Le rendez-vous lu : une proposition comme d'habitude, ou d'abord une question si la date a le moindre doute. */
+function tcProposerRdv163(lu) {
+  tcDefinirStatutCharly('🔒 Votre Assistant Intelligent', false);
+  const r = lu.rdv || {};
+  const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+  const md = String(r.date || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  let d = md ? new Date(Number(md[1]), Number(md[2]) - 1, Number(md[3])) : null;
+  const valide = !!(d && d.getFullYear() === Number(md[1]) && d.getMonth() === Number(md[2]) - 1 && d.getDate() === Number(md[3]));
+  // Examen : l'année n'est pas écrite et la date est passée : c'est la prochaine fois que ce jour revient (le jour écrit est
+  // revérifié sur cette année-là ; Charly demande quand même, l'année n'étant pas écrite).
+  const auj = new Date(); auj.setHours(0, 0, 0, 0);
+  if (valide && r.annee_ecrite === false && d < auj) d = new Date(d.getFullYear() + 1, d.getMonth(), d.getDate());
+  const an = valide ? String(d.getFullYear()) : '';
+  const mh = String(r.heure || '').match(/^(\d{1,2})[:h](\d{2})$/);
+  const heure = mh && Number(mh[1]) < 24 && Number(mh[2]) < 60 ? String(Number(mh[1])).padStart(2, '0') + ':' + mh[2] : '';
+  const ecrit = tcSansAccents(String(r.jour_ecrit || '').toLowerCase()).replace(/[^a-z]/g, '');
+  const vrai = valide ? JOURS[d.getDay()] : '';
+  const doutes = [];
+  if (!valide) doutes.push('date');
+  if (valide && ecrit && JOURS.indexOf(ecrit) > -1 && ecrit !== vrai) doutes.push('jour');
+  if (valide && d < auj) doutes.push('passe');
+  if (r.annee_ecrite === false) doutes.push('annee');
+  if (!heure) doutes.push('heure');
+  const titre = lu.titre || ('Rendez-vous' + (lu.nomComplet ? ' ' + lu.nomComplet : ''));
+  const heureDite = heure ? Number(heure.slice(0, 2)) + 'h' + (heure.slice(3) === '00' ? '' : heure.slice(3)) : '';
+  const lieu = String(r.lieu || lu.adresse || '').replace(/\s+/g, ' ').replace(/\|/g, ' ').trim();
+  if (!valide) {
+    charlyIA.history.push({ role: 'assistant', nature: 'question', content: 'J’ai lu : ' + titre + ', mais je ne lis pas la date avec certitude. Dis-moi le jour et l’heure : je le crée tout de suite.' });
+    renderCharlyChat();
+    return;
+  }
+  const iso = an + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const fin = heure ? (function () { const t = Number(heure.slice(0, 2)) * 60 + Number(heure.slice(3)) + 60; const f = Math.min(t, 23 * 60 + 59); return String(Math.floor(f / 60)).padStart(2, '0') + ':' + String(f % 60).padStart(2, '0'); })() : '';
+  const carte = titre + ', ' + tcFormaterDateHumaine(iso).toLowerCase() + (heure ? ' à ' + heureDite : '') + ' : je te propose ceci.'
+    + (lieu ? '\n📍 ' + lieu : '') + '\n[AGENDA]\n' + iso + ' | ' + (heure ? heure + '-' + fin : '09:00-10:00') + ' | ' + titre.replace(/\|/g, ' ') + ' | rdv' + (lieu ? ' | ' + lieu : '') + '\n[/AGENDA]';
+  if (!doutes.length) { charlyIA.history.push({ role: 'assistant', content: carte }); renderCharlyChat(); return; }
+  const lecture = tcFormaterDateHumaine(iso).toLowerCase() + ' ' + an + (heure ? ' à ' + heureDite : ', sans heure lisible');
+  const note = doutes.indexOf('jour') > -1 ? ' (il est écrit « ' + r.jour_ecrit + ' », mais ce jour-là est un ' + vrai + ')' : (doutes.indexOf('passe') > -1 ? ' (cette date est passée)' : '');
+  const m = { role: 'assistant', nature: 'question', content: 'Je lis ' + lecture + note + ' : c’est bien ça ?', _rdv163: { carte: heure ? carte : null, repondu: false }, _cle163: 'l163_' + Date.now() };
+  _tcLecture163 = m;
+  charlyIA.history.push(m);
+  renderCharlyChat();
+}
+
+/** La réponse à la question en attente (carte, fiche à compléter, date) : un bouton, ou « oui » / « non » écrit ou dit. */
+function tcRepondre163(cle, oui) {
+  const m = _tcLecture163;
+  if (!m || (cle && m._cle163 !== cle)) return false;
+  const etat = m._carte163 || m._rdv163;
+  if (!etat || etat.repondu) return false;
+  _tcLecture163 = null;
+  etat.repondu = true;
+  if (m._carte163) {
+    const lu = m._carte163.lu;
+    // Déjà dans les contacts : compléter la fiche (champs vides seulement), puis le rendez-vous.
+    if (m._carte163.completer) {
+      const c = contactsList.find(function (x) { return x && x.id === m._carte163.completer; });
+      if (!oui || !c) { tcQuestionRdv163(TC_TEXTES163.pasComplete); return true; }
+      Object.assign(c, tcAComplete163(c, lu));
+      try { saveContacts(); } catch (e) {}
+      if (_tcPersonne163 && _tcPersonne163.contactId === c.id && !_tcPersonne163.adresse) _tcPersonne163.adresse = String(c.address || '');
+      tcQuestionRdv163(TC_TEXTES163.complete);
+      return true;
+    }
+    if (!oui) { tcQuestionRdv163(TC_TEXTES163.pasAjoute); return true; }
+    const c = tcContactDepuisFormulaire({ prenom: lu.prenom, nom: lu.nom, mobile: lu.telephone, email: lu.email, adresse: lu.adresse, cats: [] }, null);
+    if (lu.metier) c.metier = lu.metier;
+    if (lu.entreprise) c.entreprise = lu.entreprise;
+    contactsList.push(c);
+    try { saveContacts(); } catch (e) {}
+    const des = tcDesignation163(lu);
+    if (des && typeof tcRetenirSurnom === 'function') tcRetenirSurnom(des, c.id);
+    tcRetenirPersonne163(c.name, c.id, c.address);
+    tcQuestionRdv163(TC_TEXTES163.fait);
+    return true;
+  }
+  if (!oui || !m._rdv163.carte) {
+    charlyIA.history.push({ role: 'assistant', nature: 'question', content: 'D’accord : dis-moi le bon jour et l’heure, je le crée tout de suite.' });
+    renderCharlyChat();
+    return true;
+  }
+  charlyIA.history.push({ role: 'assistant', content: m._rdv163.carte });
+  renderCharlyChat();
+  return true;
+}
+
+/** « oui » / « non » courts (écrits ou dits) : seule une réponse COURTE répond à la question (examen du 06/12). */
+function tcOuiNon163(text) {
+  const r = tcSansAccents(String(text || '').toLowerCase()).replace(/[!.?,]/g, ' ').replace(/['’-]/g, ' ').replace(/\s+/g, ' ').trim();
+  const poli = '(?: (?:merci|stp|svp|s il te plait|s il vous plait|charly|vas y|parfait|super|beaucoup))*';
+  if (new RegExp('^(?:oui|ouais|ok|okay|d accord|daccord|vas y|ajoute le|ajoute la|oui ajoute le|oui ajoute la|complete|oui complete|c est ca|c est bien ca|oui c est ca|oui c est bien ca|exact|exactement|parfait|yes|bien sur|tout a fait|volontiers|oui volontiers|avec plaisir)' + poli + '$').test(r)) return 'oui';
+  if (new RegExp('^(?:non|nan|pas la peine|laisse tomber|non merci|pas maintenant|plus tard|ce n est pas ca|c est pas ca|non c est pas ca|non ce n est pas ca)' + poli + '$').test(r)) return 'non';
+  return '';
+}
+
+/** Un jour ou une heure dans la phrase (« jeudi à 15h », « le 18 », « demain matin à 10h »). */
+function tcAJourOuHeure163(text) {
+  const now = new Date();
+  try { if (tcHeureDansTexte(String(text || '').toLowerCase())) return true; } catch (e) {}
+  try { if (tcJoursCites(text, now).length) return true; } catch (e) {}
+  try { const d = tcDateDemandee(text, now, { suivantSiPasse: true }); if (d && d.date) return true; } catch (e) {}
+  return false;
+}
+
+/** La demande pour la personne lue : « rendez-vous avec <nom> <ce qu'il a dit> » ; son adresse devient le lieu de la proposition. */
+function tcDemandePourPersonne163(P, reste) {
+  const r = String(reste || '').trim().replace(/^(?:oui|ok|d['’]accord)\s*[,.!]?\s*/i, '').replace(/^(?:pour|plut[ôo]t)\s+/i, '');
+  // Sans adresse : aucun lieu hérité d'une demande d'avant (une réponse courte garde sinon le lieu de la mission 118).
+  _tcLieu118 = P.adresse ? { lieu: P.adresse, depuis: charlyIA.history.length, quand: Date.now() } : null;
+  _tcLien163 = { nom: P.nom, contactId: P.contactId, depuis: charlyIA.history.length };
+  return 'rendez-vous avec ' + P.nom + ' ' + r;
+}
+
+/**
+ * À l'entrée de charlySendMessage. true : la phrase est traitée ici ; une chaîne : la phrase à suivre à la place ; null : rien.
+ * - la question « Je l'ajoute… ? », « Je complète… ? », « c'est bien ça ? » : un « oui » / « non » court y répond ;
+ * - « Veux-tu que je te cale un rendez-vous… ? » : « non » arrête poliment, « oui » redemande le jour et l'heure, un jour ou une
+ *   heure donne la demande pour cette personne ; autre chose : la question tombe, la phrase suit son chemin ;
+ * - « ce monsieur », « cette personne », « avec lui », « avec elle » : la personne lue il y a moins de 30 minutes.
+ */
+function tcEntree163(text) {
+  _tcLien163 = null;
+  const att = _tcLecture163;
+  const rep = tcOuiNon163(text);
+  if (att && att._q163 === 'rdv') {
+    const P = _tcPersonne163;
+    if (rep === 'non') {
+      _tcLecture163 = null;
+      tcPousserMessageUtilisateur(text);
+      charlyIA.history.push({ role: 'assistant', content: TC_TEXTES163.stop(P ? P.nom : '') });
+      renderCharlyChat();
+      return true;
+    }
+    if (rep === 'oui') {
+      tcPousserMessageUtilisateur(text);
+      const m = { role: 'assistant', nature: 'question', content: TC_TEXTES163.rdvRelance, _q163: 'rdv' };
+      _tcLecture163 = m;
+      charlyIA.history.push(m);
+      renderCharlyChat();
+      return true;
+    }
+    _tcLecture163 = null;
+    if (P && tcAJourOuHeure163(text) && !/\bavec\b/i.test(text)) return tcDemandePourPersonne163(P, text);
+  } else if (att) {
+    if (rep) { tcPousserMessageUtilisateur(text); tcRepondre163(null, rep === 'oui'); return true; }
+    _tcLecture163 = null;
+  }
+  const P = _tcPersonne163 && Date.now() - _tcPersonne163.quand < 30 * 60000 ? _tcPersonne163 : null;
+  if (P) {
+    const re = /\b(?:ce monsieur|cette dame|cette madame|cette personne|cet homme|cette femme)\b|\bavec (?:lui|elle)\b/i;
+    if (re.test(text)) {
+      const remplace = String(text).replace(re, function (x) { return /^avec /i.test(x) ? 'avec ' + P.nom : P.nom; });
+      if (/\b(?:rdv|rendez|cale|caler|fixe|fixer|organise|prends?|r[ée]union|voir|rencontrer)\b/i.test(text)) _tcLieu118 = P.adresse ? { lieu: P.adresse, depuis: charlyIA.history.length, quand: Date.now() } : null;
+      _tcLien163 = { nom: P.nom, contactId: P.contactId, depuis: charlyIA.history.length };
+      return remplace;
+    }
+  }
+  return null;
+}
+
+/** La proposition faite pour la personne lue : sa fiche (si elle est dans les contacts), retenue sur le message. */
+function tcContactLu163(msg) {
+  if (!msg) return null;
+  const carnet = Array.isArray(contactsList) ? contactsList : [];
+  if (msg._contact163) return carnet.find(function (c) { return c && c.id === msg._contact163; }) || null;
+  const L = _tcLien163;
+  // Le nom peut être découpé par le titre (« Réunion avec Julien et Morel ») : chaque mot du nom doit être dans le message.
+  const contenu = tcSansAccents(String(msg.content || '').toLowerCase());
+  const mots = tcSansAccents(String((L && L.nom) || '').toLowerCase()).split(/\s+/).filter(Boolean);
+  if (!L || !L.contactId || charlyIA.history.indexOf(msg) < L.depuis || !mots.length || !mots.every(function (w) { return contenu.indexOf(w) > -1; })) return null;
+  const c = carnet.find(function (x) { return x && x.id === L.contactId; }) || null;
+  if (c) msg._contact163 = c.id;
+  return c;
+}
+
+/** Les questions de la mission 163 : la carte (libellés en gras), ses boutons tant qu'elle attend. */
+function tcRendreQuestion163(m) {
+  const etat = m._carte163 || m._rdv163;
+  let base;
+  if (m._carte163) {
+    const lignes = String(m.content || '').split('\n');
+    const html = lignes.map(function (l, i) {
+      const k = l.indexOf(' : ');
+      if (i > 0 && k > 0 && TC_TEXTES163.libelles.some(function (x) { return x[1] === l.slice(0, k); })) return '<b>' + escapeHTML(l.slice(0, k)) + '</b> : <span data-notranslate>' + escapeHTML(l.slice(k + 3)) + '</span>';
+      return escapeHTML(l);
+    }).join('<br>');
+    base = tcBulleCharly(html);
+  } else base = renderChatMessage(Object.assign({}, m, { _carte163: null, _rdv163: null }));
+  if (!etat || etat.repondu || _tcLecture163 !== m) return base;
+  const cle = String(m._cle163 || '').replace(/[^\w-]/g, '');
+  const style = 'padding:8px 14px; border-radius:18px; border:1.5px solid var(--g-blue); background:#fff; color:var(--g-blue); font-size:13.5px; font-weight:600; cursor:pointer;';
+  const texteOui = m._rdv163 ? 'Oui, c’est ça' : (m._carte163.completer ? TC_TEXTES163.ouiCompleter : TC_TEXTES163.oui);
+  return base + '<div style="display:flex; gap:8px; flex-wrap:wrap; margin:-4px 0 12px 40px;">'
+    + '<button onclick="tcRepondre163(\'' + cle + '\', true)" style="' + style + '">' + escapeHTML(texteOui) + '</button>'
+    + '<button onclick="tcRepondre163(\'' + cle + '\', false)" style="' + style + '">' + escapeHTML(TC_TEXTES163.non) + '</button></div>';
+}
+
 async function handleCharlyFileSelected(event, sourceType) {
   const file = event.target.files[0];
   if (!file) return;
@@ -26389,6 +26753,10 @@ async function handleCharlyFileSelected(event, sourceType) {
     if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
       // Extraction du texte PDF avec PDF.js
       extractedText = await extractTextFromPDF(file);
+      // Mission 163 : un PDF scanné (sans texte) est lu comme une photo (sa 1re page).
+      if ((!extractedText || extractedText.trim().length < 10) && typeof tcLireFichier163 === 'function' && await tcLireFichier163(file, null)) return;
+      // Mission 163 : une carte ou une convocation en PDF : la même lecture ; un autre document suit son chemin d'avant.
+      if (extractedText && extractedText.trim().length >= 10 && typeof tcLireFichier163 === 'function' && await tcLireFichier163(file, extractedText)) return;
       if (!extractedText || extractedText.trim().length < 10) {
         charlyIA.history.push({
           role: 'system_info',
@@ -26399,6 +26767,8 @@ async function handleCharlyFileSelected(event, sourceType) {
         return;
       }
     } else if (file.type.startsWith('image/')) {
+      // Mission 163 : Charly lit la photo lui-même ; sans session ou sans réponse, la question d'avant.
+      if (typeof tcLireFichier163 === 'function' && await tcLireFichier163(file, null)) return;
       // Pour les images : on prépare l'interface mais GPT-4o-mini ne lit pas les images
       charlyIA.history.push({
         role: 'system_info',
@@ -39177,6 +39547,7 @@ function renderContactsListHTML(contacts) {
             <div data-notranslate style="width:42px; height:42px; border-radius:50%; background:${color}; color:white; display:flex; align-items:center; justify-content:center; font-size:14px; font-weight:600; flex-shrink:0;">${initials}</div>
             <div style="flex:1; min-width:0;">
               <div style="font-size:14px; font-weight:600; color:var(--text);"><span data-notranslate>${escapeHTMLSafe(c.name)}</span>${onTC ? '<span class="tc-badge"><i>\u2713</i>TIMECOOL</span>' : ''}${typeof tcMarqueExemple === 'function' ? tcMarqueExemple(c) : ''}</div>
+              ${typeof tcLigneMetier163 === 'function' ? tcLigneMetier163(c) : ''}
               ${_contactsRecents ? tcLigneAjouteLe(c) : ''}
               ${tcLigneCoordonnee(c, 'phone')}
               ${tcLigneCoordonnee(c, 'email')}
@@ -44696,6 +45067,13 @@ async function tcModifierCoordonnee(id, champ) {
 }
 
 /** Une ligne de coordonnee, avec son crayon. */
+/** Mission 163 (chef, 07/12) : « 💼 Fonction · Société » sous le nom, seulement quand au moins l'une des deux est connue. */
+function tcLigneMetier163(c) {
+  const v = [c && c.metier, c && c.entreprise].map(function (x) { return String(x || '').trim(); }).filter(Boolean);
+  if (!v.length) return '';
+  return '<div style="display:flex; align-items:center; gap:6px; margin-top:2px;"><span data-notranslate style="font-size:11px; color:var(--text-sec);">💼 ' + escapeHTMLSafe(v.join(' · ')) + '</span></div>';
+}
+
 function tcLigneCoordonnee(c, champ) {
   const estEmail = (champ === 'email');
   const valeur = (c[champ] || '').trim();

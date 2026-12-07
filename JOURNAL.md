@@ -4569,3 +4569,20 @@ Charles, 06/12 : pour présenter TimeCool aux entreprises, un dirigeant doit pou
 - Choix de Charles (07/12) : téléphone = bouton sur sa propre ligne sous le titre ; pendant la démo, un seul « Stopper la démo » (le bandeau dit « Démonstration ») ; textes tels quels. Charly Pro IA inchangé.
 - Vérifié : verif-demo-entete173 (39, rouge sur f65e1e5 ; les 4 de l'examen — une seule question d'accord, bouton grisé ⏳, question reposée en bas si elle est plus haut — rouges sur les versions précédentes), 390 / 320 / 768 / 1280, une autre langue ; verif-demo-charly et verif-demo-valerie passent par le bouton du haut.
 - verif-comptes-jetables-e2e : un autre numéro si « numero_deja_inscrit » (5 essais), numéro tiré écrit au journal ; essayé sur l'API en forçant +33639986273 (pris) : second numéro, 6 vérifications vertes.
+
+## 07/12/2026 — Mission 163 : Charly lit la carte de visite (photo ou PDF) (session Codeur)
+- Charles, 06/12, déroulé revu le 07/12. Charly lit la carte et répond « J'ai lu cette carte de visite : », puis une ligne par champ lu, avec le libellé en gras (Prénom et nom, Fonction, Société, Téléphone, E-mail, Adresse). Un champ absent n'est pas montré. Ensuite « Je l'ajoute à tes contacts ? ».
+- Oui : la fiche est créée, puis « C'est fait. Veux-tu que je te cale un rendez-vous avec … ? Quel jour, et à quelle heure ? ».
+- Un jour et une heure donnent la proposition habituelle, reliée à la fiche, avec l'adresse de la carte comme lieu. Charly ne demande jamais « qui est-ce ? ».
+- Non à la carte : pas de fiche, mais le rendez-vous est quand même proposé. « non » au rendez-vous : « D'accord. Si tu veux un rendez-vous avec … plus tard, dis-le-moi. ».
+- « ce monsieur », « cette personne », « avec lui » et « avec elle » désignent la personne lue, pendant 30 minutes.
+- Déjà dans les contacts (même téléphone ou même e-mail) : pas de doublon. « … est déjà dans tes contacts. Je complète sa fiche avec ce que j'ai lu ? » ; seuls les champs vides sont remplis, et pas de question si la carte n'apporte rien de nouveau.
+- Fiche du contact : une ligne « 💼 Fonction · Société » sous le nom, quand l'une des deux est connue (choix du chef, 07/12).
+- Repris de la version du 06/12 :
+  - la convocation, avec la date revérifiée : Charly demande au moindre doute ;
+  - « mon banquier », retenu à la lecture de la carte ;
+  - « fixe-moi » n'entre plus dans le titre d'un rendez-vous ;
+  - le PDF, lu par son texte (et par sa 1re page s'il est scanné) ;
+  - la lecture par Claude Haiku 4.5, avec l'image réduite à 1024 px.
+- Vérifié : verif-lecture163 passe ses 36 vérifications dans Chrome (dont un contact importé au numéro brut, sans doublon) (relais remplacé par des réponses enregistrées, lundi 7/12/2026), et elle est rouge sur bf57135.
+- Vu en passant, déjà sur bf57135, non corrigé : « organise une réunion avec Julien Morel mercredi à 16h » donne le titre « Réunion avec Julien et Morel » quand Julien Morel est un contact.
