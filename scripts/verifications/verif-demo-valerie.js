@@ -243,7 +243,7 @@ if (T.erreur || !T.dedans) {
   verifie('jamais envoyés au serveur : la synchronisation les laisse de côté, et ne les efface pas', eq(K.syncContacts, ['c_vrai1']) && K.syncRdv === 0 && K.ignore && T.apresPoser.exemples === 25 && T.apresPoser.vrais === 1, JSON.stringify([K.syncContacts, K.syncRdv, K.ignore, T.apresPoser]));
   verifie('jamais recopiés à l’appairage', eq(K.paquet, ['c_vrai1']) && K.paquetRdv === 0, JSON.stringify([K.paquet, K.paquetRdv]));
   verifie('jamais de rappel sur le téléphone pour un rendez-vous d’exemple', K.rappelsExemple === false);
-  verifie('Charly le dit, avec « Supprimer les exemples »', /C’est gardé/.test(K.texte) && K.bouton, K.texte);
+  verifie('Charly le dit, avec « Supprimer les exemples » en haut (mission 176 : un seul bouton, celui du haut)', /C’est gardé/.test(K.texte) && /Supprimer les exemples\u00A0» en haut\./.test(K.texte) && !K.bouton, K.texte);
   titre('5. Rien ne part vers un exemple gardé');
   const G = T.gardeFous;
   verifie('ni message, ni demande, ni rendez-vous à plusieurs, ni proposition de créneaux', ['message', 'demande', 'groupe', 'confirmer', 'proposition', 'libres'].every((k) => G[k] === 'exemple'), JSON.stringify(G));

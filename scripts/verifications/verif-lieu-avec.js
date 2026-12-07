@@ -57,7 +57,8 @@ const js = `<script>window.addEventListener('load', function () { setTimeout(asy
     if (g) { await tcConfirmerRdvGroupe(g._groupe.id, 0); await attendre(600); }
     var ev = events.slice(avant).filter(function (e) { return Array.isArray(e.invites) && e.invites.length === 3; })[0];
     R.groupeLieu = ev ? ev.lieu : null;
-    R.groupeCarte = g ? String(renderChatMessage(g)).replace(/<[^>]+>/g, ' ').replace(/\\s+/g, ' ') : '';
+    // Mission 176 : la confirmation (et son lieu) est le message qui suit la carte, sous la bulle du créneau touché.
+    R.groupeCarte = g ? String(renderChatMessage(g)).replace(/<[^>]+>/g, ' ').replace(/\\s+/g, ' ') + ' ' + charlyIA.history.slice(charlyIA.history.indexOf(g) + 1).map(function (m) { return String(m.content || ''); }).join(' ') : '';
     if (ev) {
       openEventModal(ev); await attendre(200);
       R.ficheGroupe = document.getElementById('emBody').innerText;

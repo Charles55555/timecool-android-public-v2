@@ -4654,3 +4654,28 @@ Charles, 06/12 : pour présenter TimeCool aux entreprises, un dirigeant doit pou
 - Vérifié :
   - verif-demo175 : 23 vérifications ;
   - 16 anciennes suites suivent les nouveaux textes (suites-maj175).
+
+## 07/12/2026 — Mission 176 : huit écarts aux règles d'or dans la démonstration publiée (session Codeur)
+- TESTEURS a joué les 12 exemples sur fd46680, bouton après bouton, et a relevé 8 écarts. Corrigés dans un seul commit :
+  1. Dîner : la confirmation complète (« ✅ C'est noté : …, avec Emma, Léa et Inès. Chacun l'a dans son agenda. ») est un message SOUS la bulle du créneau touché. La carte garde ses créneaux, avec le créneau choisi coché, et il n'y a plus « C'est calé » en plus dans la démo.
+  2. Pour tout Charly : une carte validée perd « Valider / Modifier / Recommencer » et dit « ✓ Ajouté à ton agenda ».
+  3. « Ouvrir la messagerie » (le bouton) a sa bulle. Dans la démo, « Voir d'autres exemples » est là au retour sur Charly.
+  4. Pour tout Charly, « J'envoie ? » a des boutons « Oui, envoie » / « Non ». Pour Sophie, l'ordre est : le message traduit, puis « C'est envoyé », puis sa réponse.
+  5. Stopper : la question « Tout supprimer / Garder » est la dernière chose à l'écran.
+  6. Garder / Tout supprimer : la bulle du bouton touché. Un seul « Supprimer les exemples », celui du haut : « … touche « Supprimer les exemples » en haut. ».
+  7. Supprimer + Oui : la bulle, puis « C'est fait : tous les exemples sont supprimés. … touche « Voir la démonstration » en haut. ».
+  8. Confiance : des phrases courtes, à la deuxième personne.
+- Après l'examen de la v1 :
+  - « Stopper la démo » a sa bulle ;
+  - « ↻ Recommencer » a sa bulle. La carte est laissée de côté et la demande d'origine repart : « D'accord, je recommence : « … » », puis une nouvelle carte ;
+  - un exemple touché pendant qu'une proposition attend la fait tomber ;
+  - « Oui, envoie » / « Non » ne perdent pas un brouillon.
+- Décisions du chef :
+  - le bilan des propositions ne répète pas la date (« mercredi 9 décembre : 11h, 14h ou 16h. », plusieurs jours séparés par « ; ») ;
+  - le bilan du retard est en deux phrases ;
+  - l'invitation est en phrases courtes, avec « Crois-moi, ».
+  - Le dentiste est déjà dit vrai : « … a choisi … Je le place dans ton agenda ? », puis « C'est fait, rendez-vous déplacé ». Rien à changer.
+- Vérifié :
+  - un parcours complet dans Chrome (12 exemples, puis Stopper, Garder, Supprimer) ;
+  - verif-demo175 : 40 vérifications, dont 14 pour la 176 ;
+  - 8 suites suivent les nouveaux textes (suites-maj176).

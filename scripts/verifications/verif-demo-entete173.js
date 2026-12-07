@@ -29,7 +29,7 @@ const TEXTES = {
 Object.keys(TEXTES).forEach((k) => verifie('texte ' + k + ' : « ' + TEXTES[k] + ' »', page.indexOf('  ' + k + ": '" + TEXTES[k] + "',") > -1));
 verifie('« Stopper la démo » et « Supprimer les exemples » : les textes d avant, inchangés', page.indexOf("  stopper: 'Stopper la démo',") > -1 && page.indexOf("  supprimerExemples: 'Supprimer les exemples',") > -1);
 verifie('les messages « C’est gardé » disent « touche « Supprimer les exemples » » (plus « Paramètres, puis »)', page.indexOf('Pour les enlever' + NB + ': Paramètres, puis') < 0 && page.indexOf('Pour les enlever : Paramètres, puis') < 0
-  && (page.match(/Pour les enlever[ \u00A0]: touche\u00A0«\u00A0Supprimer les exemples\u00A0»\.'/g) || []).length === 2);
+  && (page.match(/Pour les enlever[ \u00A0]: touche\u00A0«\u00A0Supprimer les exemples\u00A0» en haut\.'/g) || []).length === 2);   // mission 176 : « en haut »
 verifie('l accueil garde son texte (l invitation et la phrase d exemple)', page.indexOf("const TC_CHARLY_ACCUEIL_DEMO = [\n  'Tu veux voir tout ce dont je suis capable" + NB + "?',\n  'Je te montre avec un agenda d’exemple et des contacts d’exemple.',\n  'Voir la démonstration'\n];") > -1);
 verifie('le bouton de Paramètres reste (tcExemplesCadreHTML → tcSupprimerExemples)', /function tcExemplesCadreHTML\(\)[\s\S]{0,900}onclick="tcSupprimerExemples\(\)"/.test(page));
 verifie('les nouveaux textes sont dans TC_DEMO_V_TEXTES : traduits d avance avec ceux de la démonstration (tcDemoTraduire)', /const TC_DEMO_V_TEXTES = \{[\s\S]{0,4000}accueilExemples:/.test(page) && /Object\.keys\(TC_DEMO_V_TEXTES\)\.forEach/.test(page));
@@ -50,7 +50,7 @@ const ETAT = "const b = document.getElementById('tcDemoEntete173'), hd = documen
   + " const bd = document.querySelector('#tcDemoBandeau'), bdb = document.querySelector('#tcDemoBandeau button'); const lg = document.getElementById('tcAccueilLigne173');"
   + " return { texte: b.offsetParent !== null ? b.textContent : null, sousTitre: rb.top >= rt.bottom - 1, pleine: rb.width >= rh.width - 40, memeLigne: rb.top < rt.bottom && rb.bottom > rt.top,"
   + "  titreVisible: rt.width > 40 && ti.scrollWidth <= ti.clientWidth + 1, resetDedans: rr.right <= innerWidth + 0.5 && rr.width > 0, deborde: hd.scrollWidth > hd.clientWidth + 1,"
-  + "  boutonAccueil: !!document.getElementById('tcBoutonDemo'), ligne: lg ? lg.textContent : null, accueil: (document.getElementById('tcAccueilCharly') || {}).textContent || null,"
+  + "  boutonAccueil: !!document.getElementById('tcBoutonDemo'), ligne: lg ? lg.textContent : null, accueil: (document.getElementById('tcAccueilCharly') || {}).textContent || null, dernier176: (charlyIA.history[charlyIA.history.length - 1] || {}).content || null,"
   + "  bandeau: bd ? bd.textContent.trim() : null, bandeauCache: bd ? getComputedStyle(bd).display === 'none' : null, bandeauDansCharly: !!document.querySelector('#page-assistant #tcDemoBandeau'), bandeauBouton: bdb ? bdb.offsetParent !== null : null,"
   + "  bandeauBoutonTexte: bdb ? bdb.textContent : null, dialogue: (document.getElementById('tcConfirmExemples173') || {}).innerText || null, exemples: tcExemplesGardes().total,"
   + "  demo: tcDemoActive(), vraiRdv: events.some(function (e) { return e.id === 'vrai173'; }), vraiContact: contactsList.some(function (c) { return c.id === 'vraic173'; }),"
@@ -173,7 +173,7 @@ const ETAT = "const b = document.getElementById('tcDemoEntete173'), hd = documen
   verifie('« Stopper la démo » (en haut) pose la question d avant : « Tout supprimer » ou « Garder les exemples »', s.messages.some((m) => /^Tu veux que je supprime tout, ou tu préfères garder ces exemples/.test(m)), j(s.messages.slice(-2)));
   const g = R.garde || {};
   verifie('exemples gardés : en haut « 🗑️ Supprimer les exemples »', g.demo === false && g.exemples > 0 && g.texte === '🗑️ Supprimer les exemples', j(g));
-  verifie('le message « C’est gardé » dit « Pour les enlever : touche « Supprimer les exemples ». »', g.messages.some((m) => /^C’est gardé\./.test(m) && /Pour les enlever[ \u00A0]: touche\u00A0«\u00A0Supprimer les exemples\u00A0»\.$/.test(m)), j(g.messages.slice(-1)));
+  verifie('le message « C’est gardé » dit « Pour les enlever : touche « Supprimer les exemples » en haut. » (mission 176)', g.messages.some((m) => /^C’est gardé\./.test(m) && /Pour les enlever[ \u00A0]: touche\u00A0«\u00A0Supprimer les exemples\u00A0» en haut\.$/.test(m)), j(g.messages.slice(-1)));
   const ae = R.accueilExemples || {};
   verifie('accueil, exemples gardés : « Tu as gardé les exemples de la démonstration. Pour les enlever, clique ci-dessus… »', ae.ligne === TEXTES.accueilExemples && ae.boutonAccueil === false, j(ae.ligne));
   const dg = R.dialogue || {};
@@ -184,7 +184,7 @@ const ETAT = "const b = document.getElementById('tcDemoEntete173'), hd = documen
   const o = R.oui || {};
   verifie('« Oui » : la même suppression que Paramètres (contacts, rendez-vous et horaires d exemple), plus aucun exemple', !o.dialogue && o.exemples === 0, j(o));
   verifie('« Oui » : les vrais contacts et les vrais rendez-vous ne bougent pas', o.vraiRdv === true && o.vraiContact === true, j([o.vraiRdv, o.vraiContact]));
-  verifie('après la suppression : en haut, de nouveau « Voir la démonstration », et la phrase de l accueil', o.texte === 'Voir la démonstration' && o.ligne === TEXTES.accueilVoir, j(o));
+  verifie('après la suppression : en haut, de nouveau « Voir la démonstration », et Charly dit comment la revoir (la phrase de l accueil, ou mission 176 : « … touche « Voir la démonstration » en haut. » en dernier)', o.texte === 'Voir la démonstration' && (o.ligne === TEXTES.accueilVoir || (typeof o.dernier176 === 'string' && /^C’est fait\u00A0: tous les exemples sont supprimés\..*«\u00A0Voir la démonstration\u00A0» en haut\.$/.test(o.dernier176))), j(o));
   const p = R.petit || {};
   verifie('petit téléphone (320) : le libellé entier, sur sa ligne ; titre, avatar et ⟳ dans l écran ; rien ne déborde', p.texte === 'Voir la démonstration' && p.sousTitre && p.pleine && p.titreVisible && p.resetDedans && !p.deborde, j(p));
   const pc = R.pc || {};

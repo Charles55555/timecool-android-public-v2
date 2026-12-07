@@ -109,6 +109,56 @@ const DER = ' const der = function () { return charlyIA.history[charlyIA.history
       + " const k = charlyIA.history.length; tcDemoJouer('malade'); await attendre(function () { return !!(der()._questionnaire && der()._questionnaire.etat === 'choix' && /malade/.test(der().content)); }, 30000);"
       + " const s = charlyIA.history.slice(k); const iB = s.findIndex(function (m) { return m.role === 'user' && /Je suis malade/.test(m.content); }); const iA = s.findIndex(function (m) { return /laisse tomber/.test(String(m.content || '')); });"
       + " return { suite: s.map(function (m) { return m.role + ':' + String(m.content || '').slice(0, 50); }), bulle: iB, abandon: iA, modele: tcHistoriquePourIA().some(function (m) { return /laisse tomber/.test(m.content); }) };");
+    // ── Mission 176 (TESTEURS, 07/12 soir) : les huit écarts de la démonstration publiée, rejoués bouton après bouton. ──
+    // Avant chaque geste : Charly libre (plus de réponse de contact en route), comme un vrai utilisateur qui lit la réponse.
+    const LIBRE = " await attendre(function () { return !charlyIA.isLoading && _tcDemo && _tcDemo.occupe === 0 && _tcDemo.reponsesAttendues === 0 && !document.querySelector('#charlyChatBody .tc-etape-attente, #charlyChatBody [class*=attente]'); }, 30000);" + ATT(500);
+    const CLIC = " const clic = function (re) { const b = Array.from(document.querySelectorAll('#charlyChatBody button')).reverse().find(function (x) { return x.getClientRects().length && !x.disabled && re.test(x.textContent.trim()); }); if (b) b.click(); return !!b; };";
+    const SUITE = " const suite = function (k) { return charlyIA.history.slice(k).map(function (m) { return m.role + ':' + String(m.content || '').replace(/<[^>]+>/g, ' ').slice(0, 220); }); };";
+    // 1. Dîner : la bulle du créneau touché, puis la confirmation complète, en dernier ; le créneau choisi est coché sur la carte.
+    R.m176diner = await js(DER + CLIC + SUITE + " if (_tcQuestionnaire) tcQuestionnaireArreter(); tcDemoJouer('copines'); await attendre(function () { return !!(der()._groupe && der()._groupe.etat === 'choix'); }, 30000);"
+      + " const k = charlyIA.history.length; clic(/^🕐/); await attendre(function () { return autres() !== ''; }, 20000);"
+      + " const g = charlyIA.history.slice().reverse().find(function (m) { return m._groupe; });"
+      + " return { suite: suite(k), coche: !!document.querySelector('#charlyChatBody') && /✓ /.test(document.getElementById('charlyChatBody').innerText), choisi: g ? g._groupe.choisi : null, agenda: Array.from(document.querySelectorAll('#charlyChatBody button')).filter(function (x) { return x.getClientRects().length && /Voir dans mon agenda/.test(x.textContent); }).length };");
+    // 9. Examen : « ↻ Recommencer » : sa bulle, la carte laissée de côté, puis la demande d'origine relancée (nouvelle carte en dessous).
+    R.m176recommencer = await js(DER + CLIC + LIBRE + " tcDemoJouer('note'); await attendre(function () { return !!tcPropositionEnAttente(); }, 20000);" + ATT(600)
+      + " const p = tcPropositionEnAttente(); const k = charlyIA.history.length; clic(/Recommencer/); await attendre(function () { const q = tcPropositionEnAttente(); return !!q && q !== p; }, 20000);" + ATT(600)
+      + " return { suite: charlyIA.history.slice(k).map(function (m) { return m.role + ':' + String(m.content || '').replace(/\\[AGENDA\\][\\s\\S]*?\\[\\/AGENDA\\]/g, '').slice(0, 80); }), ancienne: !!(p && p._abandonne), valider: Array.from(document.querySelectorAll('#charlyChatBody button')).filter(function (x) { return x.getClientRects().length && !x.disabled && /Valider mon agenda/.test(x.textContent); }).length };");
+    // 10. Examen : une carte qui attend (piano non validé), puis l'exemple « Envoie trois créneaux à Julien » : la carte tombe, puis « Voir d'autres exemples ».
+    R.m176attente = await js(DER + LIBRE + " const k = charlyIA.history.length; tcDemoJouer('creneaux'); await attendre(function () { return autres() !== ''; }, 30000);" + ATT(600)
+      + " const s = charlyIA.history.slice(k).map(function (m) { return m.role + ':' + String(m.content || '').slice(0, 60); });"
+      + " return { suite: s, valider: Array.from(document.querySelectorAll('#charlyChatBody button')).filter(function (x) { return x.getClientRects().length && !x.disabled && /Valider mon agenda/.test(x.textContent); }).length, bouton: autres() };");
+    // 2. Piano : après « Valider mon agenda », la carte perd ses boutons et dit « ✓ Ajouté à ton agenda » (tout Charly).
+    R.m176piano = await js(DER + CLIC + LIBRE + " tcDemoJouer('note'); await attendre(function () { return !!tcPropositionEnAttente(); }, 20000);" + ATT(600)
+      + " const p = tcPropositionEnAttente(); clic(/Valider mon agenda/);" + ATT(1500)
+      + " const actifs = Array.from(document.querySelectorAll('#charlyChatBody button')).filter(function (x) { return x.getClientRects().length && !x.disabled; }).map(function (x) { return x.textContent.trim(); });"
+      + " return { ajoute: !!(p && p._ajoute176), dit: document.querySelectorAll('#charlyChatBody .tc-ajoute176').length, valider: actifs.filter(function (t) { return /Valider mon agenda|Modifier|Recommencer/.test(t); }).length };");
+    // 3. « Qui m'a demandé un rendez-vous ? » puis « Ouvrir la messagerie » : sa bulle ; au retour sur Charly, « Voir d'autres exemples ».
+    R.m176messagerie = await js(DER + LIBRE + " tcDemoJouer('demandes'); await attendre(function () { return /Je t’y emmène/.test(String(der().content || '')); }, 20000);"
+      + " const k = charlyIA.history.length; tcOuvrirMessagerie();" + ATT(600) + " const page = currentPage; navigate('assistant');" + ATT(800)
+      + " return { bulle: charlyIA.history.slice(k).filter(function (m) { return m.role === 'user'; }).map(function (m) { return m.content; }), page: page, bouton: autres() };");
+    // 4. Sophie : des boutons « Oui, envoie » / « Non » ; puis le message (traduit) d'abord, « C'est envoyé » ensuite, sa réponse après.
+    R.m176sophie = await js(DER + CLIC + LIBRE + " tcDemoJouer('anglais'); await attendre(function () { return !!der()._envoiEnAttente; }, 20000);" + ATT(400)
+      + " const boutons = Array.from(document.querySelectorAll('#charlyChatBody .tc-envoi176 button')).map(function (x) { return x.textContent.trim(); });"
+      + " document.getElementById('charlyInput').value = 'brouillon en cours'; const k = charlyIA.history.length; clic(/^Oui, envoie$/); await attendre(function () { return charlyIA.history.slice(k).some(function (m) { return /^Sa réponse, en français/.test(String(m.content || '')); }); }, 20000);"
+      + " const s = charlyIA.history.slice(k).map(function (m) { return m.role + ':' + String(m.content || '').slice(0, 60); });"
+      + " const i = function (re) { return s.findIndex(function (x) { return re.test(x); }); };"
+      + " return { brouillon: document.getElementById('charlyInput').value, boutons: boutons, suite: s, bulle: i(/^user:Oui, envoie$/), message: i(/^assistant:Ok, je dis à Sophie/), envoye: i(/^assistant:C’est envoyé à Sophie/), reponse: i(/^assistant:Sa réponse, en français/) };");
+    // 11. Chef : le bilan du malade ne répète pas la date ; des phrases courtes.
+    R.m176bilan = await js(DER + CLIC + LIBRE + " tcDemoJouer('malade'); await attendre(function () { return !!(der()._questionnaire && der()._questionnaire.etat === 'choix'); }, 30000);"
+      + " clic(/Oui, envoie/); await attendre(function () { return charlyIA.history.some(function (m) { return /^C’est fait\\. Repose-toi\\./.test(String(m.content || '')); }); }, 30000);"
+      + " const b = charlyIA.history.filter(function (m) { return /^C’est fait\\. Repose-toi\\./.test(String(m.content || '')); }).pop(); return { bilan: b ? String(b.content) : null };");
+    // 5. Stopper : la question « Tout supprimer / Garder » est la dernière chose à l'écran (plus de « Tu as tout vu » dessous).
+    R.m176stop = await js(DER + LIBRE + " await tcDemanderStopDemo();" + ATT(600)
+      + " const corps = document.getElementById('charlyChatBody'); const der2 = Array.from(corps.children).filter(function (x) { return x.getClientRects().length; }).pop();"
+      + " const h = charlyIA.history; return { autres: autres(), dernier: der2 ? der2.innerText.replace(/\\s+/g, ' ').trim().slice(-60) : '', avant: h.length > 1 ? h[h.length - 2].role + ':' + h[h.length - 2].content : null, stop: !!(h[h.length - 1]._demo && h[h.length - 1]._demo.stop) };");
+    // 6. Garder : sa bulle, puis « C'est gardé… « Supprimer les exemples » en haut. » ; un seul bouton « Supprimer les exemples ».
+    R.m176garder = await js(DER + CLIC + " clic(/^Garder les exemples$/);" + ATT(2500)
+      + " const h = charlyIA.history; return { fin: h.slice(-2).map(function (m) { return m.role + ':' + String(m.content || ''); }),"
+      + "  supprimer: Array.from(document.querySelectorAll('button')).filter(function (x) { return x.getClientRects().length && /Supprimer les exemples/.test(x.textContent); }).length };");
+    // 7. « Supprimer les exemples » puis « Oui » : sa bulle, puis ce qui est fait et comment revoir la démonstration.
+    R.m176supprimer = await js("navigate('assistant');" + ATT(400) + " document.getElementById('tcDemoEntete173').click();" + ATT(800)
+      + " const oui = document.getElementById('tcConfirmExemples173Oui'); if (oui) oui.click();" + ATT(1500)
+      + " return { fin: charlyIA.history.slice(-2).map(function (m) { return m.role + ':' + String(m.content || ''); }), exemples: contactsList.filter(function (c) { return c.exemple; }).length, haut: document.getElementById('tcDemoEntete173').textContent.trim() };");
     R.erreurs = await js("return window.__erreurs175 || [];");
   } catch (e) { R.erreur = String(e && e.stack || e); }
   try { ws && ws.close(); } catch (e) {}
@@ -167,6 +217,46 @@ const DER = ' const der = function () { return charlyIA.history[charlyIA.history
   const od = R.ordre || {};
   verifie('examen (règle 2) : pendant « Je leur envoie ? », l’exemple « malade » touché : sa bulle, puis « je laisse tomber la question… » (jamais envoyée au modèle), puis la réponse',
     od.bulle === 0 && od.abandon === 1 && od.modele === false, j(od));
+  console.log('-- C. Mission 176 : les huit écarts relevés sur la démonstration publiée --');
+  const d1 = R.m176diner || {};
+  verifie('176.1 (règles 2, 4) dîner : la bulle du créneau, puis « ✅ C’est noté : … avec Emma, Léa et Inès. Chacun l’a dans son agenda. » en dernier ; le créneau coché ; un seul « Voir dans mon agenda »',
+    Array.isArray(d1.suite) && d1.suite.length >= 2 && /^user:/.test(d1.suite[0]) && /^assistant:✅ C’est noté : .+, avec Emma, Léa et Inès\. Chacun l’a dans son agenda\./.test(d1.suite[d1.suite.length - 1]) && !d1.suite.some(function (x) { return /C’est calé/.test(x); })
+    && d1.coche && typeof d1.choisi === 'number' && d1.agenda === 1, j(d1));
+  const d2 = R.m176piano || {};
+  verifie('176.2 (règles 3, 7) piano : après « Valider mon agenda », la carte perd « Valider / Modifier / Recommencer » et dit « ✓ Ajouté à ton agenda »', d2.ajoute && d2.dit === 1 && d2.valider === 0, j(d2));
+  const d3 = R.m176messagerie || {};
+  verifie('176.3 (règles 1, 7) « Ouvrir la messagerie » : sa bulle ; au retour sur Charly, « 💡 Voir d’autres exemples »', j(d3.bulle) === j(['Ouvrir la messagerie']) && d3.page === 'messages' && d3.bouton === '💡 Voir d’autres exemples', j(d3));
+  const d4 = R.m176sophie || {};
+  verifie('176.4 (règle 2) Sophie : boutons « Oui, envoie » / « Non » ; puis sa bulle, le message traduit, « C’est envoyé à Sophie Carter. », sa réponse en français, dans cet ordre',
+    j(d4.boutons) === j(['Oui, envoie', 'Non']) && d4.bulle === 0 && d4.message > d4.bulle && d4.envoye > d4.message && d4.reponse > d4.envoye, j(d4));
+  const p8 = String((R.phrases || {}).confiance || '').split('\n');
+  verifie('176.8 (règle 8) « Qu’est-ce que tu as le droit de faire ? » : des phrases courtes (20 mots au plus), à la deuxième personne',
+    p8[1] === '1. Je te demande ton accord à chaque étape.' && p8[2] === '2. Je prépare tout. Je te demande ton accord avant d’écrire dans ton agenda ou à tes contacts.' && p8[3] === '3. Je fais tout seul. Tu n’as rien à valider.'
+    && p8.join(' ').split(/(?:[.:?!]\s+)/).every(function (s) { return s.trim().split(/\s+/).length <= 20; }) && !/Charly attend ma validation/.test(p8.join(' ')), j(p8));
+  verifie('176.4b (examen) « Oui, envoie » ne perd pas un brouillon déjà tapé dans le champ', d4.brouillon === 'brouillon en cours', j(d4.brouillon));
+  const e2 = R.m176recommencer || {};
+  verifie('176.9 (examen, règles 1 et 7) « ↻ Recommencer » : sa bulle, « D’accord, je recommence : « … » », la demande relancée et une nouvelle carte ; l’ancienne laissée de côté ; un seul « Valider mon agenda »',
+    Array.isArray(e2.suite) && e2.suite[0] === 'user:Recommencer' && /^assistant:D’accord, je recommence : « Note un cours de piano avec Clara mercredi à 17h »\./.test(e2.suite[1] || '') && /^user:Note un cours de piano/.test(e2.suite[2] || '')
+    && e2.ancienne && e2.valider === 1, j(e2));
+  const e3 = R.m176attente || {};
+  verifie('176.10 (examen, règle 7) piano non validé puis « Envoie trois créneaux à Julien » : la bulle, « J’ai laissé tomber… », plus aucun « Valider mon agenda », puis « Voir d’autres exemples »',
+    Array.isArray(e3.suite) && /^user:Envoie trois créneaux à Julien/.test(e3.suite[0]) && /^assistant:J’ai laissé tomber la proposition précédente/.test(e3.suite[1] || '') && e3.valider === 0 && e3.bouton === '💡 Voir d’autres exemples', j(e3));
+  const e4 = String((R.m176bilan || {}).bilan || '');
+  verifie('176.11 (chef) bilan du malade : « … je propose à Dr Claire Fontaine mercredi 9 décembre : 11h, 14h ou 16h. » (la date une seule fois), phrases de 20 mots au plus',
+    /• « Dentiste, Dr Fontaine » : je propose à Dr Claire Fontaine mercredi 9 décembre : 11h, 14h ou 16h\./.test(e4)
+    && e4.replace(/<br\s*\/?>/g, '\n').split(/\n|(?:[.!?;]\s+)/).every(function (s) { return s.trim().split(/\s+/).filter(function (w) { return /[0-9A-Za-zÀ-ÿ]/.test(w); }).length <= 20; }), e4);
+  verifie('176.12 (chef) l’invitation en phrases courtes : « TimeCool est un agenda qui parle aux autres agendas. Il simplifie la prise de rendez-vous… »',
+    page.indexOf("'TimeCool est un agenda qui parle aux autres agendas. Il simplifie la prise de rendez-vous, et m") > -1);
+  const d5 = R.m176stop || {};
+  verifie('176.13 (examen, règle 1) « Stopper la démo » : sa bulle, puis la question', d5.avant === 'user:Stopper la démo' && d5.stop === true, j(d5));
+  verifie('176.5 (règle 2) Stopper : la question « Tout supprimer / Garder » est la dernière chose à l’écran (plus de « Tu as tout vu » dessous)', d5.autres === '' && /Garder les exemples$/.test(d5.dernier), j(d5));
+  const d6 = R.m176garder || {};
+  verifie('176.6 (règles 1, 3) Garder : sa bulle, puis « C’est gardé… touche « Supprimer les exemples » en haut. » ; un seul bouton « Supprimer les exemples » (celui du haut)',
+    Array.isArray(d6.fin) && d6.fin[0] === 'user:Garder les exemples' && /^assistant:C’est gardé\.[\s\S]*«\s?Supprimer les exemples\s?» en haut\.$/.test(d6.fin[1]) && d6.supprimer === 1, j(d6));
+  const d7 = R.m176supprimer || {};
+  verifie('176.7 (règles 5, 6) « Supprimer les exemples » puis « Oui » : sa bulle, puis « C’est fait : tous les exemples sont supprimés. … touche « Voir la démonstration » en haut. »',
+    Array.isArray(d7.fin) && d7.fin[0] === 'user:Supprimer les exemples' && d7.fin[1] === 'assistant:C’est fait' + NB + ': tous les exemples sont supprimés. Tes vrais contacts et tes vrais rendez-vous n’ont pas bougé. Pour revoir la démonstration, touche «' + NB + 'Voir la démonstration' + NB + '» en haut.'
+    && d7.exemples === 0 && d7.haut === 'Voir la démonstration', j(d7));
   console.log('');
   console.log(ko ? 'ÉCHEC : ' + ko + ' vérification(s) sur ' + (ok + ko) + '.' : 'OK : ' + ok + ' vérifications.');
   process.exit(ko ? 1 : 0);

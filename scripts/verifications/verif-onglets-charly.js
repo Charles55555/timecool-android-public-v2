@@ -147,7 +147,7 @@ const prevenance = async (t) => ctx.tcGererPrevenance(t, ctx.tcDetecterPrevenanc
   await taper('oui');
   verifie('« oui » : rien ne bouge dans l agenda, rien n est sauvegardé', fige() === AGENDA_FIGE && trace.saves === 0, fige());
   verifie('Marc (TimeCool) reçoit le message du retard : 20 minutes, « Je serai là vers 11h20 »', trace.envois.length === 1 && trace.envois[0][0] === 'Marc Dupont' && /environ 20 minutes de retard/.test(trace.envois[0][1]) && /Je serai là vers 11h20\.$/.test(trace.envois[0][1]), JSON.stringify(trace.envois));
-  verifie('« C’est fait. », la ligne du retard, Marc prévenu, aucun « Déplacé », questionnaire fini', /^C’est fait\.\n• Retard d’environ 20 minutes pour « Dentiste » .*arrivée vers 11h20\n• Prévenu par la messagerie TimeCool : Marc Dupont$/.test(dc()) && !/Déplacé/.test(dc()) && enCours() === null, dc());
+  verifie('« C’est fait. », la ligne du retard, Marc prévenu, aucun « Déplacé », questionnaire fini', /^C’est fait\.\n• Retard d’environ 20 minutes pour « Dentiste » \([^)]*\)\. Arrivée vers 11h20\.\n• Prévenu par la messagerie TimeCool : Marc Dupont$/.test(dc()) && !/Déplacé/.test(dc()) && enCours() === null, dc());
 
   reinit();
   await ctx.tcPrevenirRetard('Je vais être en retard');

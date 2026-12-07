@@ -52,8 +52,9 @@ console.log('\n── Mot pour mot ──');
 [
   'Salut Julian,',
   "J'ai testé l'application gratuite TimeCool et je la trouve exceptionnelle.",
-  'TimeCool est un agenda qui parle aux autres agendas pour simplifier la prise de rendez-vous, ou même la saisie d\'un rendez-vous grâce à Charly IA.',
-  'Crois moi tu vas être surpris !',
+  // Mission 176 (chef) : des phrases courtes ; « Crois-moi, » (grammaire).
+  'TimeCool est un agenda qui parle aux autres agendas. Il simplifie la prise de rendez-vous, et même la saisie d\'un rendez-vous grâce à Charly IA.',
+  'Crois-moi, tu vas être surpris !',
   'Rejoins-moi sur TimeCool, on va optimiser notre temps : https://timecool.fr',
 ].forEach((ligne) => {
   verifie('« ' + ligne.slice(0, 46) + (ligne.length > 46 ? '…' : '') + ' »',

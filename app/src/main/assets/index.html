@@ -15284,9 +15284,9 @@ const TC_DEMO_V_TEXTES = {
   toutSupprimer: 'Tout supprimer',
   garder: 'Garder les exemples',
   supprime: 'C’est fait : tout est supprimé. Tes vrais contacts et tes vrais rendez-vous sont là, comme avant.',
-  garde: 'C’est gardé. Chaque contact et chaque rendez-vous d’exemple porte le mot « Exemple ». Rien ne leur est jamais envoyé.\nPour les enlever : touche « Supprimer les exemples ».',
+  garde: 'C’est gardé. Chaque contact et chaque rendez-vous d’exemple porte le mot « Exemple ». Rien ne leur est jamais envoyé.\nPour les enlever : touche « Supprimer les exemples » en haut.',
   // Mission 159 : quand les horaires de la démonstration sont gardés aussi.
-  gardeHoraires159: 'C’est gardé. Chaque contact, chaque rendez-vous et chaque horaire d’exemple porte le mot « Exemple ». Rien ne leur est jamais envoyé, et tes contacts ne voient pas ces horaires : ils servent seulement à toi.\nPour les enlever : touche « Supprimer les exemples ».',
+  gardeHoraires159: 'C’est gardé. Chaque contact, chaque rendez-vous et chaque horaire d’exemple porte le mot « Exemple ». Rien ne leur est jamais envoyé, et tes contacts ne voient pas ces horaires : ils servent seulement à toi.\nPour les enlever : touche « Supprimer les exemples » en haut.',
   supprimerExemples: 'Supprimer les exemples',
   // Mission 173 : l'en-tête de Charly IA, la confirmation, et la ligne de l'accueil.
   voirDemo: 'Voir la démonstration',
@@ -15297,6 +15297,8 @@ const TC_DEMO_V_TEXTES = {
   accueilVoir: 'Clique ci-dessus sur le bouton « Voir la démonstration ».',
   accueilExemples: 'Tu as gardé les exemples de la démonstration. Pour les enlever, clique ci-dessus sur le bouton « Supprimer les exemples ».',
   exemplesSupprimes: 'Les exemples sont supprimés.',
+  // Mission 176 : après « Supprimer les exemples » puis « Oui », dans la conversation.
+  supprimes176: 'C’est fait : tous les exemples sont supprimés. Tes vrais contacts et tes vrais rendez-vous n’ont pas bougé. Pour revoir la démonstration, touche « Voir la démonstration » en haut.',
   exemple: 'Exemple',
   rienEnvoye: 'C’est un exemple : rien n’est envoyé.',
   cadreTitre: 'Exemples de la démonstration',
@@ -15556,7 +15558,10 @@ async function tcDemanderStopDemo() {
   await tcDemoAttendre(etat);
   if (_tcDemo !== etat) return;
   const ouverte = charlyIA.history.some(function (x) { return x && x._demo && x._demo.stop && !x._demo.repondu; });
-  if (!ouverte) charlyIA.history.push({ role: 'assistant', content: TC_DEMO_V_TEXTES.question, appText: true, _app: true, _demo: { stop: true } });
+  if (!ouverte) {
+    charlyIA.history.push({ role: 'user', content: tcDemoTexte(TC_DEMO_V_TEXTES.stopper), _choix: true });   // mission 176 : le bouton touché se rappelle
+    charlyIA.history.push({ role: 'assistant', content: TC_DEMO_V_TEXTES.question, appText: true, _app: true, _demo: { stop: true } });
+  }
   if (typeof currentPage !== 'undefined' && currentPage !== 'assistant') navigate('assistant');
   renderCharlyChat();
 }
@@ -15567,7 +15572,7 @@ function tcRepondreStopDemo(garder) {
   if (!etat) return;
   const m = charlyIA.history.filter(function (x) { return x && x._demo && x._demo.stop && !x._demo.repondu; }).pop();
   if (m) m._demo.repondu = true;
-  if (!garder) return tcQuitterDemo();
+  if (!garder) return tcQuitterDemo({ toutSupprimer176: true });
   // Ce qui reste : les contacts et les rendez-vous d'exemple, tels qu'ils sont à cet instant (un rendez-vous décalé reste décalé).
   const copie = function (x) { return JSON.parse(JSON.stringify(x)); };
   tcQuitterDemo({ garder: {
@@ -15660,7 +15665,15 @@ async function tcConfirmerSuppressionExemples173() {
   f.addEventListener('click', function (e) { if (e.target === f) fermer(); });
   document.body.appendChild(f);
   document.getElementById('tcConfirmExemples173Non').onclick = fermer;
-  document.getElementById('tcConfirmExemples173Oui').onclick = async function () { fermer(); await tcSupprimerExemples(); tcMajDemoEntete173(); };
+  document.getElementById('tcConfirmExemples173Oui').onclick = async function () {
+    fermer();
+    // Mission 176 (règles d'or 1 et 5) : la bulle du bouton, puis ce qui est fait et comment revoir la démonstration.
+    charlyIA.history.push({ role: 'user', content: tcDemoTexte173(T.supprimerExemples), _choix: true });
+    await tcSupprimerExemples();
+    charlyIA.history.push({ role: 'assistant', content: T.supprimes176, appText: true, _app: true, _demo: {} });
+    tcMajDemoEntete173();
+    if (typeof renderCharlyChat === 'function') renderCharlyChat();
+  };
 }
 
 /** « Supprimer les exemples » : les contacts et les rendez-vous d'exemple gardés quittent l'appareil ; le reste ne bouge pas. */
@@ -15726,6 +15739,8 @@ async function tcDemoScenarioV(texte) {
   if (!p) return false;
   _tcDemo.faites[p.id] = true;
   tcPousserMessageUtilisateur(texte);
+  // Mission 176 (règle d'or 7) : une carte qui attendait tombe (« Proposition laissée de côté »), la phrase sous la bulle de l'exemple.
+  if (typeof tcLaisserTomberCarte110 === 'function') tcLaisserTomberCarte110();
   const scenes = { creneaux: tcDemoSceneCreneauxV, trajet: tcDemoSceneTrajetV, dispos: tcDemoSceneDisposV, inviter: tcDemoSceneInviterV, confiance: tcDemoSceneConfianceV, gratuit: tcDemoSceneGratuitV };
   try { await scenes[p.id](); } catch (e) { console.warn('Démonstration :', e); }
   if (typeof tcFinEtapes === 'function') await tcFinEtapes();
@@ -15817,7 +15832,8 @@ function tcDemoTexteInvitationV(jeanne) {
 /** Vidéo 11 : les trois niveaux, et celui choisi. */
 function tcDemoTexteConfianceV(n) {
   return 'Ce que j’ai le droit de faire, c’est toi qui le choisis, en trois niveaux :\n'   // mission 175
-    + TC_CONFIANCE_PROFILS.map(function (p) { return p.n + '. ' + p.texte; }).join('\n')
+    // Mission 176 (règle d'or 8) : des phrases courtes, à la deuxième personne.
+    + ['1. Je te demande ton accord à chaque étape.', '2. Je prépare tout. Je te demande ton accord avant d’écrire dans ton agenda ou à tes contacts.', '3. Je fais tout seul. Tu n’as rien à valider.'].join('\n')
     + '\nAujourd’hui, c’est le niveau ' + n + '. Tu le changes quand tu veux, dans Paramètres : « Ma confiance en Charly ».';
 }
 
@@ -16121,8 +16137,12 @@ function tcDemoServeur() {
       const _l = _tcDemo && _tcDemo.valerie && _c ? _c.langue : '';
       if ((_l === 'en' || _l === 'es') && typeof tcDemoTraductionV === 'function') {
         const r = tcDemoTraductionV(texte, _l);
+        // Mission 176 (règle d'or 2) : ce que Charly a écrit d'abord (avant « C'est envoyé »), sa réponse en français après elle.
+        const _l176 = tcDemoTexteLangueV(_c, _l, r).split('\n');
+        const _rep176 = _l176.filter(function (x) { return /^Sa réponse, en français/.test(x); });
+        tcDemoDireV(_l176.filter(function (x) { return !/^Sa réponse, en français/.test(x); }).join('\n'));
         tcDemoReponseDe(reference, r.rep, function () {
-          tcDemoDireV(tcDemoTexteLangueV(_c, _l, r));
+          if (_rep176.length) tcDemoDireV(_rep176.join('\n'));
         });
         return { ok: true };
       }
@@ -16275,7 +16295,8 @@ function tcRendreDemo(m) {
       return '<button onclick="' + b[1] + '" style="padding:9px 16px; background:#e8f0fe; color:#1a3d6e; border:1.5px solid #c6dafc; border-radius:16px; font-size:13px; font-weight:700; cursor:pointer;">' + escapeHTML(tcDemoTexte(b[0])) + '</button>';
     }).join('') + '</div>';
   }
-  if (d.garde && !_tcDemo && typeof tcExemplesGardes === 'function' && tcExemplesGardes().total) {
+  // Mission 176 (règle d'or 3) : plus de second « Supprimer les exemples » sous le message ; celui du haut suffit.
+  if (false && d.garde && !_tcDemo && typeof tcExemplesGardes === 'function' && tcExemplesGardes().total) {
     h += '<div style="margin-top:10px;"><button onclick="tcSupprimerExemples()" style="padding:9px 16px; background:#fff; color:var(--g-red); border:1.5px solid #f5b8b3; border-radius:16px; font-size:13px; font-weight:700; cursor:pointer;">🗑️ '
       + escapeHTML(tcDemoTexte(TC_DEMO_V_TEXTES.supprimerExemples)) + '</button></div>';
   }
@@ -16408,7 +16429,7 @@ function tcDemoApres(essai) {
 function tcVoirAutres175() {
   if (typeof _tcDemo === 'undefined' || !_tcDemo || !_tcDemo.valerie || !_tcDemo.voirAutres) return '';
   const der = charlyIA.history[charlyIA.history.length - 1];
-  if (!der || der.role === 'user' || (der._demo && der._demo.phrases)) return '';
+  if (!der || der.role === 'user' || (der._demo && (der._demo.phrases || der._demo.stop))) return '';   // mission 176 : la question de « Stopper » en dernier
   // Une proposition attend « Valider mon agenda » : une seule suite à la fois (règle d'or 7).
   try { if (typeof tcPropositionEnAttente === 'function' && tcPropositionEnAttente()) return ''; } catch (e) {}
   const restent = tcDemoPhrases().filter(function (p) { return !_tcDemo.faites[p.id]; });
@@ -16637,8 +16658,10 @@ function tcQuitterDemo(options) {
         _dispoData = null;
       }
     } catch (e) {}
+    charlyIA.history.push({ role: 'user', content: tcDemoTexte(TC_DEMO_V_TEXTES.garder), _choix: true });   // mission 176 : le bouton touché se rappelle
     charlyIA.history.push({ role: 'assistant', content: plages159 ? TC_DEMO_V_TEXTES.gardeHoraires159 : TC_DEMO_V_TEXTES.garde, appText: true, _app: true, _demo: { garde: true } });
   } else {
+    if (etat.valerie && options && options.toutSupprimer176) charlyIA.history.push({ role: 'user', content: tcDemoTexte(TC_DEMO_V_TEXTES.toutSupprimer), _choix: true });   // mission 176
     if (etat.valerie) charlyIA.history.push({ role: 'assistant', content: TC_DEMO_V_TEXTES.supprime, appText: true, _app: true, _demo: {} });
     charlyIA.history.push({ role: 'assistant', content: etat.pro ? TC_DEMO_TEXTES_PRO.apresQuitter : TC_DEMO_TEXTES.apresQuitter, appText: true, _app: true, _demo: { importer: true } });
   }
@@ -17098,7 +17121,25 @@ function tcBouton134(cle) {
 
 /** Une ligne de la conversation : le message (plié tant qu'il n'est pas déplié), « Voir dans mon agenda », « Voir le détail ». */
 function tcLigne134(m) {
-  return renderChatMessage(tcVue134(m)) + (typeof tcSousVoir111 === 'function' ? tcSousVoir111(m) : '') + tcBoutonDetail134(m);
+  return renderChatMessage(tcVue134(m)) + (typeof tcSousVoir111 === 'function' ? tcSousVoir111(m) : '') + tcBoutonDetail134(m)
+    + (typeof tcBoutonsEnvoi176 === 'function' ? tcBoutonsEnvoi176(m) : '');
+}
+
+/** Mission 176 : « J'envoie ? » : deux boutons, comme ailleurs (« Oui, envoie » / « Non ») ; répondre au clavier marche toujours. */
+function tcBoutonsEnvoi176(m) {
+  if (!m || !m._envoiEnAttente || m._envoiEnAttente._resolu || typeof tcEnvoiEnAttente !== 'function' || tcEnvoiEnAttente() !== m) return '';
+  const st = 'flex:1 1 140px; padding:10px 14px; border-radius:16px; font-size:14px; font-weight:700; cursor:pointer; ';
+  return '<div class="tc-envoi176" style="display:flex; gap:8px; flex-wrap:wrap; margin:-4px 0 12px 44px;">'
+    + '<button onclick="tcRepondreEnvoi176(true)" style="' + st + 'background:var(--g-blue); color:#fff; border:1.5px solid var(--g-blue);">Oui, envoie</button>'
+    + '<button onclick="tcRepondreEnvoi176(false)" style="' + st + 'background:#fff; color:var(--g-blue); border:1.5px solid var(--g-blue);">Non</button></div>';
+}
+/** Un bouton de « J'envoie ? » touché : comme s'il l'avait écrit (sa bulle, puis la suite). */
+function tcRepondreEnvoi176(oui) {
+  const inp = document.getElementById('charlyInput');
+  if (!inp || typeof charlySendMessage !== 'function') return;
+  const avant = inp.value;   // un brouillon déjà tapé n'est pas perdu
+  inp.value = oui ? 'Oui, envoie' : 'Non';
+  return Promise.resolve(charlySendMessage()).then(function () { if (avant && !inp.value) inp.value = avant; });
 }
 
 /** Sous un message plié (hors questionnaire, qui l'a dans sa bulle) : « Voir le détail ». */
@@ -17871,10 +17912,10 @@ function renderChatMessage(m) {
                 </div>
               `;
             }).join('')}
-            ${m._abandonne ? '<div class="tc-laissee163" style="margin-top:10px; font-size:12px; color:var(--text-sec);">⏸️ Proposition laissée de côté.</div>' : `<div style="margin-top:12px; display:flex; gap:6px; flex-wrap:wrap;">
+            ${m._ajoute176 ? '<div class="tc-ajoute176" style="margin-top:10px; font-size:12.5px; font-weight:600; color:var(--g-green);">✓ Ajouté à ton agenda</div>' : m._abandonne ? '<div class="tc-laissee163" style="margin-top:10px; font-size:12px; color:var(--text-sec);">⏸️ Proposition laissée de côté.</div>' : `<div style="margin-top:12px; display:flex; gap:6px; flex-wrap:wrap;">
               <button onclick="validateAgendaProposal('${m.tempId || ''}')" style="flex:1; min-width:120px; padding:10px; background:var(--g-green); color:white; border:none; border-radius:10px; font-size:12px; font-weight:600; cursor:pointer;">✅ Valider mon agenda</button>
               <button onclick="charlyQuickReply('Modifie : ')" style="flex:1; min-width:80px; padding:10px; background:#fef7e0; color:#8a6500; border:1px solid #fbd784; border-radius:10px; font-size:12px; font-weight:600; cursor:pointer;">✏️ Modifier</button>
-              <button onclick="charlyQuickReply('Recommence depuis le début')" style="flex:1; min-width:80px; padding:10px; background:#f1f3f4; color:var(--text); border:1.5px solid var(--border); border-radius:10px; font-size:12px; font-weight:600; cursor:pointer;">↻ Recommencer</button>
+              <button onclick="tcRecommencer176('${m.tempId || ''}')" style="flex:1; min-width:80px; padding:10px; background:#f1f3f4; color:var(--text); border:1.5px solid var(--border); border-radius:10px; font-size:12px; font-weight:600; cursor:pointer;">↻ Recommencer</button>
             </div>`}
           </div>
       `;
@@ -19736,6 +19777,7 @@ function validateAgendaProposalFromMsg(msg) {
     categorie:'rdv',
     detail:`Charly IA a créé ${added} créneaux dans ton agenda — ${datesList}.`
   });
+  msg._ajoute176 = true;   // mission 176 : la carte validée perd ses boutons (« ✓ Ajouté à ton agenda »)
   charlyIA.history.push({_app: true, role:'assistant', content:`✅ C'est noté : ${added > 1 ? added + ' créneaux ajoutés' : 'rendez-vous ajouté'} à ton agenda. Tu peux aller vérifier.${doublons ? ' (' + doublons + ' déjà présent' + (doublons > 1 ? 's' : '') + ', non dupliqué' + (doublons > 1 ? 's' : '') + ')' : ''}`});
   // Injecter le follow-up si Charly avait posé une question après le bloc [AGENDA]
   const followUpMsg = charlyIA.history.slice().reverse().find(m => m._followUp);
@@ -21553,6 +21595,30 @@ function tcPousserAbandon175(phrase, nature) {
   const h = charlyIA.history;
   const bulleDejaLa = h.slice(Math.max(0, _tcTour163), h.length - 1).some(function (x) { return x && x.role === 'user' && !x.hidden; });
   _tcAbandonApres163 = (_tcTour163 >= 0 && _tcTour163 < h.length && !bulleDejaLa) ? m : null;
+}
+
+/**
+ * Mission 176 : « ↻ Recommencer » sur une carte : sa bulle, la carte laissée de côté (sans boutons), puis la demande qui l'avait
+ * créée repart, comme si elle venait d'être écrite (sa bulle, puis la nouvelle réponse en dessous).
+ */
+async function tcRecommencer176(tempId) {
+  const h = charlyIA.history;
+  const m = (tempId && h.find(function (x) { return x && x.role === 'assistant' && x.tempId === tempId; })) || (typeof tcPropositionEnAttente === 'function' ? tcPropositionEnAttente() : null);
+  if (!m || m._validated) return;
+  const i = h.indexOf(m);
+  let demande = '';
+  for (let j = i - 1; j >= 0; j--) { if (h[j] && h[j].role === 'user' && !h[j]._choix && !h[j].hidden) { demande = String(h[j]._corrige || h[j].content || ''); break; } }
+  m._validated = true; m._abandonne = true;
+  h.push({ role: 'user', content: 'Recommencer', _choix: true });
+  if (!demande) { h.push({ role: 'assistant', nature: 'question', content: 'D’accord, je laisse cette proposition de côté. Que veux-tu noter ?' }); renderCharlyChat(); return; }
+  h.push({ role: 'assistant', content: 'D’accord, je recommence : « ' + demande + ' ».', _abandon163: true });
+  renderCharlyChat();
+  const inp = document.getElementById('charlyInput');
+  if (!inp || typeof charlySendMessage !== 'function') return;
+  const avant = inp.value;
+  inp.value = demande;
+  await charlySendMessage();
+  if (avant && !inp.value) inp.value = avant;
 }
 
 function tcReplacerAbandon163() {
@@ -29598,8 +29664,11 @@ function tcDetecterOuvrirMessagerie(text) {
 }
 function tcOuvrirMessagerie(text) {
   if (text) tcPousserMessageUtilisateur(text);
+  else charlyIA.history.push({ role: 'user', content: 'Ouvrir la messagerie', _choix: true });   // mission 176 : le bouton touché se rappelle
   if (typeof navigate === 'function') { try { navigate('messages'); } catch (e) {} }
   charlyIA.history.push({ role: 'assistant', nature: 'reponse', content: 'Voilà, tu es dans la messagerie : les demandes reçues y attendent ta réponse.' });
+  // Mission 176 : dans la démonstration, la suite (« Voir d'autres exemples ») est là au retour sur Charly.
+  if (typeof _tcDemo !== 'undefined' && _tcDemo && _tcDemo.valerie && typeof tcDemoApres === 'function') tcDemoApres();
   renderCharlyChat();
 }
 
@@ -34473,7 +34542,7 @@ async function tcQuestionnaireExecuter(r, fin) {
   if (propositions) propositions.res.envois.forEach(function (e) { envois.push(e); });
   const lignes = [fin];
   // Le retard d'abord, puis ce qui a bougé à cause de lui (testeurs, 15/10).
-  if (r.action === 'retard') presents.filter(function (e) { return !r._retardRdv || e.id === r._retardRdv.id; }).forEach(function (e) { lignes.push('• Retard d’environ ' + r.minutes + ' minutes pour « ' + e.title + ' » (' + tcQuestionnaireQuand(e.date, e) + '), arrivée vers ' + tcQuestionnaireHeure(e.startH * 60 + e.startM + Number(r.minutes))); });
+  if (r.action === 'retard') presents.filter(function (e) { return !r._retardRdv || e.id === r._retardRdv.id; }).forEach(function (e) { lignes.push('• Retard d’environ ' + r.minutes + ' minutes pour « ' + e.title + ' » (' + tcQuestionnaireQuand(e.date, e) + '). Arrivée vers ' + tcQuestionnaireHeure(e.startH * 60 + e.startM + Number(r.minutes)) + '.'); });   // mission 176 : deux phrases courtes
   deplaces.forEach(function (x) { lignes.push('• Déplacé : « ' + x.ev.title + ' », ' + tcQuestionnaireQuand(x.ev.date, x.ev)); });
   groupes.forEach(function (e) { lignes.push('• « ' + e.title + ' » reste à sa place. Pour un nouveau moment ensemble, dis-moi « Trouve un rendez-vous commun avec ' + tcPrenomsInvites(e) + ' ».'); });
   laisses.forEach(function (e) { lignes.push('• Laissé en place : « ' + e.title + ' », ' + tcQuestionnaireQuand(e.date, e)); });
@@ -34673,7 +34742,17 @@ async function tcEnvoyerPropositions(items) {
     if (it.lot) ev.lotDecalage = { id: it.lot, apres: it.apres || null };
     // Mission 91 (examen) : les créneaux vraiment partis, tels que le serveur les a gardés.
     const partis = Array.isArray(d.creneaux) && d.creneaux.length ? d.creneaux.map(function (x) { return x.libelle; }) : it.creneaux.map(tcPropositionLibelle);
-    res.details.push('• « ' + ev.title + ' » : je propose à ' + c.name + ' ' + tcNomsLisibles(partis).replace(/ et ([^,]*)$/, ' ou $1'));
+    // Mission 176 : un seul jour : « mercredi 9 décembre : 11h, 14h ou 16h. » (la date n'est pas répétée).
+    // Plusieurs jours : « mercredi 9 décembre : 12h ou 15h ; jeudi 10 décembre : 11h. »
+    const _j176 = partis.map(function (x) { return String(x).split(' à '); });
+    const _ou176 = function (l) { return tcNomsLisibles(l).replace(/ et ([^,]*)$/, ' ou $1'); };
+    let _txt176 = _ou176(partis);
+    if (_j176.length > 1 && _j176.every(function (p) { return p.length === 2; })) {
+      const _g176 = [];
+      _j176.forEach(function (p) { let g = _g176.filter(function (x) { return x.j === p[0]; })[0]; if (!g) { g = { j: p[0], h: [] }; _g176.push(g); } g.h.push(p[1]); });
+      _txt176 = _g176.map(function (g) { return g.j + ' : ' + _ou176(g.h); }).join(' ; ') + '.';
+    }
+    res.details.push('• « ' + ev.title + ' » : je propose à ' + c.name + ' ' + _txt176);
     if (c.referenceCompte) { if (res.proposes.indexOf(c.name) < 0) res.proposes.push(c.name); }
     else res.envois.push({ nom: c.name, phone: c.phone || '', email: c.email || '', titre: ev.title, texte: texte + ' ' + d.url });
   }
@@ -40379,7 +40458,8 @@ function tcRendreGroupe(m) {
   let h = '';
   if (g.preambule) h += '<div style="margin-bottom:8px;">' + escapeHTMLSafe(g.preambule) + '</div>';
 
-  if (g.etat === 'fait' && g.resultat) {
+  // Mission 176 : depuis la 176, la confirmation est un message sous la bulle du créneau (règle d'or 2) ; la carte garde ses créneaux.
+  if (g.etat === 'fait' && g.resultat && !g._confirme176) {
     const r = g.resultat;
     h += '✅ C’est noté : <b>' + escapeHTMLSafe(r.libelle || '') + ' à ' + escapeHTMLSafe((r.heure || '').replace(':', 'h'))
       + '</b>, avec ' + tcListeDePrenoms(r.inclus) + '. Chacun l’a dans son agenda.'
@@ -40409,8 +40489,8 @@ function tcRendreGroupe(m) {
       const fin = s.heure + (s.duree || g.duree);
       const lib = s.libelle.charAt(0).toUpperCase() + s.libelle.slice(1);
       h += '<button ' + (g.etat === 'choix' ? '' : 'disabled ') + 'onclick="tcConfirmerRdvGroupe(\'' + g.id + '\',' + i + ')" '
-        + 'style="display:block; width:100%; text-align:left; margin-bottom:6px; padding:10px 12px; background:#e8f0fe; color:#1a3d6e; border:1.5px solid #c6dafc; border-radius:10px; font-size:13.5px; font-weight:600; cursor:pointer;">'
-        + '🕐 ' + escapeHTMLSafe(lib) + ' · ' + s.heure + 'h–' + fin + 'h'
+        + 'style="display:block; width:100%; text-align:left; margin-bottom:6px; padding:10px 12px; background:#e8f0fe; color:#1a3d6e; border:1.5px solid #c6dafc; border-radius:10px; font-size:13.5px; font-weight:600; cursor:pointer;' + (g.choisi === i ? ' background:#1a73e8; color:#fff;' : '') + '">'
+        + (g.choisi === i ? '✓ ' : '🕐 ') + escapeHTMLSafe(lib) + ' · ' + s.heure + 'h–' + fin + 'h'   // mission 176 : le créneau choisi, coché
         + (s.manquants.length ? '<div style="font-weight:400; font-size:11.5px; color:#8a6500; margin-top:2px;">Pas libre : ' + tcListeDePrenoms(s.manquants) + '</div>' : '')
         + '</button>';
     });
@@ -40458,6 +40538,13 @@ async function tcConfirmerRdvGroupe(id, i) {
   }
   g.etat = 'fait';
   g.resultat = r;
+  // Mission 176 (règle d'or 2) : la confirmation, en dernier, sous la bulle du créneau touché.
+  g._confirme176 = true; g.choisi = i;
+  // (Démonstration : la confirmation dit déjà « Chacun l’a dans son agenda » : pas de « C’est calé » en plus, ni un second bouton.)
+  if (typeof _tcDemo !== 'undefined' && _tcDemo && _tcDemo.valerie) _tcDemo.cale = false;
+  charlyIA.history.push({ role: 'assistant', nature: 'reponse', content: '✅ C’est noté : ' + (r.libelle || '') + ' à ' + String(r.heure || '').replace(':', 'h') + ', avec ' + tcListeDePrenoms(r.inclus) + '. Chacun l’a dans son agenda.'
+    + ((r.lieu || (g.options && g.options.lieu)) ? '\n📍 ' + (r.lieu || g.options.lieu) : '')
+    + (r.exclus && r.exclus.length ? '\nPas ajouté chez ' + tcListeDePrenoms(r.exclus) + ' : déjà pris à ce moment-là.' : '') });
   renderCharlyChat();
   showToast('✅ Rendez-vous confirmé');
   // Le serveur l'a écrit dans tous les agendas : on va le chercher tout de suite.
@@ -41693,9 +41780,9 @@ function tcTexteInvitationTimeCool(contact) {
   const prenom = tcPrenomPresentable(contact.name);
   return (prenom ? 'Salut ' + prenom + ',' : 'Salut,') + '\n'
     + 'J\'ai test\u00e9 l\'application gratuite TimeCool et je la trouve exceptionnelle.\n'
-    + 'TimeCool est un agenda qui parle aux autres agendas pour simplifier '
-    + 'la prise de rendez-vous, ou m\u00eame la saisie d\'un rendez-vous gr\u00e2ce \u00e0 Charly IA.\n'
-    + 'Crois moi tu vas \u00eatre surpris !\n'
+    // Mission 176 (chef, règle d'or 8) : des phrases courtes.
+    + 'TimeCool est un agenda qui parle aux autres agendas. Il simplifie la prise de rendez-vous, et m\u00eame la saisie d\'un rendez-vous gr\u00e2ce \u00e0 Charly IA.\n'
+    + 'Crois-moi, tu vas \u00eatre surpris !\n'
     + 'Rejoins-moi sur TimeCool, on va optimiser notre temps : https://timecool.fr';
 }
 
