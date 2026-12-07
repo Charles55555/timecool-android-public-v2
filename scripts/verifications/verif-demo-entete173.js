@@ -12,6 +12,9 @@ let ko = 0, ok = 0;
 const verifie = (l, c, d) => { if (c) ok++; else ko++; console.log('  ' + (c ? 'OK ' : 'KO ') + l + (!c && d !== undefined ? ' : ' + String(d).slice(0, 700) : '')); };
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 const NB = '\u00A0';
+// Mission 175 : la démonstration s'ouvre tout de suite : ce que Charly a créé, puis les exemples.
+const CREE = 'J’ai créé' + NB + ':\n1) 25 contacts inventés' + NB + ';\n2) deux semaines de rendez-vous inventés, pour simuler différentes actions' + NB + ';\n3) des disponibilités d’exemple, en fonction de tes contacts.\nPas d’inquiétude' + NB + ': tes vrais contacts et tes vrais rendez-vous ne bougent pas. Quand tu arrêtes la démo, tout peut disparaître d’un seul geste.';
+const INTRO = 'Voici des exemples de demandes que tu peux me faire. Touche un exemple, et je te montre de quoi je suis capable.';
 
 // ─── A. Les textes, mot pour mot ─────────────────────────────────────────────────────────────
 console.log('-- A. Les textes validés par Charles (07/12) --');
@@ -48,7 +51,7 @@ const ETAT = "const b = document.getElementById('tcDemoEntete173'), hd = documen
   + " return { texte: b.offsetParent !== null ? b.textContent : null, sousTitre: rb.top >= rt.bottom - 1, pleine: rb.width >= rh.width - 40, memeLigne: rb.top < rt.bottom && rb.bottom > rt.top,"
   + "  titreVisible: rt.width > 40 && ti.scrollWidth <= ti.clientWidth + 1, resetDedans: rr.right <= innerWidth + 0.5 && rr.width > 0, deborde: hd.scrollWidth > hd.clientWidth + 1,"
   + "  boutonAccueil: !!document.getElementById('tcBoutonDemo'), ligne: lg ? lg.textContent : null, accueil: (document.getElementById('tcAccueilCharly') || {}).textContent || null,"
-  + "  bandeau: bd ? bd.textContent.trim() : null, bandeauDansCharly: !!document.querySelector('#page-assistant #tcDemoBandeau'), bandeauBouton: bdb ? bdb.offsetParent !== null : null,"
+  + "  bandeau: bd ? bd.textContent.trim() : null, bandeauCache: bd ? getComputedStyle(bd).display === 'none' : null, bandeauDansCharly: !!document.querySelector('#page-assistant #tcDemoBandeau'), bandeauBouton: bdb ? bdb.offsetParent !== null : null,"
   + "  bandeauBoutonTexte: bdb ? bdb.textContent : null, dialogue: (document.getElementById('tcConfirmExemples173') || {}).innerText || null, exemples: tcExemplesGardes().total,"
   + "  demo: tcDemoActive(), vraiRdv: events.some(function (e) { return e.id === 'vrai173'; }), vraiContact: contactsList.some(function (c) { return c.id === 'vraic173'; }),"
   + "  messages: charlyIA.history.map(function (m) { return String(m.content || ''); }) };";
@@ -89,10 +92,10 @@ const ETAT = "const b = document.getElementById('tcDemoEntete173'), hd = documen
     // 1. Téléphone (390) : les trois états, la confirmation, le retour.
     await ouvrir(390, 844, true);
     R.voir = await etat();
-    await js("document.getElementById('tcDemoEntete173').click(); " + attendre(1200));
+    // Mission 175 : plus de question d'accord : le bouton du haut ouvre la démonstration tout de suite.
+    await js("document.getElementById('tcDemoEntete173').click(); " + attendre(3500));
     R.accord = await etat();
-    await js("tcRepondreAccordDemo(true); " + attendre(3500));
-    R.demo = await etat();
+    R.demo = R.accord;
     await js("navigate('calendar'); " + attendre(600));
     R.demoAgenda = await etat();
     await js("navigate('assistant'); " + attendre(600));
@@ -119,25 +122,22 @@ const ETAT = "const b = document.getElementById('tcDemoEntete173'), hd = documen
     R.pro = await js("FEATURES.CHARLY_PRO = true; await tcPasserCharlyVariante('pro', { ouvrir: true }); " + attendre(800) + " charlyIA.history.length = 0; renderCharlyChat(); " + attendre(300)
       + " const r = { entete: document.getElementById('tcDemoEntete173').offsetParent !== null, boutonAccueil: !!document.getElementById('tcBoutonDemo'), ligne: !!document.getElementById('tcAccueilLigne173') };"
       + " await tcPasserCharlyVariante('ia', { ouvrir: true }); " + attendre(500) + " return r;");
-    // 5. Examen : une seule question d'accord. Allemand, traduction lente (1,5 s), trois touchers à 200 ms ; puis en français, deux touchers.
+    // 5. Examen (mission 175 : plus de question d'accord, une seule ouverture). Allemand, traduction lente (1,5 s), trois touchers
+    // à 200 ms ; puis en français, deux touchers rapides. Chaque fois : la démonstration s'ouvre une fois, avec ses deux messages.
     await ouvrir(390, 844, true);
     R.toucher = await js("const vrai = translateText; TC_TRANSLATE_CACHE = {}; currentLanguage = 'de';"
       + " translateText = function (t, l) { return new Promise(function (r) { setTimeout(function () { TC_TRANSLATE_CACHE[l + ':' + t] = t; r(t); }, 1500); }); };"
+      + " const cree = function () { return charlyIA.history.filter(function (m) { return m && m.content === TC_DEMO_V_TEXTES.cree; }).length; };"
       + " const b = document.getElementById('tcDemoEntete173'); b.click(); " + attendre(200)
       + " const pendant = { disabled: b.disabled, texte: b.textContent }; b.click(); " + attendre(200) + " b.click(); " + attendre(6000)
-      + " const n = charlyIA.history.filter(function (m) { return m && m._demo && m._demo.accord; }).length;"
+      + " const n = cree(), demo = tcDemoActive(), nMessages = charlyIA.history.length;"
       + " const apres = { disabled: b.disabled, texte: b.textContent };"
+      + " tcQuitterDemo({ sansRetour: true }); " + attendre(500)
       + " currentLanguage = 'fr'; translateText = vrai; charlyIA.history.length = 0; renderCharlyChat(); " + attendre(300)
-      + " b.click(); b.click(); " + attendre(800)
-      + " const nFr = charlyIA.history.filter(function (m) { return m && m._demo && m._demo.accord; }).length;"
-      // Examen v2 : la question restée sans réponse, puis quatre échanges ; un nouveau toucher repose la question, en dernier.
-      + " for (let i = 0; i < 4; i++) { charlyIA.history.push({ role: 'user', content: 'question ' + i }); charlyIA.history.push({ role: 'assistant', content: 'réponse ' + i }); }"
-      + " renderCharlyChat(); " + attendre(300) + " b.click(); " + attendre(800)
-      + " const acc = charlyIA.history.filter(function (m) { return m && m._demo && m._demo.accord; });"
-      + " const der = charlyIA.history[charlyIA.history.length - 1];"
-      + " const plusHaut = { n: acc.length, dernier: !!(der && der._demo && der._demo.accord && !der._demo.repondu), ancienRepondu: acc.length > 1 && !!acc[0]._demo.repondu,"
-      + "  boutonsOuverts: document.querySelectorAll('#charlyChatBody .tc-demo-choix').length };"
-      + " return { pendant: pendant, n: n, apres: apres, nFr: nFr, plusHaut: plusHaut };");
+      + " const b2 = document.getElementById('tcDemoEntete173'); b2.click(); b2.click(); " + attendre(3000)
+      + " const nFr = cree(), demoFr = tcDemoActive(), nMessagesFr = charlyIA.history.length;"
+      + " tcQuitterDemo({ sansRetour: true }); " + attendre(500) + " charlyIA.history.length = 0; renderCharlyChat(); " + attendre(300)
+      + " return { pendant: pendant, n: n, demo: demo, nMessages: nMessages, apres: apres, nFr: nFr, demoFr: demoFr, nMessagesFr: nMessagesFr, apresQuitter: tcDemoActive() };");
     // 4. Une autre langue : les textes passent par la traduction (cache), l'écran est redessiné.
     R.langue = await js("const vrai = translateText; translateText = async function (t, l) { TC_TRANSLATE_CACHE[l + ':' + t] = '[' + l + '] ' + t; return TC_TRANSLATE_CACHE[l + ':' + t]; };"
       + " currentLanguage = 'en'; charlyIA.history.length = 0; renderCharlyChat(); " + attendre(600)
@@ -160,13 +160,13 @@ const ETAT = "const b = document.getElementById('tcDemoEntete173'), hd = documen
   verifie('l accueil n a plus de bouton bleu ; il garde son texte et dit « Clique ci-dessus sur le bouton « Voir la démonstration ». »', v.boutonAccueil === false && v.ligne === TEXTES.accueilVoir
     && /Tu veux voir tout ce dont je suis capable/.test(v.accueil || '') && /Je te montre avec un agenda d’exemple et des contacts d’exemple\./.test(v.accueil || '') && /Crée-moi un nouveau rendez-vous demain à 15h chez mon dentiste/.test(v.accueil || ''), j(v));
   const a = R.accord || {};
-  verifie('le bouton du haut demande d abord l accord (comme l ancien bouton)', a.demo === false && a.messages.some((m) => /^Je te montre tout ce que je sais faire/.test(m)), j(a.messages));
+  verifie('mission 175 : le bouton du haut ouvre la démonstration tout de suite (plus de question d accord) : exactement deux messages, « J’ai créé : … » puis les exemples', a.demo === true && a.messages.length === 2 && a.messages[0] === CREE && a.messages[1] === INTRO, j(a.messages));
   const d = R.demo || {};
   verifie('pendant la démo : en haut « Stopper la démo »', d.demo === true && d.texte === 'Stopper la démo', j(d));
-  verifie('pendant la démo, sur la page de Charly : le bandeau dit « Démonstration », sans son bouton (un seul « Stopper la démo »)', d.bandeauDansCharly && /Démonstration/.test(d.bandeau || '') && d.bandeauBouton === false, j(d));
+  verifie('pendant la démo, sur la page de Charly : le bandeau bleu est caché (mission 175), un seul « Stopper la démo », en haut', d.bandeauDansCharly && d.bandeauCache === true && d.bandeauBouton === false, j(d));
   verifie('pendant la démo, l accueil ne montre aucune ligne', d.ligne === null, j(d.ligne));
   const da = R.demoAgenda || {};
-  verifie('sur les autres pages (agenda), le bandeau garde son bouton « Stopper la démo »', da.bandeauDansCharly === false && da.bandeauBouton === true && da.bandeauBoutonTexte === 'Stopper la démo', j(da));
+  verifie('sur les autres pages (agenda), le bandeau garde son bouton « Stopper la démo »', da.bandeauDansCharly === false && da.bandeauCache === false && da.bandeauBouton === true && da.bandeauBoutonTexte === 'Stopper la démo', j(da));
   const dr = R.demoRetour || {};
   verifie('retour sur Charly : de nouveau un seul « Stopper la démo », en haut', dr.texte === 'Stopper la démo' && dr.bandeauBouton === false, j(dr));
   const s = R.stop || {};
@@ -195,13 +195,10 @@ const ETAT = "const b = document.getElementById('tcDemoEntete173'), hd = documen
   verifie('une autre langue : le bouton du haut, la phrase de l accueil et la confirmation passent par la traduction', l.entete === '[en] Voir la démonstration' && l.ligne === '[en] ' + TEXTES.accueilVoir
     && (l.dialogue || '').indexOf('[en] ' + TEXTES.confirmerTitre) > -1 && (l.dialogue || '').indexOf('[en] ' + TEXTES.confirmerRappel) > -1, j(l));
   const tc = R.toucher || {};
-  verifie('examen : allemand, traduction lente, trois touchers à 200 ms → une seule question d accord', tc.n === 1, j(tc));
+  verifie('examen : allemand, traduction lente, trois touchers à 200 ms → la démonstration s ouvre une seule fois (« J’ai créé : … » une fois, deux messages)', tc.n === 1 && tc.demo === true && tc.nMessages === 2, j(tc));
   verifie('examen : pendant la traduction, le bouton du haut est grisé avec ⏳ ; ensuite il revient', tc.pendant && tc.pendant.disabled === true && /^⏳ /.test(tc.pendant.texte || '')
     && tc.apres && tc.apres.disabled === false && !/⏳/.test(tc.apres.texte || ''), j(tc));
-  verifie('examen : en français, deux touchers rapides → une seule question d accord', tc.nFr === 1, j(tc));
-  const ph = tc.plusHaut || {};
-  verifie('examen : question restée sans réponse puis quatre échanges ; un nouveau toucher la repose en bas (dernier message), l ancienne perd ses boutons',
-    ph.n === 2 && ph.dernier === true && ph.ancienRepondu === true && ph.boutonsOuverts === 1, j(ph));
+  verifie('examen : en français, deux touchers rapides → la démonstration s ouvre une seule fois (deux messages) ; « Stopper » la ferme', tc.nFr === 1 && tc.demoFr === true && tc.nMessagesFr === 2 && tc.apresQuitter === false, j(tc));
   console.log('');
   console.log(ko ? 'ÉCHEC : ' + ko + ' vérification(s) sur ' + (ok + ko) + '.' : 'OK : ' + ok + ' vérifications.');
   process.exit(ko ? 1 : 0);

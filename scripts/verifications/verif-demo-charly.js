@@ -293,6 +293,8 @@ function monde(jour) {
           // Mission 117 : le soir, Paul choisit d'abord ; la carte de Michel suit (« Oui, place-le » les place l'une après l'autre).
           R.michelChoisit = R.michelChoisit || charlyIA.history.some(function (m) { return m._reponseCreneau && /^Michel Virtuel a choisi/.test(m.content || ''); });
           R.personneAPrevenir = charlyIA.history.filter(function (m) { return /personne à prévenir/.test(m.content || ''); }).map(function (m) { return m.content; });
+          // Mission 175 : le coiffeur sans contact est dit dans la carte, à sa place (plus de bulle « personne à prévenir » avant elle).
+          R.coiffeurSansContact = charlyIA.history.some(function (m) { return /• « Coiffeur », prévu [a-z]+ à [0-9h]+, n’a pas de contact : je le déplace à .+, sans prévenir personne[.]/.test(m.content || ''); });
           var dej = events.filter(function (e) { return e.id === 'demo_dejeuner'; })[0];
           var demain = new Date(); demain.setDate(demain.getDate() + 1);
           var iso = demain.getFullYear() + '-' + String(demain.getMonth() + 1).padStart(2, '0') + '-' + String(demain.getDate()).padStart(2, '0');
@@ -334,7 +336,7 @@ function monde(jour) {
     verifie('vendredi : ce qui est libre', P.vendredi === true);
     verifie('retard : le message part à Paul (messagerie d exemple), Paul répond tout seul', P.paul === true);
     verifie('à plusieurs : les trois agendas lus, des créneaux où tout le monde est libre ; touché : dans l agenda d exemple', JSON.stringify(P.groupeInvites) === JSON.stringify(['Alice', 'Chloé', 'Virginie']) && Array.isArray(P.groupe) && P.groupe.length === 3 && P.groupe.every(function (n) { return n === 0; }) && P.groupeAgenda === 1, JSON.stringify([P.groupeInvites, P.groupe, P.groupeAgenda]));
-    verifie('malade : la journée de demain est vidée, Michel choisit tout seul, « Oui, place-le » le déplace ; puis « Tu as tout vu. »', P.michelChoisit === true && JSON.stringify(P.personneAPrevenir) === JSON.stringify(['Sans contact enregistré, donc personne à prévenir : « Coiffeur ».']) && P.maladeDemainVide === 0 && P.dejeunerDeplace === true && /^Tu as tout vu\./.test(P.fini || ''), JSON.stringify([P.michelChoisit, P.personneAPrevenir, P.maladeDemainVide, P.dejeunerDeplace, P.fini]));
+    verifie('malade : la journée de demain est vidée, Michel choisit tout seul, « Oui, place-le » le déplace ; puis « Tu as tout vu. »', P.michelChoisit === true && JSON.stringify(P.personneAPrevenir) === '[]' && P.coiffeurSansContact === true && P.maladeDemainVide === 0 && P.dejeunerDeplace === true && /^Tu as tout vu\./.test(P.fini || ''), JSON.stringify([P.michelChoisit, P.personneAPrevenir, P.coiffeurSansContact, P.maladeDemainVide, P.dejeunerDeplace, P.fini]));
     verifie('examen 107b : un seul « Tu as tout vu », après la dernière carte, toutes les cartes tranchées ; jamais deux fois les phrases sans geste', P.toutVu === 1 && P.toutVuApres === true && P.doublon === false, JSON.stringify([P.toutVu, P.toutVuApres, P.doublon]));
     verifie('pendant la démonstration : rien écrit dans le stockage, aucun appel réseau', Array.isArray(P.ecrit) && P.ecrit.length === 0 && Array.isArray(P.reseau) && P.reseau.length === 0, JSON.stringify([P.ecrit, P.reseau]));
     verifie('rechargée en pleine démonstration : le stockage est celui d avant, octet pour octet', R2 && Array.isArray(R2.diff) && R2.diff.length === 0, R2 && JSON.stringify(R2.diff));

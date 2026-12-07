@@ -20,7 +20,7 @@ if (!exe) {
 }
 
 const NB = '\u00a0';
-const PHRASES = ['Je suis malade, décale ma journée de demain', 'Je suis en retard de 10 minutes, préviens tout le monde', 'Organise un dîner entre copines avec Emma, Léa et Inès',
+const PHRASES = ['Je suis malade, décale ma journée de demain', 'Je suis en retard de 15 minutes, préviens mon prochain rendez-vous', 'Organise un dîner entre copines avec Emma, Léa et Inès',
   'Note un cours de piano avec Clara mercredi à 17h', 'Envoie trois créneaux à Julien pour un déjeuner', 'Dis à Sophie que je l’appelle mardi soir',
   'Comment je vais chez le dentiste mardi' + NB + '?', 'Montre-moi mes disponibilités', 'Qui m’a demandé un rendez-vous' + NB + '?', 'Invite ma voisine Jeanne sur TimeCool',
   'Qu’est-ce que tu as le droit de faire' + NB + '?', 'C’est gratuit' + NB + '?'];
@@ -35,7 +35,7 @@ async function dansLaPage(D) {
   const ouvrir = async () => {
     if (tcDemoActive()) { tcQuitterDemo({ sansRetour: true }); await attendre(400); }
     navigate('assistant'); await attendre(200);
-    await tcDemanderAccordDemo(); await tcRepondreAccordDemo(true); await attendre(1200);
+    await tcDemanderAccordDemo(); await attendre(1200);   // mission 175 : plus de question d'accord
     TC_ATTENTE_DUREES.demo = 200; TC_ATTENTE_DUREES.feuilles = 200; TC_ATTENTE_DUREES.consulte = 200;
   };
   const dire = async (t) => { const i = document.getElementById('charlyInput'); i.value = t; await charlySendMessage(); await attendre(5000); };
@@ -54,18 +54,17 @@ async function dansLaPage(D) {
     R.videos.malade = { avant: m1, apres: depuis(n0) };
     // 2. Retard.
     await ouvrir(); n0 = charlyIA.history.length;
-    await dire('Je suis en retard de 10 minutes, préviens tout le monde'); const m2 = depuis(n0);
-    await toucher('Oui, envoie-leur');
+    await dire('Je suis en retard de 15 minutes, préviens mon prochain rendez-vous'); const m2 = depuis(n0);
+    await toucher('Oui, envoie');
     R.videos.retard = { avant: m2, apres: depuis(n0), noms: charlyIA.history.slice(n0).filter((m) => m._tiers).map((m) => m._tiers.prenom) };
     // Chef, 22/11 : « Y aller » ouvre l'itinéraire Google Maps vers le restaurant.
     let o0 = window.__ouverts.length; await toucher('Y aller'); R.videos.retard.maps = window.__ouverts.slice(o0);
     // 3. Dîner entre copines.
     await ouvrir(); n0 = charlyIA.history.length;
-    await dire('Organise un dîner entre copines avec Emma, Léa et Inès');
+    await dire('Organise un dîner entre copines avec Emma, Léa et Inès'); await attendre(3000);   // mission 175 : un repas se prend en personne, plus de question du type
     const m3 = depuis(n0);
-    await toucher('En personne');
     const g = charlyIA.history.filter((m) => m._groupe).pop();
-    R.videos.copines = { avant: m3, creneaux: g && g._groupe && Array.isArray(g._groupe.creneaux) ? g._groupe.creneaux.length : 0 };
+    R.videos.copines = { avant: m3, ecran: document.getElementById('charlyChatBody').innerText, creneaux: g && g._groupe && Array.isArray(g._groupe.creneaux) ? g._groupe.creneaux.length : 0 };
     // 4. Je parle, Charly note.
     await ouvrir(); n0 = charlyIA.history.length;
     await dire('Note un cours de piano avec Clara mercredi à 17h');
@@ -188,21 +187,21 @@ if (T.erreur || !T.videos) {
   verifie('les 12 phrases, une par vidéo, dans l’ordre de Charles', JSON.stringify(T.phrases.map((x) => x.replace(/^«[\s\u00a0]/, '').replace(/[\s\u00a0]»$/, ''))) === JSON.stringify(PHRASES), T.phrases.join(' | '));
   titre('1 à 4. Le vrai moteur de Charly');
   verifie('1. malade : la journée de demain décalée, les messages préparés ; « Oui, envoie » : c’est fait, les contacts répondent',
-    /Tu es malade\. Je déplace \d+ rendez-vous/.test(tout(V.malade.avant)) && /C’est fait/.test(tout(V.malade.apres)) && tiers(V.malade.apres).length >= 1, tout(V.malade.apres));
-  verifie('2. retard : Emma, le restaurant Chez Marguerite (et Sophie) prévenus ; ils répondent, Sophie en anglais',
-    /Je préviens \d+ personnes de ton retard/.test(tout(V.retard.avant)) && /Emma Leroy, Chez Marguerite/.test(tout(V.retard.avant))
-    && tiers(V.retard.apres).some((t) => /Pas de souci/.test(t)) && tiers(V.retard.apres).some((t) => /No worries/.test(t)), tout(V.retard.apres));
+    /Ok, tu es malade : je préviens tes contacts et je décale tes rendez-vous de demain\. Demain, \S+ \d+ \S+, tu as \d+ rendez-vous\. Je te propose de les déplacer ainsi/.test(tout(V.malade.avant)) && /C’est fait/.test(tout(V.malade.apres)) && tiers(V.malade.apres).length >= 1, tout(V.malade.apres));
+  verifie('2. retard (mission 175 : « préviens mon prochain rendez-vous ») : seuls Emma et le restaurant Chez Marguerite, ceux du prochain rendez-vous, sont prévenus ; ils répondent ; Sophie n’est pas prévenue',
+    /Ok, tu es en retard de 15 minutes : je préviens Emma et Chez Marguerite, pour « Café avec Emma, Chez Marguerite » à \d+h\d\d\. Voici le message/.test(tout(V.retard.avant)) && !/Sophie/.test(tout(V.retard.avant))
+    && tiers(V.retard.apres).some((t) => /Pas de souci/.test(t)) && !tiers(V.retard.apres).some((t) => /No worries/.test(t)), tout(V.retard.avant) + ' / ' + tout(V.retard.apres));
   verifie('2. chef : le restaurant répond comme un commerce, au vouvoiement, sous son nom entier ; puis la route jusqu’à lui et « Y aller »',
     tiers(V.retard.apres).some((t) => /^C’est noté, nous gardons votre table\.$/.test(t)) && V.retard.noms.indexOf('Chez Marguerite') > -1 && V.retard.noms.indexOf('Chez') < 0
     && /Pour y aller\s*: Chez Marguerite, 9 rue Montorgueil, 75002 Paris, à 10 minutes à pied de chez toi\./.test(tout(V.retard.apres)), JSON.stringify(V.retard.noms) + ' ' + tout(V.retard.apres));
   verifie('1. chef : le patron (vouvoyé) choisit son créneau à sa façon', tiers(V.malade.apres).some((t) => /^Très bien, .* me convient\.$/.test(t)), tiers(V.malade.apres).join(' | '));
-  verifie('3. dîner entre copines : la question du type, puis des créneaux communs', /Par téléphone, en personne ou en visio/.test(tout(V.copines.avant)) && V.copines.creneaux >= 1, tout(V.copines.avant) + ' / ' + V.copines.creneaux);
+  verifie('3. dîner entre copines (mission 175) : un repas se prend en personne, sans question du type ; « Ok, un dîner entre copines avec Emma, Léa et Inès : voici les soirs où vous êtes tous libres : », puis des créneaux communs', !/Par téléphone, en personne ou en visio/.test(tout(V.copines.avant)) && /Ok, un dîner entre copines avec Emma, Léa et Inès : voici les soirs où vous êtes tous libres\s?:/.test(V.copines.ecran || '') && V.copines.creneaux >= 1, tout(V.copines.avant) + ' / ' + V.copines.creneaux + ' / ' + String(V.copines.ecran || '').slice(-600));
   verifie('4. Charly note : le cours de piano, chez Clara (son adresse)', /Cours piano avec Clara/.test(tout(V.note.apres)) && /64 rue de Sèvres, 75007 Paris/.test(tout(V.note.apres)), tout(V.note.apres));
   titre('5 à 12. Les scènes de la démonstration');
   verifie('5. trois créneaux à Julien, selon tes préférences et tes disponibilités enregistrées ; il choisit ; c’est dans l’agenda',
     /Je propose à Julien trois créneaux pour déjeuner, selon tes préférences et tes disponibilités enregistrées/.test(tout(V.creneaux.apres)) && (tout(V.creneaux.apres).match(/• \S+ \d+ \S+ à \d+h/g) || []).length === 3
     && tiers(V.creneaux.apres).length === 1 && /Julien a choisi .* C’est dans ton agenda\./.test(tout(V.creneaux.apres)) && V.creneaux.rdv === 1, tout(V.creneaux.apres) + ' / ' + V.creneaux.rdv);
-  verifie('6. Sophie : le message part dans sa langue, elle répond en anglais, Charly traduit', /C’est envoyé à Sophie Carter/.test(tout(V.anglais.apres))
+  verifie('6. Sophie : « Ok, je dis à Sophie que tu l’appelles mardi soir. » (mission 175), le message part dans sa langue, elle répond en anglais, Charly traduit', /Ok, je dis à Sophie que tu l’appelles mardi soir\./.test(tout(V.anglais.apres)) && /C’est envoyé à Sophie Carter/.test(tout(V.anglais.apres))
     && tiers(V.anglais.apres).some((t) => /Great, talk to you on Tuesday/.test(t)) && /Hi Sophie, Valérie asked me to tell you that you’ll get a call on Tuesday evening\./.test(tout(V.anglais.apres)) && /Super, à mardi/.test(tout(V.anglais.apres)), tout(V.anglais.apres));
   verifie('7. le trajet jusqu’au dentiste, depuis chez Valérie, l’heure de départ, « Y aller »', /Dentiste, Dr Fontaine/.test(tout(V.trajet.apres)) && /27 rue de Turbigo/.test(tout(V.trajet.apres))
     && /rue de Rivoli/.test(tout(V.trajet.apres)) && /Pars à \d+h\d\d/.test(tout(V.trajet.apres)) && V.trajet.boutons.some((b) => /Y aller/.test(b)), tout(V.trajet.apres));
@@ -212,7 +211,7 @@ if (T.erreur || !T.videos) {
     && V.demandes.page === 'messages' && V.demandes.demo === true && V.demandes.liste === true, JSON.stringify([V.demandes.page, V.demandes.demo, V.demandes.liste]) + ' ' + tout(V.demandes.apres));
   verifie('10. l’invitation à Jeanne (le texte de Charles) ; elle s’inscrit', /Jeanne n’a pas encore TimeCool/.test(tout(V.inviter.apres)) && /Salut Jeanne/.test(tout(V.inviter.apres))
     && tiers(V.inviter.apres).some((t) => /je viens de m’inscrire/.test(t)) && /Jeanne est maintenant sur TimeCool/.test(tout(V.inviter.apres)) && V.inviter.inscrite === true, tout(V.inviter.apres));
-  verifie('11. les trois niveaux de confiance, le niveau choisi ; les paramètres s’ouvrent, dans la démonstration', /1\. Charly attend ma validation.*2\. Charly réalise toutes les étapes.*3\. Charly valide seul/.test(tout(V.confiance.apres))
+  verifie('11. « Ce que j’ai le droit de faire, c’est toi qui le choisis, en trois niveaux » (mission 175), le niveau choisi ; les paramètres s’ouvrent, dans la démonstration', /Ce que j’ai le droit de faire, c’est toi qui le choisis, en trois niveaux/.test(tout(V.confiance.apres)) && /1\. Charly attend ma validation.*2\. Charly réalise toutes les étapes.*3\. Charly valide seul/.test(tout(V.confiance.apres))
     && /c’est le niveau 1/.test(tout(V.confiance.apres)) && V.confiance.page === 'settings' && V.confiance.demo === true, JSON.stringify([V.confiance.page, V.confiance.demo]) + ' ' + tout(V.confiance.apres));
   verifie('12. gratuit, sans publicité et sans cookie ; Maya ; l’installation', /TimeCool est gratuit, sans publicité et sans cookie/.test(tout(V.gratuit.apres)) && /Maya/.test(tout(V.gratuit.apres))
     && V.gratuit.boutons.some((b) => /Parler à Maya/.test(b)), tout(V.gratuit.apres));

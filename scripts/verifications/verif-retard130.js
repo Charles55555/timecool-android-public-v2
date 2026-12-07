@@ -120,7 +120,7 @@ else {
   verifie('une période où personne n’est joignable : la ligne à part seulement, aucune question d’envoi', /Pour « Garage 2 », je n’ai pas de contact/.test(S.c3) && !/Je leur envoie|Je lui envoie/.test(S.c3) && S.q3 === false, JSON.stringify([S.c3, S.q3]));
   verifie('une période sans rendez-vous : « Tu n’as aucun rendez-vous … 28 décembre : personne à prévenir. »', /^Tu n’as aucun rendez-vous [a-z]+ 28 décembre : personne à prévenir\.$/.test(S.c4), S.c4);
   verifie('examen : « Dis à Paul que mes rendez-vous de demain ont du retard », « Préviens Paul que … pour tous mes rendez-vous de demain » : Paul seul, son chemin d’avant (jamais Marie, jamais « Je préviens 2 personnes »)', /Paul/.test(S.c7) && !/Je préviens \d personne|Tu as combien de retard|Marie/.test(S.c7) && /Paul/.test(S.c7b) && !/Je préviens \d personne|Marie/.test(S.c7b), JSON.stringify([S.c7, S.c7b]));
-  verifie('une seule personne (« Préviens Hugo… ») : le retard d’avant, inchangé', /Je préviens Hugo de ton retard/.test(S.c5) && /Je lui envoie \?/.test(S.c5), S.c5);
+  verifie('une seule personne (« Préviens Hugo… ») : la carte d’une personne (mission 175 : « Ok, tu es en retard de 10 minutes : je préviens Hugo, pour « Café avec Hugo » à … »)', /Ok, tu es en retard de 10 minutes : je préviens Hugo, pour « Café avec Hugo » à (\d+)h00\. Voici le message :\n« Bonjour Hugo, .* Je serai là vers \1h10\. »/.test(S.c5) && /Je lui envoie \?/.test(S.c5), S.c5);
   verifie('« Ajouter un contact » ouvre la fiche du rendez-vous, sur le choix du contact', S.ajout.modale === true && S.ajout.champ === true && S.ajout.courant === 'garage2', JSON.stringify(S.ajout));
 }
 if (!ok && !ko) { console.log('NON JOUÉ : 0 vérification'); process.exit(1); }

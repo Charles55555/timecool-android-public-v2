@@ -18,7 +18,7 @@ Saisis dans mon agenda : rendez-vous dentiste mardi à 15h |  | texte:^Dentiste,
 # --- Mission 118 (Charles, 17/11 19h45) : un lieu dit dans la phrase ---
 Trouve un rendez-vous commun avec Alice, Chloé et Virginie cette semaine au 25 avenue de Wagram à Paris |  | texte:Par téléphone, en personne ou en visio
 Demande un rendez-vous demain à mon ami Michel |  | texte:Michel a TimeCool && sans:professionnel
-Excuse-moi auprès de Paul et préviens-le que j’aurai 10 minutes de retard |  | texte:Je préviens Paul de ton retard
+Excuse-moi auprès de Paul et préviens-le que j’aurai 10 minutes de retard |  | texte:Ok, tu es en retard de 10 minutes : je préviens Paul, pour « Café avec Paul Virtuel » à \d+h00\. Voici le message :
 Quand suis-je libre ce vendredi ? | @jours:vendredi,samedi | texte:libre ce vendredi && jour:vendredi
 Trouve un rendez-vous commun avec Alice, Chloé et Virginie cette semaine, pour aller boire un verre après le boulot |  | texte:Par téléphone, en personne ou en visio
 Je suis malade, décale ma journée de demain, d’après-demain ou de cette semaine |  | texte:pour quand
@@ -29,7 +29,7 @@ Je suis malade mercredi, annule mes rendez-vous |  | sans:pour quand && sans:pas
 Je suis malade mercredi, décale mes rendez-vous |  | sans:pour quand && sans:pas bien compris
 Je suis malade {nomjour:+0}, annule mes rendez-vous |  | sans:pour quand && jour:+0
 Je suis malade {nomjour:+1}, annule mes rendez-vous |  | sans:pour quand && jour:+1
-Je suis malade {nomjour:+1}, décale mes rendez-vous |  | sans:pour quand && texte:Tu es malade\. Je déplace
+Je suis malade {nomjour:+1}, décale mes rendez-vous |  | sans:pour quand && texte:^Ok, tu es malade : je préviens tes contacts et je décale tes rendez-vous\.$ && texte:^[A-ZÀ-Ý][a-zéû]+ \d+ [a-zéû]+, tu as \d+ rendez-vous\.$
 Je suis malade {nomjour:+2} matin, annule mes rendez-vous |  | sans:pour quand && jour:+2
 Je suis malade {nomjour:+2} matin, décale mes rendez-vous |  | sans:pour quand && sans:pas bien compris
 Je suis malade {nomjour:+3} après-midi, annule mes rendez-vous |  | sans:pour quand && jour:+3
@@ -76,7 +76,7 @@ rdv dentiste mardi 15h |  | texte:^Dentiste, mardi
 Rendez-vous chez le coiffeur vendredi à 9h |  | texte:Coiffeur
 Demande un rendez-vous avec mon dentiste demain 15h |  | jour:+1 && sans:Je ne trouve pas
 Demande un rendez-vous demain à mon ami Gérard |  | texte:Je m’en occupe\. Je ne trouve pas G[ée]rard
-Préviens Paul que j’aurai 10 minutes de retard |  | texte:Je préviens Paul de ton retard
+Préviens Paul que j’aurai 10 minutes de retard |  | texte:Ok, tu es en retard de 10 minutes : je préviens Paul, pour « Café avec Paul Virtuel » à \d+h00\. Voici le message :
 Je suis malade, décale ma journée de demain |  | texte:malade
 Trouve un rendez-vous commun avec Alice, Chloé et Virginie |  | texte:Par téléphone, en personne ou en visio
 Quand suis-je libre demain ? |  | jour:+1 && texte:libre
@@ -179,7 +179,7 @@ Décale mes rendez-vous du {num:+1} au {date:+3} |  | texte:Tu veux que je déca
 Décale mes rendez-vous de demain à 23h |  | texte:ne tien && texte:plus dans la journée && texte:Vers quand && sans:23h59 && sans:Lequel && sans:Je ne trouve pas && sans:je ne peux && sans:pas bien compris
 Décale mes rendez-vous de demain à vendredi d’une heure |  | texte:Tu veux que je décale && texte:Après : Vendredi .* 11h à 12h && sans:Lequel && sans:Je ne trouve pas && sans:je ne peux && sans:pas bien compris
 # Mission 130 B (Charles, 18/11) : un retard pour plusieurs personnes : la période dite, jamais le seul prochain rendez-vous.
-Préviens mes clients de demain matin que j’aurai 15 minutes de retard |  | texte:Pour « Coiffeur », je n’ai pas de contact. Tu veux l’ajouter && sans:Michel && sans:Je préviens Paul de ton retard && sans:je ne peux && sans:pas bien compris && sans:Lequel
+Préviens mes clients de demain matin que j’aurai 15 minutes de retard |  | texte:Pour « Coiffeur », je n’ai pas de contact. Tu veux l’ajouter && sans:Michel && sans:je préviens Paul, pour && sans:je ne peux && sans:pas bien compris && sans:Lequel
 Préviens tous mes rendez-vous de demain après-midi que j’aurai 15 minutes de retard |  | texte:Je préviens 1 personne de ton retard, demain après-midi && texte:Michel Virtuel && texte:12h45 && texte:Je lui envoie && sans:Paul && sans:je ne peux && sans:pas bien compris && sans:Lequel
 Préviens mes clients de ce matin que j’ai 20 minutes de retard |  | texte:ce matin && sans:Michel && sans:je ne peux && sans:pas bien compris && sans:Lequel
 J’ai 30 minutes de retard, préviens tout le monde ce matin |  | texte:ce matin && sans:Michel && sans:je ne peux && sans:pas bien compris && sans:Lequel
@@ -209,7 +209,7 @@ demain jai imprevu et je ne pourrais pas travailler, préviens, excuse moi et de
 # Mission 131 (Charles, 18/11) : la démonstration du chirurgien-dentiste (page Charly Pro IA), phrases 4 à 6.
 Quand suis-je libre vendredi pour une urgence ? | @charlypro⏎@jours:vendredi,samedi | texte:Voici ce qui est libre && jour:vendredi && sans:je ne peux && sans:pas bien compris
 Trouve une réunion commune avec mon assistante et mon prothésiste | @charlypro | texte:Par téléphone, en personne ou en visio && sans:je ne peux && sans:pas bien compris && sans:Lequel
-Je suis malade, décale tous mes patients de la semaine | @charlypro | texte:Tu es malade\. Je déplace \d+ rendez-vous && texte:Claire && sans:je ne peux && sans:pas bien compris && sans:Lequel
+Je suis malade, décale tous mes patients de la semaine | @charlypro | texte:^Ok, tu es malade : je préviens tes contacts et je décale tes rendez-vous cette semaine, d’aujourd’hui && texte:^Tu as \d+ rendez-vous\.$ && texte:Claire && sans:je ne peux && sans:pas bien compris && sans:Lequel
 # Mission 132 (chef, 18/11) : les remarques de l’EXAMINATEUR sur la 131 (démonstration du dentiste).
 Quand suis-je libre avec ma femme ? | @charlypro | texte:Je ne trouve pas ta femme dans tes contacts && texte:Voici ce qui est libre && sans:je ne peux && sans:pas bien compris
 Quand suis-je libre avec ma femme cette semaine ? | @charlypro | texte:Je ne trouve pas ta femme dans tes contacts && sans:je ne peux && sans:pas bien compris

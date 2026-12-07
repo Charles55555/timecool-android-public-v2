@@ -179,7 +179,7 @@ verifie('apres confirmation, la synchronisation ramene le rendez-vous', /tcSyncT
 const rendre = fonction(page, 'tcRendreGroupe') || '';
 verifie('tous les noms affiches sont echappes', !/\+ s\.libelle \+/.test(rendre) && /escapeHTMLSafe\(lib\)/.test(rendre) && /escapeHTMLSafe\(p\)/.test(fonction(page, 'tcListeDePrenoms') || ''));
 
-verifie('en-tete juste : « tous libres » seulement si TOUS les creneaux sont complets', /complets === g\.creneaux\.length/.test(rendre) && /meilleurs créneaux/.test(rendre));
+verifie('en-tete juste : « tous libres » seulement si TOUS les creneaux sont complets', /complets === g\.creneaux\.length/.test(rendre) && /meilleurs moments/.test(rendre) && /où vous êtes tous libres :/.test(rendre));   // mission 175 : « moments », plus « créneaux »
 
 console.log('');
 console.log(ko + ' anomalie(s).');

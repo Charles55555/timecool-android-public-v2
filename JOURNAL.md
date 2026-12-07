@@ -4624,3 +4624,33 @@ Charles, 06/12 : pour présenter TimeCool aux entreprises, un dirigeant doit pou
   - cette phrase marche aussi dans le chemin rapide (positionAppareil), et Charly répond alors « Depuis ta position actuelle, vers … ».
 - Vide : rien ne change.
 - Vérifié : verif-depart174 passe ses 23 vérifications dans Chrome (sans réseau ni Google), et elle est rouge sur la page d'avant.
+
+## 07/12/2026 — Mission 175 : la démonstration de Charly IA relue avec les 8 règles d'or (session Codeur)
+- Charles a essayé la démonstration et y a trouvé des « erreurs de débutant ». Le chef a tranché tous les choix (A à E).
+- Ouverture :
+  - « Voir la démonstration » ouvre la démo tout de suite, sans question d'accord ;
+  - Charly dit au passé ce qu'il a créé : 25 contacts, deux semaines de rendez-vous, des disponibilités. Les deux semaines existaient déjà, seul le texte disait « une semaine » ;
+  - puis « Voici des exemples de demandes que tu peux me faire… ».
+- Après une réponse : la liste ne revient plus seule. Un seul bouton « 💡 Voir d'autres exemples » s'affiche sous la dernière réponse, sauf si une question ou une proposition attend. Quand tout est vu, le texte de fin dit « Stopper la démo ».
+- Bandeau : il n'est plus sur la page de Charly, il reste ailleurs avec un seul « Stopper la démo ».
+- Retard :
+  - nouvel exemple « …15 minutes, préviens mon prochain rendez-vous » ;
+  - le café d'exemple est toujours le prochain rendez-vous, il ne tombe plus à l'heure d'un autre ;
+  - partout, Charly écrit « Ok, tu es en retard de N minutes : je préviens X, pour « T » à HhMM. » ;
+  - un lieu garde son nom entier ;
+  - sans rendez-vous, Charly écrit « …, je n'ai personne à prévenir. ».
+- Malade, partout :
+  - « Ok, tu es malade : je préviens tes contacts et je décale tes rendez-vous de demain. » ;
+  - puis « Demain, mardi 8 décembre, tu as N rendez-vous. » ;
+  - puis une puce par rendez-vous, avec le moment prévu et le nouveau ;
+  - « je m'excuse » seulement si le message contient des excuses, et « j'annule » si on supprime ;
+  - plus de bulle « Sans contact enregistré » avant la réponse.
+- Dîner (règle 6) :
+  - Léa, un prénom de 3 lettres, est maintenant comprise ;
+  - un repas se fait en personne, plus de question « par téléphone ? » ;
+  - un dîner, c'est le soir, à partir de 19h ;
+  - la carte dit « Ok, un dîner entre copines avec Emma, Léa et Inès : voici les soirs où vous êtes tous libres : ». « tout le monde » est retiré.
+- Premières phrases : confiance et Sophie reprennent la demande.
+- Vérifié :
+  - verif-demo175 : 23 vérifications ;
+  - 16 anciennes suites suivent les nouveaux textes (suites-maj175).

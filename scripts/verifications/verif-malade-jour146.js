@@ -252,13 +252,15 @@ if (!Array.isArray(res)) {
     a && /C’est fait\. Repose-toi\./.test(tout(a)) && a.mercredi && a.mercredi.length === 0 && a.autres === 12 && a.corps.length === 0, a && JSON.stringify([a.mercredi, a.autres]));
   verifie('… les trois messages sont prêts, à envoyer d’un geste (« ✉️ Envoyer à … »), rien ne part tout seul',
     a && ['Hugo Coach', 'Maman', 'Camille Guitare'].every((n) => a.etapes[a.etapes.length - 1].boutons.some((t) => t === '✉️ Envoyer à ' + n)), a && JSON.stringify(a.etapes[a.etapes.length - 1].boutons));
-  verifie('« mercredi » un jeudi soir = « demain » un mardi, mot pour mot (carte, message, compte rendu)', a && b && msgs(a) === msgs(b) && JSON.stringify(b.mercredi) === '[]', msgs(a) + ' ≠ ' + msgs(b));
-  verifie('« Je suis malade mercredi, décale mes rendez-vous » : la carte « Tu es malade. Je déplace 3 rendez-vous. », sans « pour quand ? »',
-    c && !/pour quand/.test(tout(c)) && /Tu es malade\. Je déplace 3 rendez-vous\./.test(tout(c)), tout(c).slice(0, 300));
+  // Mission 175 : la première ligne redit la période demandée (« … de demain. », « Demain, mercredi 25 novembre, … ») : seuls ces mots changent.
+  const sansDemain175 = (t) => t.split('tes rendez-vous de demain.').join('tes rendez-vous.').split('Demain, mercredi 25 novembre, tu as').join('Mercredi 25 novembre, tu as');
+  verifie('« mercredi » un jeudi soir = « demain » un mardi, mot pour mot (carte, message, compte rendu), sauf la période redite (mission 175)', a && b && msgs(a) === sansDemain175(msgs(b)) && JSON.stringify(b.mercredi) === '[]', msgs(a) + ' ≠ ' + msgs(b));
+  verifie('« Je suis malade mercredi, décale mes rendez-vous » : la carte « Ok, tu es malade : je préviens tes contacts et je décale tes rendez-vous. », « Mercredi 25 novembre, tu as 3 rendez-vous. » (mission 175), sans « pour quand ? »',
+    c && !/pour quand/.test(tout(c)) && /Ok, tu es malade : je préviens tes contacts et je décale tes rendez-vous\.\sMercredi 25 novembre, tu as 3 rendez-vous\.\sJe te propose de les déplacer ainsi/.test(tout(c)), tout(c).slice(0, 300));
   verifie('… après « Oui, envoie » : les trois restent à leur place, marqués ⏳ ; trois propositions préparées (le serveur ne fait que ranger le lien)',
     c && JSON.stringify(c.mercredi) === JSON.stringify(['9h Séance de sport avec Hugo ⏳', '12h30 Déjeuner chez Maman ⏳', '18h Cours de guitare avec Camille ⏳']) && c.corps.length === 3 && c.autres === 12, c && JSON.stringify([c.mercredi, c.corps.length]));
   verifie('« mercredi » un jeudi soir = « demain » un mardi, mot pour mot : la carte, le compte rendu, les messages et les créneaux proposés',
-    c && d && msgs(c) === msgs(d) && JSON.stringify(c.corps) === JSON.stringify(d.corps) && JSON.stringify(c.mercredi) === JSON.stringify(d.mercredi), msgs(c).slice(0, 200) + ' ≠ ' + msgs(d).slice(0, 200));
+    c && d && msgs(c) === sansDemain175(msgs(d)) && JSON.stringify(c.corps) === JSON.stringify(d.corps) && JSON.stringify(c.mercredi) === JSON.stringify(d.mercredi), msgs(c).slice(0, 200) + ' ≠ ' + msgs(d).slice(0, 200));
   const e = S.aujourdhui;
   verifie('le jour dit tombe aujourd’hui (« mercredi », mercredi 8h) : c’est aujourd’hui, les trois rendez-vous du jour', e && !/pour quand/.test(tout(e)) && (tout(e).match(/Je supprime « [^»]+ » \(mercredi 25 novembre/g) || []).length === 3, tout(e).slice(0, 300));
   const f = S['jeudi-apresmidi'];

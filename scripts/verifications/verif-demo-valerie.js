@@ -25,6 +25,9 @@ if (!exe) {
 
 const NB = '\u00a0';
 const ACCORD = 'Je te montre tout ce que je sais faire' + NB + '? Pour ça, j’ai besoin de ton accord pour' + NB + ':\n1. ajouter 25 contacts inventés' + NB + ';\n2. remplir ton agenda d’une semaine de rendez-vous inventés, pour simuler différentes actions' + NB + ';\n3. simuler le paramétrage de tes disponibilités en fonction de tes contacts.\nPas d’inquiétude' + NB + ': tes vrais contacts et tes vrais rendez-vous ne bougent pas. Quand tu arrêtes la démo, tout peut disparaître d’un seul geste.';
+// Mission 175 : plus de question d'accord : à l'ouverture, ce que Charly a créé, puis les exemples.
+const CREE = 'J’ai créé' + NB + ':\n1) 25 contacts inventés' + NB + ';\n2) deux semaines de rendez-vous inventés, pour simuler différentes actions' + NB + ';\n3) des disponibilités d’exemple, en fonction de tes contacts.\nPas d’inquiétude' + NB + ': tes vrais contacts et tes vrais rendez-vous ne bougent pas. Quand tu arrêtes la démo, tout peut disparaître d’un seul geste.';
+const INTRO = 'Voici des exemples de demandes que tu peux me faire. Touche un exemple, et je te montre de quoi je suis capable.';
 const QUESTION = 'Tu veux que je supprime tout, ou tu préfères garder ces exemples pour t’en inspirer' + NB + '? De toute façon, tu pourras les supprimer quand tu voudras.';
 
 /** Dans la page : le parcours complet. */
@@ -45,13 +48,9 @@ async function dansLaPage(D) {
     events.push({ id: 'vrai_rdv_1', mode: 'user', date: tcISO(new Date()), startH: 7, startM: 0, endH: 7, endM: 30, title: 'Vrai rendez-vous', cat: 'perso' });
     navigate('assistant'); await attendre(400);
     R.avant = { contacts: contactsList.map((c) => c.id), dispo: localStorage.getItem('timecool_disponibilites'), validation: localStorage.getItem('tc_rdv_validation') };
-    // 1. L'accord.
-    document.getElementById('tcDemoEntete173').click(); await attendre(600);
-    R.accord = { demo: tcDemoActive(), texte: dernier(), choix: choix() };
-    toucher(/Pas maintenant/); await attendre(300);
-    R.plusTard = { demo: tcDemoActive(), texte: dernier(), choix: choix() };
-    tcDemanderAccordDemo(); await attendre(600);
-    toucher(/parti/); await attendre(1500);
+    // 1. Mission 175 : plus de question d'accord : deux touchers rapides ouvrent la démonstration, une seule fois.
+    document.getElementById('tcDemoEntete173').click(); document.getElementById('tcDemoEntete173').click(); await attendre(1500);
+    R.ouverture = { demo: tcDemoActive(), textes: charlyIA.history.map((m) => String(m.content || '')), listes: charlyIA.history.map((m) => !!(m._demo && m._demo.phrases)), choix: choix() };
     // 2. Dedans.
     loadDispo();
     const maintenant = Date.now();
@@ -105,8 +104,7 @@ async function dansLaPage(D) {
       demandes: tcConversationsAffichables().filter((m) => tcDemandeRdvEnAttente(m)).length, textes: charlyIA.history.slice(-2).map((m) => m.content)
     };
     // 4. De nouveau, puis « Garder les exemples » (un rendez-vous déplacé pendant la démonstration reste déplacé).
-    tcDemanderAccordDemo(); await attendre(500);
-    tcRepondreAccordDemo(true); await attendre(1500);
+    await tcDemanderAccordDemo(); await attendre(1500);   // mission 175 : la démonstration s'ouvre tout de suite
     const coiffeur = events.find((e) => e.exemple && e.title === 'Coiffeur');
     coiffeur.startH = 16; coiffeur.startM = 0; coiffeur.endH = 16; coiffeur.endM = 45;
     await tcDemanderStopDemo(); await attendre(400);
@@ -194,8 +192,8 @@ const NOMS = ['Philippe Garnier', 'Sarah Benali', 'Marc Dubois', 'Dr Claire Font
   'Nadia Cohen', 'Paul Girard', 'Hugo Roux', 'Jeanne Lambert', 'La Table de Lison'];
 
 titre('0. Dans la page');
-verifie('le bouton « Voir la démonstration » demande d’abord l’accord', /<button id="tcBoutonDemo" onclick="tcDemanderAccordDemo\(\)"/.test(page));
-verifie('le texte de l’accord, mot pour mot (Charles, 22/11)', page.indexOf("accord: '" + ACCORD.replace(/\n/g, '\\n') + "'") > -1);
+verifie('le bouton « Voir la démonstration » passe par tcDemanderAccordDemo, qui ouvre la démonstration tout de suite (mission 175)', /<button id="tcBoutonDemo" onclick="tcDemanderAccordDemo\(\)"/.test(page) && page.indexOf('if (_ouvrir175) return tcOuvrirDemo({ valerie: true });') > -1);
+verifie('mission 175 : ce que Charly a créé, puis les exemples, mot pour mot', page.indexOf("cree: '" + CREE.replace(/\n/g, '\\n') + "'") > -1 && page.indexOf("intro: '" + INTRO + "',") > -1);
 verifie('la question de la sortie, mot pour mot', page.indexOf("question: '" + QUESTION + "'") > -1);
 verifie('rien de la démonstration au chargement : ses données sont fabriquées à l’ouverture seulement', (page.match(/tcDemoDonneesValerie\(\)/g) || []).length === 2
   && /function tcDemoDonneesValerie\(\)/.test(page) && /\(_valerie \? tcDemoDonneesValerie\(\) : tcDemoDonnees\(\)\)/.test(page));
@@ -208,10 +206,11 @@ const T = jouer(390);
 if (T.erreur || !T.dedans) {
   verifie('Chrome a joué le parcours', false, T.erreur || JSON.stringify(T.R || T).slice(0, 600));
 } else {
-  titre('1. L’accord');
-  verifie('Charly demande l’accord, avec « C’est parti » et « Pas maintenant » ; la démonstration n’est pas encore ouverte', T.accord.demo === false && T.accord.texte === ACCORD && eq(T.accord.choix, ['C’est parti', 'Pas maintenant']), JSON.stringify(T.accord));
-  verifie('« Pas maintenant » : rien ne s’ouvre, Charly répond simplement, les boutons partent', T.plusTard.demo === false && /Quand tu veux/.test(T.plusTard.texte) && T.plusTard.choix.length === 0, JSON.stringify(T.plusTard));
-  verifie('« C’est parti » : la démonstration de Valérie s’ouvre, avec « Stopper la démo »', T.dedans.demo === true && T.dedans.valerie === true && T.dedans.bandeau === 'Stopper la démo', JSON.stringify([T.dedans.demo, T.dedans.valerie, T.dedans.bandeau]));
+  titre('1. L’ouverture (mission 175 : plus de question d’accord)');
+  const sansNB = (s) => String(s).replace(/\u00a0/g, ' ');
+  const O = T.ouverture || {};
+  verifie('deux touchers sur « Voir la démonstration » : la démonstration s’ouvre une seule fois, avec exactement deux messages : « J’ai créé : … », puis les exemples ; ni « C’est parti » ni « Pas maintenant »', O.demo === true && eq((O.textes || []).map(sansNB), [sansNB(CREE), sansNB(INTRO)]) && eq(O.listes, [false, true]) && !(O.choix || []).some((t) => /parti|Pas maintenant/.test(t)), JSON.stringify(O));
+  verifie('la démonstration de Valérie est ouverte, avec « Stopper la démo »', T.dedans.demo === true && T.dedans.valerie === true && T.dedans.bandeau === 'Stopper la démo', JSON.stringify([T.dedans.demo, T.dedans.valerie, T.dedans.bandeau]));
   titre('2. Les données de Valérie');
   const D = T.dedans;
   verifie('25 contacts, ceux de Charles, dans l’ordre de sa liste', eq(D.noms, NOMS), D.noms.join(' | '));
@@ -221,7 +220,7 @@ if (T.erreur || !T.dedans) {
   verifie('« vous » au patron, aux docteurs, aux commerces, à la cliente, au kiné, à la professeure', eq(D.vous, ['Philippe Garnier', 'Dr Claire Fontaine', 'Dr Antoine Mercier', 'Salon Nicolas Durand', 'Clara Simon', 'Chez Marguerite', 'Le Comptoir Bleu', 'Nadia Cohen', 'Paul Girard', 'La Table de Lison']), D.vous.join(' | '));
   verifie('la semaine en cours, du lundi, et la suivante, jusqu’au dimanche : 3 à 5 rendez-vous par jour', D.premier === D.lundi && D.dernier === D.dimancheSuivant && D.parJour.length === 14 && D.parJour.every((n) => n >= 3 && n <= 5), D.premier + ' → ' + D.dernier + ' ' + JSON.stringify(D.parJour));
   verifie('chaque rendez-vous : un lieu à Paris (sauf un appel), la couleur de sa catégorie, « Exemple »', !D.sansLieu.length && !D.couleurs.length && D.evExemple === D.events, JSON.stringify([D.sansLieu, D.couleurs, D.evExemple, D.events]));
-  verifie('toujours un rendez-vous dans l’heure qui vient : « Café avec Emma, Chez Marguerite », avec Emma et le restaurant', D.bientotMin >= 25 && D.bientotMin <= 40 && D.bientotAvec === 'Emma,Chez Marguerite' && D.bientotTitre === 'Café avec Emma, Chez Marguerite', D.bientotMin + ' min, ' + D.bientotAvec + ', ' + D.bientotTitre);
+  verifie('toujours un rendez-vous dans l’heure qui vient : « Café avec Emma, Chez Marguerite », avec Emma et le restaurant (25 à 40 minutes, ou plus tôt pour rester le prochain, mission 175)', D.bientotMin >= 5 && D.bientotMin <= 40 && D.bientotAvec === 'Emma,Chez Marguerite' && D.bientotTitre === 'Café avec Emma, Chez Marguerite', D.bientotMin + ' min, ' + D.bientotAvec + ', ' + D.bientotTitre);
   verifie('chaque rendez-vous d’exemple dure au moins une heure (titre et « Exemple » lisibles dans la semaine)', D.dureeMin >= 60, D.dureeMin);
   verifie('les disponibilités d’exemple, actives (« Toujours attendre ma validation » décoché, dans la démonstration seulement)', /"travail":\[\{"jours":\[1,2,3,4,5\],"debut":"09:00","fin":"12:00"\}/.test(D.dispo) && /"personnel":\[\{"jours":\[7\]/.test(D.dispo) && D.validation === '0', D.dispo + ' / ' + D.validation);
   verifie('deux demandes dans la messagerie : Maman, et un inconnu avec sa carte', eq(D.demandes, ['Monique Roux', 'Bastien Morel (inconnu)']), D.demandes.join(' | '));

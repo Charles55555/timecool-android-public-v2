@@ -130,7 +130,9 @@ const prevenance = async (t) => ctx.tcGererPrevenance(t, ctx.tcDetecterPrevenanc
 
   // Mission 93 : la carte du retard, ligne par ligne.
   // Retouche de Charles (15/11) : trois lignes : qui je préviens, le message des Paramètres (avec l heure d arrivée), « Je lui envoie ? ».
-  const carteRetard = (min, titreRdv, arrivee, prenom) => 'Je préviens ' + prenom + ' de ton retard. Voici le message :\n« Bonjour ' + prenom + ', je te préviens que j\'aurai environ ' + min + ' minutes de retard. Merci de ta patience ! Je serai là vers ' + arrivee + '. »\nJe lui envoie ?';
+  // Mission 175 : la première ligne reprend la demande : « Ok, tu es en retard de 20 minutes : je préviens Marc, pour « Dentiste » à 11h00. Voici le message : »
+  const heureRdv175 = (min, arrivee) => { const t = Number(arrivee.split('h')[0]) * 60 + Number(arrivee.split('h')[1]) - min; return Math.floor(t / 60) + 'h' + String(t % 60).padStart(2, '0'); };
+  const carteRetard = (min, titreRdv, arrivee, prenom) => 'Ok, tu es en retard de ' + min + ' minutes : je préviens ' + prenom + ', pour « ' + titreRdv + ' » à ' + heureRdv175(min, arrivee) + '. Voici le message :\n« Bonjour ' + prenom + ', je te préviens que j\'aurai environ ' + min + ' minutes de retard. Merci de ta patience ! Je serai là vers ' + arrivee + '. »\nJe lui envoie ?';
   const fige = () => JSON.stringify(ctx.events.map((x) => x.id + ':' + x.startH + 'h' + x.startM));
   const AGENDA_FIGE = '["a:8h0","v:0h0","b:11h0","p:14h0","c:15h0","k:17h30","d:10h0"]';
 
@@ -138,7 +140,7 @@ const prevenance = async (t) => ctx.tcGererPrevenance(t, ctx.tcDetecterPrevenanc
   await cliquer(1);
   verifie('« Pour quel rendez-vous ? » : le prochain avec son heure (Dentiste à 11h00 ; pas le petit déjeuner passé, ni la fête, ni l agenda pro), ou un autre', carte()._questionnaire.question === 'Pour quel rendez-vous ?' && choixTextes() === 'Le prochain : « Dentiste » aujourd’hui à 11h00 | Un autre', choixTextes());
   await cliquer(0);
-  verifie('la carte : « Je préviens Marc de ton retard. Voici le message : », le message avec l heure d arrivée, « Je lui envoie ? »', carte()._questionnaire.question === carteRetard(20, 'Dentiste', '11h20', 'Marc'), carte()._questionnaire.question);
+  verifie('la carte (mission 175) : « Ok, tu es en retard de 20 minutes : je préviens Marc, pour « Dentiste » à 11h00. Voici le message : », le message avec l heure d arrivée, « Je lui envoie ? »', carte()._questionnaire.question === carteRetard(20, 'Dentiste', '11h20', 'Marc'), carte()._questionnaire.question);
   verifie('deux choix : « Oui, envoie » / « Non »', choixTextes() === 'Oui, envoie | Non', choixTextes());
   verifie('ni « Et après ? » ni « Qui prévient ? » (les suivants ne bougent pas)', !/Et après|Qui prévient/.test(textes()) && enCours().reponses.suite === 'rattrape' && enCours().reponses.prevenir === 'charly', textes());
   verifie('rien n a bougé ni n est parti avant « oui »', trace.saves === 0 && trace.envois.length === 0 && fige() === AGENDA_FIGE);
@@ -180,13 +182,13 @@ const prevenance = async (t) => ctx.tcGererPrevenance(t, ctx.tcDetecterPrevenanc
   reinit([ev('a', 'Petit déjeuner', 0, 8, 0, 9, 0), ev('v', 'Fête', 0, 0, 0, 23, 59, { allDay: true })]);
   await ctx.tcPrevenirRetard('Je vais être en retard');
   // Testeurs (15/10) : la phrase vient AVANT « Tu as combien de retard ? », qui n'est pas posée.
-  verifie('plus rien aujourd’hui : « Tu n’as plus de rendez-vous aujourd’hui : personne à prévenir. », sans poser « Tu as combien de retard ? »', dc() === 'Tu n’as plus de rendez-vous aujourd’hui : personne à prévenir.' && enCours() === null && carte() === null && !/Tu as combien de retard/.test(textes()), textes());
+  verifie('plus rien aujourd’hui : « Tu n’as plus de rendez-vous aujourd’hui, je n’ai personne à prévenir. » (mission 175), sans poser « Tu as combien de retard ? »', dc() === 'Tu n’as plus de rendez-vous aujourd’hui, je n’ai personne à prévenir.' && enCours() === null && carte() === null && !/Tu as combien de retard/.test(textes()), textes());
   // Examen (15/10) : le prochain est celui d AUJOURD HUI ; un rendez-vous de demain n est pas prévenu d un retard par le bouton.
   reinit([ev('a', 'Petit déjeuner', 0, 8, 0, 9, 0), ev('d', 'Banque', 1, 10, 0, 11, 0, { contact: 'c1' })]);
   await ctx.tcPrevenirRetard('Je vais être en retard');
-  verifie('plus rien aujourd’hui mais un rendez-vous demain : « Tu n’as plus de rendez-vous aujourd’hui… », le contact de demain n est pas prévenu, rien ne part', dc() === 'Tu n’as plus de rendez-vous aujourd’hui : personne à prévenir.' && enCours() === null && trace.envois.length === 0, dc());
+  verifie('plus rien aujourd’hui mais un rendez-vous demain : « Tu n’as plus de rendez-vous aujourd’hui… », le contact de demain n est pas prévenu, rien ne part', dc() === 'Tu n’as plus de rendez-vous aujourd’hui, je n’ai personne à prévenir.' && enCours() === null && trace.envois.length === 0, dc());
   await prevenance('je suis en retard pour la banque'); await taper('10');
-  verifie('mais un rendez-vous visé par la phrase garde son jour : « Banque » demain, arrivée vers 10h10', enCours() && enCours().reponses._retardRdv.id === 'd' && /^Je préviens Marc de ton retard\. Voici le message :\n« .*10 minutes de retard.* Je serai là vers 10h10\. »/.test(carte()._questionnaire.question), textes());
+  verifie('mais un rendez-vous visé par la phrase garde son jour : « Banque » demain, arrivée vers 10h10', enCours() && enCours().reponses._retardRdv.id === 'd' && /^Ok, tu es en retard de 10 minutes : je préviens Marc, pour « Banque » à 10h00\. Voici le message :\n« .*10 minutes de retard.* Je serai là vers 10h10\. »/.test(carte()._questionnaire.question), textes());
 
   titre('5. Les phrases tapées suivent le même parcours, avec ce qu elles disent déjà');
   reinit();
@@ -201,7 +203,7 @@ const prevenance = async (t) => ctx.tcGererPrevenance(t, ctx.tcDetecterPrevenanc
   reinit();
   await prevenance('je suis en retard pour le kiné');
   await taper('20');
-  verifie('« pour le kiné » (sans contact) : « Aucun de ces rendez-vous n’a de contact… », récapitulatif direct', enCours().reponses._retardRdv.id === 'k' && /Aucun de ces rendez-vous n’a de contact enregistré/.test(textes()) && carte()._questionnaire.etape === 'recap' && !trace.feuille, textes());
+  verifie('« pour le kiné » (sans contact) : dit dans la réponse, à sa place (mission 175 : « Ok, tu es en retard de 20 minutes. », « « Kiné » n’a pas de contact : je n’ai personne à prévenir. »), plus de bulle avant elle, récapitulatif direct', enCours().reponses._retardRdv.id === 'k' && /^Ok, tu es en retard de 20 minutes\.\n« Kiné » n’a pas de contact : je n’ai personne à prévenir\.\nVoici ce que je vais faire :\n/.test(carte()._questionnaire.question) && !/Aucun de ces rendez-vous|Sans contact enregistré/.test(textes()) && carte()._questionnaire.etape === 'recap' && !trace.feuille, textes());
   reinit();
   await prevenance("dis à Sophie que j'annule le coach");
   verifie('une annulation tapée garde son chemin (tcPrevenirDepuisChat)', trace.feuille === true && enCours() === null);

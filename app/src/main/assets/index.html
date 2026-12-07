@@ -333,7 +333,7 @@ body.maj-visible .tc-deplace-barre { bottom:152px; }
   #page-assistant #tcDemoEntete173 { order:10; flex-basis:100%; padding:9px 14px !important; }
 }
 /* Pendant la démonstration, sur la page de Charly : le bouton du bandeau laisse la place à celui du haut. */
-#page-assistant.tc-demo-entete173 #tcDemoBandeau button { display:none; }
+#page-assistant.tc-demo-entete173 #tcDemoBandeau { display:none !important; }
 .conv-name { font-size:15px; font-weight:500; }
 .conv-sub { font-size:11px; color:var(--text-sec); }
 .conv-body { flex:1; overflow-y:auto; padding:16px; background:#f5f5f5; }
@@ -8378,6 +8378,9 @@ function tcTypeDansTexte(texte) {
   if (/\b(en )?visio(conference)?\b|\bvisio\b|\bzoom\b|\bteams\b|\bgoogle meet\b|\ben ligne\b|\bvideo\b/.test(t)) return 'visio';
   if (/par telephone|au telephone|\bappelle[- ]?moi\b|\bappel\b|coup de fil|\btelephoner\b|\bte telephone\b|\bappeler\b/.test(t)) return 'telephone';
   if (/on se voit|\bchez (toi|moi|lui|elle|eux)\b|en personne|sur place|se voir|nous voir|en vrai|en presentiel|physiquement/.test(t)) return 'physique';
+  // Mission 175 : un repas qui EST le rendez-vous se prend en personne (« un dîner avec Emma », « déjeuner avec Paul jeudi »,
+  // « rdv au restaurant ») ; jamais un repère d'heure (« après le déjeuner », « avant le dîner », « pause déjeuner »).
+  if (/(^|\b(un|une|au|pour|pour un|pour une|d.un|d.une) )(diner|dejeuner|brunch|apero|aperitif)\b|\b(au|un|une) (restaurant|resto)\b/.test(t)) return 'physique';
   return '';
 }
 
@@ -15269,7 +15272,13 @@ const TC_DEMO_V_TEXTES = {
   oui: 'C’est parti',
   non: 'Pas maintenant',
   plusTard: 'D’accord. Quand tu veux, touche « Voir la démonstration ».',
-  intro: 'Voici ton agenda d’exemple : une semaine de rendez-vous et 25 contacts.\nTouche une phrase pour voir ce que je fais.',
+  // Mission 175 (Charles, 07/12) : plus de question d'accord : la démonstration s'ouvre, Charly dit ce qu'il a créé (au passé).
+  cree: 'J’ai créé :\n1) 25 contacts inventés ;\n2) deux semaines de rendez-vous inventés, pour simuler différentes actions ;\n3) des disponibilités d’exemple, en fonction de tes contacts.\nPas d’inquiétude : tes vrais contacts et tes vrais rendez-vous ne bougent pas. Quand tu arrêtes la démo, tout peut disparaître d’un seul geste.',
+  intro: 'Voici des exemples de demandes que tu peux me faire. Touche un exemple, et je te montre de quoi je suis capable.',
+  // Mission 175 : la liste ne revient plus seule après chaque réponse : un seul bouton sous la dernière réponse la rouvre.
+  voirAutres: 'Voir d’autres exemples',
+  suiteV: 'Voici d’autres exemples. Touche-en un, et je te montre ce que je fais.',
+  finiV: 'Tu as tout vu. Écris-moi ce que tu veux, ou touche « Stopper la démo » en haut.',
   stopper: 'Stopper la démo',
   question: 'Tu veux que je supprime tout, ou tu préfères garder ces exemples pour t’en inspirer ? De toute façon, tu pourras les supprimer quand tu voudras.',
   toutSupprimer: 'Tout supprimer',
@@ -15297,7 +15306,7 @@ const TC_DEMO_V_TEXTES = {
 /** Les phrases de la démonstration de Valérie : une par vidéo, dans l’ordre de Charles (22/11). */
 const TC_DEMO_PHRASES_V = [
   { id: 'malade', texte: 'Je suis malade, décale ma journée de demain' },
-  { id: 'retard', texte: 'Je suis en retard de 10 minutes, préviens tout le monde' },
+  { id: 'retard', texte: 'Je suis en retard de 15 minutes, préviens mon prochain rendez-vous' },   // mission 175 : un seul rendez-vous, le prochain
   { id: 'copines', texte: 'Organise un dîner entre copines avec Emma, Léa et Inès' },
   { id: 'note', texte: 'Note un cours de piano avec Clara mercredi à 17h' },
   { id: 'creneaux', texte: 'Envoie trois créneaux à Julien pour un déjeuner' },
@@ -15448,7 +15457,19 @@ function tcDemoDonneesValerie() {
     });
   }
   // Toujours un rendez-vous dans l'heure qui vient (« Prévenir d'un retard ») : dans 25 à 40 minutes, au quart d'heure.
-  const debut = new Date(Math.ceil((maintenant.getTime() + 25 * 60000) / (15 * 60000)) * 15 * 60000);
+  let debut = new Date(Math.ceil((maintenant.getTime() + 25 * 60000) / (15 * 60000)) * 15 * 60000);
+  // Mission 175 : « préviens mon prochain rendez-vous » doit prévenir ce café : s'il tombait à l'heure d'un autre rendez-vous
+  // d'exemple (ou après lui), il passe avant celui-ci (un quart d'heure avant, et au moins 5 minutes après maintenant).
+  {
+    const _jour = tcISO(debut), _now = maintenant.getTime();
+    const _autres = evs.filter(function (e) { return e.date === _jour; }).map(function (e) { const p = e.date.split('-').map(Number); return new Date(p[0], p[1] - 1, p[2], e.startH, e.startM).getTime(); })
+      .filter(function (t) { return t > _now; });
+    const _prochain = _autres.length ? Math.min.apply(null, _autres) : Infinity;
+    if (debut.getTime() >= _prochain) {
+      const _t = Math.max(Math.ceil((_now + 5 * 60000) / (5 * 60000)) * 5 * 60000, _prochain - 15 * 60000);
+      debut = new Date(_t < _prochain ? _t : Math.ceil((_now + 60000) / 60000) * 60000);
+    }
+  }
   const bientot = tcDemoRdv('v_bientot', new Date(debut.getFullYear(), debut.getMonth(), debut.getDate()), debut.getHours(), debut.getMinutes(), 60, 'Café avec Emma, Chez Marguerite', 'amis');
   bientot.exemple = true;
   bientot.lieu = parCle.marguerite.address;
@@ -15492,6 +15513,7 @@ async function tcDemanderAccordDemo() {
     return;
   }
   _tcAccordEnCours173 = true;
+  let _ouvrir175 = false;
   try {
     // Dans une autre langue, la traduction des textes peut prendre quelques secondes : le bouton le montre (celui du haut depuis la 173).
     const bouton = document.getElementById('tcBoutonDemo');
@@ -15500,12 +15522,14 @@ async function tcDemanderAccordDemo() {
     await tcDemoTraduire();
     if (typeof tcDemoActive === 'function' && tcDemoActive()) return;
     charlyIA.history.forEach(function (x) { if (x && x._demo && x._demo.accord && !x._demo.repondu) x._demo.repondu = true; });
-    charlyIA.history.push({ role: 'assistant', content: TC_DEMO_V_TEXTES.accord, appText: true, _app: true, _demo: { accord: true } });
+    // Mission 175 (Charles, 07/12) : plus de question d'accord : la démonstration s'ouvre tout de suite.
+    _ouvrir175 = true;
     if (typeof navigate === 'function' && typeof currentPage !== 'undefined' && currentPage !== 'assistant') navigate('assistant');
   } finally {
     _tcAccordEnCours173 = false;
     if (typeof tcMajDemoEntete173 === 'function') tcMajDemoEntete173();
   }
+  if (_ouvrir175) return tcOuvrirDemo({ valerie: true });
   renderCharlyChat();
 }
 
@@ -15792,14 +15816,14 @@ function tcDemoTexteInvitationV(jeanne) {
 
 /** Vidéo 11 : les trois niveaux, et celui choisi. */
 function tcDemoTexteConfianceV(n) {
-  return 'Tu choisis jusqu’où je vais seul, en trois niveaux :\n'
+  return 'Ce que j’ai le droit de faire, c’est toi qui le choisis, en trois niveaux :\n'   // mission 175
     + TC_CONFIANCE_PROFILS.map(function (p) { return p.n + '. ' + p.texte; }).join('\n')
     + '\nAujourd’hui, c’est le niveau ' + n + '. Tu le changes quand tu veux, dans Paramètres : « Ma confiance en Charly ».';
 }
 
 /** Vidéo 6 : ce que Charly dit d'un message à Sophie (anglais) ou à Maria (espagnol), et de sa réponse. */
 function tcDemoTexteLangueV(c, langue, r) {
-  return c.firstname + ' lit et écrit en ' + (langue === 'en' ? 'anglais' : 'espagnol') + '. Je lui ai écrit dans sa langue' + (r.trad ? ' : « ' + r.trad + ' »' : '.')
+  return (r.dit ? 'Ok, je dis à ' + c.firstname + ' ' + r.dit + '.\n' : '') + c.firstname + ' lit et écrit en ' + (langue === 'en' ? 'anglais' : 'espagnol') + '. Je lui ai écrit dans sa langue' + (r.trad ? ' : « ' + r.trad + ' »' : '.')
     + '\nSa réponse, en français : « ' + r.repFr + ' »';
 }
 
@@ -15945,7 +15969,7 @@ function tcDemoTraductionV(texte, langue) {
   const retard = /retard/.test(t);
   const r = { trad: '', rep: '', repFr: '' };
   if (langue === 'en') {
-    if (/^bonjour sophie, \S+ me demande de te dire\s*:\s*je l.appelle mardi soir/.test(t)) r.trad = 'Hi Sophie, ' + String(texte).split(' ')[2] + ' asked me to tell you that you’ll get a call on Tuesday evening.';
+    if (/^bonjour sophie, \S+ me demande de te dire\s*:\s*je l.appelle mardi soir/.test(t)) { r.trad = 'Hi Sophie, ' + String(texte).split(' ')[2] + ' asked me to tell you that you’ll get a call on Tuesday evening.'; r.dit = 'que tu l’appelles mardi soir'; }   // mission 175
     r.rep = retard ? 'No worries, see you soon! 😊' : (r.trad ? 'Great, talk to you on Tuesday! 😊' : 'Great, thanks! 😊');
     r.repFr = retard ? 'Pas de souci, à tout à l’heure ! 😊' : (r.trad ? 'Super, à mardi ! 😊' : 'Super, merci ! 😊');
   } else {
@@ -16374,7 +16398,31 @@ function tcDemoApres(essai) {
   charlyIA.history.forEach(function (x, i) { if (x.role === 'user') dernierGeste = i; if (x._demo && x._demo.phrases) dernieresPhrases = i; });
   if (dernieresPhrases > dernierGeste) { renderCharlyChat(); return; }
   const restent = (typeof tcDemoPhrases === 'function' ? tcDemoPhrases() : TC_DEMO_PHRASES).filter(function (p) { return !_tcDemo.faites[p.id]; });
+  // Mission 175 (règle d'or 2) : Valérie : la réponse reste en dernier ; un seul bouton dessous rouvre les exemples.
+  if (_tcDemo.valerie) { _tcDemo.voirAutres = true; renderCharlyChat(); return; }
   charlyIA.history.push(tcDemoMessagePhrases(restent.length ? TC_DEMO_TEXTES.suite : TC_DEMO_TEXTES.fini));
+  renderCharlyChat();
+}
+
+/** Mission 175 : sous la dernière réponse, « Voir d'autres exemples » (ou, tout vu, la phrase de fin). '' sinon. */
+function tcVoirAutres175() {
+  if (typeof _tcDemo === 'undefined' || !_tcDemo || !_tcDemo.valerie || !_tcDemo.voirAutres) return '';
+  const der = charlyIA.history[charlyIA.history.length - 1];
+  if (!der || der.role === 'user' || (der._demo && der._demo.phrases)) return '';
+  // Une proposition attend « Valider mon agenda » : une seule suite à la fois (règle d'or 7).
+  try { if (typeof tcPropositionEnAttente === 'function' && tcPropositionEnAttente()) return ''; } catch (e) {}
+  const restent = tcDemoPhrases().filter(function (p) { return !_tcDemo.faites[p.id]; });
+  if (!restent.length) return '<div class="tc-voir-autres175" style="margin:2px 0 12px 40px; font-size:13px; color:var(--text-sec);">' + escapeHTML(tcDemoTexte(TC_DEMO_V_TEXTES.finiV)) + '</div>';
+  return '<div class="tc-voir-autres175" style="margin:2px 0 12px 40px;"><button onclick="tcVoirAutres175Clic()" style="padding:9px 16px; background:#e8f0fe; color:#1a3d6e; border:1.5px solid #c6dafc; border-radius:16px; font-size:13.5px; font-weight:700; cursor:pointer;">💡 '
+    + escapeHTML(tcDemoTexte(TC_DEMO_V_TEXTES.voirAutres)) + '</button></div>';
+}
+
+/** « Voir d'autres exemples » : la bulle du bouton touché (règle d'or 1), puis les exemples qui restent. */
+function tcVoirAutres175Clic() {
+  if (typeof _tcDemo === 'undefined' || !_tcDemo) return;
+  _tcDemo.voirAutres = false;
+  charlyIA.history.push({ role: 'user', content: tcDemoTexte(TC_DEMO_V_TEXTES.voirAutres), _choix: true });
+  charlyIA.history.push(tcDemoMessagePhrases(TC_DEMO_V_TEXTES.suiteV));
   renderCharlyChat();
 }
 
@@ -16475,7 +16523,7 @@ async function tcOuvrirDemo(options) {
   ['charlySendMessage', 'tcConfirmerRdvGroupe', 'tcRepondreTypeGroupe', 'tcQuestionnaireRepondre', 'tcQuestionnaireValider', 'tcQuestionnaireEnvoyer', 'tcChoisirReponseCreneau'].forEach(function (n) {
     try { etat.fonctions[n] = (0, eval)(n); } catch (e) { return; }
     tcDemoRemplacer(n, async function () {
-      if (n === 'charlySendMessage') tcDemoMarquer();
+      if (n === 'charlySendMessage') { tcDemoMarquer(); etat.voirAutres = false; }   // mission 175
       etat.releves = 0;
       etat.occupe++;
       try {
@@ -16510,7 +16558,9 @@ async function tcOuvrirDemo(options) {
   if (typeof birthdays !== 'undefined') birthdays = [];
   charlyIA.config.demoMode = true;
   charlyIA._historiqueCharge = true;
-  charlyIA.history = [tcDemoMessagePhrases(_valerie ? TC_DEMO_V_TEXTES.intro : TC_DEMO_TEXTES.intro)];
+  // Mission 175 : Valérie : d'abord ce que Charly a créé, puis les exemples.
+  charlyIA.history = _valerie ? [{ role: 'assistant', content: TC_DEMO_V_TEXTES.cree, appText: true, _app: true, _demo: {} }, tcDemoMessagePhrases(TC_DEMO_V_TEXTES.intro)]
+    : [tcDemoMessagePhrases(TC_DEMO_TEXTES.intro)];
   tcDemoBandeau(true);
   navigate('assistant');
   renderCharlyChat();
@@ -16817,6 +16867,7 @@ function renderCharlyChat() {
   // Le redessin efface la bulle d'attente : on la remet si Charly
   // cherche toujours, sinon elle disparaitrait au premier rafraichissement.
   tcMajAttenteCharly();
+  if (typeof tcVoirAutres175 === 'function') { const _v175 = tcVoirAutres175(); if (_v175) body.insertAdjacentHTML('beforeend', _v175); }   // mission 175
   // Scroll to bottom
   setTimeout(() => { body.scrollTop = body.scrollHeight; }, 50);
 }
@@ -21493,6 +21544,17 @@ function tcAbandonnerAttente(quoi, msgProposition) {
 /* Règle d'or 2 (Charles, 07/12) : la réponse vient sous la phrase de l'utilisateur. Le début du tour (charlySendMessage) et la phrase
    « J'ai laissé tomber… » posée avant la bulle, que renderCharlyChat replace juste après elle. */
 var _tcTour163 = -1, _tcAbandonApres163 = null;
+/** Mission 175 : une phrase d'abandon, montrée sous la bulle de l'utilisateur (règle d'or 2), jamais envoyée au modèle. */
+function tcPousserAbandon175(phrase, nature) {
+  const m = { role: 'assistant', content: phrase, _abandon163: true };
+  if (nature) m.nature = nature;
+  charlyIA.history.push(m);
+  if (typeof _tcTour163 !== 'number') return;
+  const h = charlyIA.history;
+  const bulleDejaLa = h.slice(Math.max(0, _tcTour163), h.length - 1).some(function (x) { return x && x.role === 'user' && !x.hidden; });
+  _tcAbandonApres163 = (_tcTour163 >= 0 && _tcTour163 < h.length && !bulleDejaLa) ? m : null;
+}
+
 function tcReplacerAbandon163() {
   const m = typeof _tcAbandonApres163 !== 'undefined' ? _tcAbandonApres163 : null;
   if (!m) return;
@@ -30336,7 +30398,9 @@ async function tcRepondreMessageSansTexte(text, original) {
     } catch (e) { agenda = false; }
     if (agenda) {
       a._resolu = true;
-      charlyIA.history.push({ role: 'assistant', nature: 'reponse', content: 'D’accord, je laisse tomber le message pour ' + prenomA + '. Je passe à ta demande.' });
+      // Mission 175 (règle d'or 2) : sous la bulle de l'utilisateur (typeof : certaines suites extraient cette fonction seule).
+      if (typeof tcPousserAbandon175 === 'function') tcPousserAbandon175('D’accord, je laisse tomber le message pour ' + prenomA + '. Je passe à ta demande.', 'reponse');
+      else charlyIA.history.push({ role: 'assistant', nature: 'reponse', content: 'D’accord, je laisse tomber le message pour ' + prenomA + '. Je passe à ta demande.' });
       renderCharlyChat();
       return false;
     }
@@ -34024,7 +34088,9 @@ async function tcQuestionnaireRepondreTexte(text) {
   }
   if (tcRessembleAUneDemande(text) || q.essais <= 1) {
     tcQuestionnaireArreter();
-    charlyIA.history.push({ role: 'assistant', content: 'D’accord, je laisse tomber la question qui attendait. Je passe à ta nouvelle demande.' });
+    // Mission 175 (règle d'or 2) : sous la bulle de l'utilisateur (typeof : certaines suites extraient cette fonction seule).
+    if (typeof tcPousserAbandon175 === 'function') tcPousserAbandon175('D’accord, je laisse tomber la question qui attendait. Je passe à ta nouvelle demande.');
+    else charlyIA.history.push({ role: 'assistant', content: 'D’accord, je laisse tomber la question qui attendait. Je passe à ta nouvelle demande.' });
     return false;
   }
   q.essais -= 1;
@@ -34196,7 +34262,9 @@ const TC_ETAPE_PREVENIR = {
     // place libre, ne change rien pour son contact).
     r._contacts = tcQuestionnaireContacts((r.action === 'decaler' && Array.isArray(r._liste)) ? r._liste.filter(function (x) { return !!x.p; }).map(function (x) { return x.ev; }) : r._rdvs);
     const sans = r._rdvs.filter(function (e) { return !tcContactsDuRdv(e).length; });
-    if (sans.length === r._rdvs.length) tcQuestionnaireDire('Aucun de ces rendez-vous n’a de contact enregistré : personne à prévenir.');
+    // Mission 175 (règle d'or 2) : malade et retard : c'est dit dans la réponse, à sa place, jamais dans une bulle avant elle.
+    if (r._parcours === 'malade' || r._parcours === 'retard') r._sansContact175 = sans;
+    else if (sans.length === r._rdvs.length) tcQuestionnaireDire('Aucun de ces rendez-vous n’a de contact enregistré : personne à prévenir.');
     else if (sans.length) tcQuestionnaireDire('Sans contact enregistré, donc personne à prévenir : ' + sans.map(function (e) { return '« ' + e.title + ' »'; }).join(', ') + '.');
     if (!r._contacts.length) r.prevenir = 'personne';
   },
@@ -34217,7 +34285,7 @@ const TC_ETAPE_RECAP = {
     r._creneaux = (r.action === 'decaler' && r.prevenir === 'charly' && Array.isArray(r._liste))
       ? await tcCreneauxDuLot(r._liste.filter(function (x) { return !!x.p; })) : null;
   },
-  question: function (r) { return (tcRecapEnvoi(r) || tcRecapRetard(r)) ? tcQuestionnaireRecap(r) : 'Voici ce que je vais faire :\n' + tcQuestionnaireRecap(r); },
+  question: function (r) { return (tcRecapEnvoi(r) || tcRecapRetard(r)) ? tcQuestionnaireRecap(r) : (typeof tcAvantRecap175 === 'function' ? tcAvantRecap175(r) : '') + 'Voici ce que je vais faire :\n' + tcQuestionnaireRecap(r); },
   choix: [
     { cle: 'oui', texte: 'Oui, vas-y', mots: /^(oui|ouais|ok|okay|yes|go|vas y|d accord|daccord|confirme|c est bon)\b/ },
     { cle: 'non', texte: 'Non, j’arrête', mots: /^(non|no|nan|stop|arrete|laisse|annule)\b/, ton: 'gris' }
@@ -34242,7 +34310,7 @@ function tcQuestionnaireRecap(r) {
       malade: r._parcours === 'malade', imprevu: r._parcours === 'imprevu131',
       // Charles, 22/11 : « Toute la semaine » est dite avec ses dates (un dimanche : aujourd'hui, puis du lundi au dimanche suivants).
       periode: r.periode === 'semaine' && typeof TC_MALADE_PERIODES !== 'undefined' && TC_MALADE_PERIODES.semaine ? TC_MALADE_PERIODES.semaine.label : '',
-      items: r._creneaux,
+      items: r._creneaux, periodeCle: r.periode, excuses: !!r._excuses,   // mission 175
       deplaces: r._liste.filter(function (x) { return x.p && !tcContactDuRdv(x.ev) && !tcEstRdvAPlusieurs(x.ev); }),
       groupes: r._liste.filter(function (x) { return x.p && tcEstRdvAPlusieurs(x.ev); }).map(function (x) { return x.ev; }),
       laisses: r._liste.filter(function (x) { return !x.p; }),
@@ -34259,8 +34327,9 @@ function tcQuestionnaireRecap(r) {
   // d'arrivée), « Je lui envoie ? ». Plusieurs personnes : leurs prénoms, un seul message montré, « Je leur envoie ? ».
   if (tcRecapRetard(r)) {
     const e = r._retardRdv, c = r._contacts[0];
-    const prenoms = tcQuestionnaireNoms(r._contacts.map(function (x) { return String((x && x.name) || '').split(' ')[0]; }));
-    return ['Je préviens ' + prenoms + ' de ton retard. Voici le message :',
+    const prenoms = tcQuestionnaireNoms(r._contacts.map(function (x) { return (x && x.lastname === '' && x.name) ? x.name : String((x && x.name) || '').split(' ')[0]; }));
+    // Mission 175 : « Ok, tu es en retard de 15 minutes : je préviens Emma, pour « Café avec Emma » à 16h15. Voici le message : »
+    return ['Ok, tu es en retard de ' + r.minutes + ' minute' + (Number(r.minutes) > 1 ? 's' : '') + ' : je préviens ' + prenoms + ', pour « ' + e.title + ' » à ' + tcQuestionnaireHeure(e.startH * 60 + e.startM) + '. Voici le message :',
       '« ' + tcQuestionnaireMessage(r, c, e, e) + ' »',
       r._contacts.length > 1 ? 'Je leur envoie ?' : 'Je lui envoie ?'].join('\n');
   }
@@ -34739,6 +34808,65 @@ async function tcCreneauxReproposesPour(ev, contact) {
   return res;
 }
 
+/* Mission 175 (Charles, 07/12, règles d'or 1, 4, 5) : « Je suis malade… » : Charly reprend la demande, dit le jour concerné, puis
+   chaque rendez-vous avec son ancien et son nouveau moment, dans l'ordre de la journée. « Je m'excuse » seulement si le message
+   envoyé contient vraiment des excuses. */
+/** « mardi à 9h » */
+function tcJourPrevu175(ev) {
+  return tcJourLisible(ev.date).split(' ')[0] + ' à ' + tcMinutesLisibles(Number(ev.startH) * 60 + Number(ev.startM || 0));
+}
+const TC_PERIODE_DITE175 = { aujourdhui: 'd’aujourd’hui', demain_matin: 'de demain matin', demain_apresmidi: 'de demain après-midi', demain: 'de demain',
+  prochains_jours: 'des 3 prochains jours', aujourdhui_demain: 'd’aujourd’hui et de demain', apres_demain: 'd’après-demain' };
+/** « Ok, tu es malade : je préviens tes contacts et je décale tes rendez-vous de demain. » */
+function tcIntroMalade175(o, n, prevenir) {
+  const dite = TC_PERIODE_DITE175[o.periodeCle] || o.periode || '';
+  const verbe = o.annule ? 'j’annule ' : 'je décale ';   // « Je les supprime » : Charly dit qu'il annule (règle d'or 6)
+  return 'Ok, tu es malade : ' + (prevenir ? (o.excuses ? 'je m’excuse auprès de tes contacts et ' : 'je préviens tes contacts et ') + verbe : verbe)
+    + (n > 1 ? 'tes rendez-vous' : 'ton rendez-vous') + (dite ? ' ' + dite : '') + '.';
+}
+/** « Demain, mardi 8 décembre, tu as 4 rendez-vous. » (plusieurs jours : « Tu as 6 rendez-vous. ») */
+function tcJourDit175(cle, dates, n) {
+  const uniq = dates.filter(function (d, i) { return dates.indexOf(d) === i; });
+  const rdv = n + ' rendez-vous';
+  if (uniq.length !== 1) return 'Tu as ' + rdv + '.';
+  const jl = tcJourLisible(uniq[0]);
+  const tete = /^demain/.test(cle || '') ? 'Demain, ' : (cle === 'aujourdhui' ? 'Aujourd’hui, ' : (cle === 'apres_demain' ? 'Après-demain, ' : ''));
+  return tete ? tete + jl + ', tu as ' + rdv + '.' : jl.charAt(0).toUpperCase() + jl.slice(1) + ', tu as ' + rdv + '.';
+}
+/** La carte du malade (plusieurs rendez-vous) : l'introduction, le jour, puis chaque rendez-vous dans l'ordre. */
+function tcLignesMalade175(o, lignes, x) {
+  const n = x.items.length + x.deplaces.length + x.laisses.length + x.groupes.length;
+  const tous = [];
+  x.deplaces.forEach(function (d) { tous.push({ ev: d.ev, l: ['« ' + d.ev.title + ' », prévu ' + tcJourPrevu175(d.ev) + ', n’a pas de contact : je le déplace à ' + tcJourLisible(d.p.date) + ', ' + x.heure(d.p) + ', sans prévenir personne.'] }); });
+  x.groupes.forEach(function (e) { tous.push({ ev: e, l: ['« ' + e.title + ' », prévu ' + tcJourPrevu175(e) + ', reste à sa place : je préviens ' + tcPrenomsInvites(e) + '.'] }); });
+  x.items.forEach(function (it) {
+    const t = '« ' + it.ev.title + ' », prévu ' + tcJourPrevu175(it.ev) + ' : ';
+    if (!it.creneaux || !it.creneaux.length) { tous.push({ ev: it.ev, l: [t + 'pas de moment libre ' + x.aucun(it) + ', il reste à sa place.'] }); return; }
+    const jours = x.parJour(it.creneaux);
+    if (jours.length === 1) tous.push({ ev: it.ev, l: [t + 'je propose à ' + x.prenom(it.contact) + ' ' + tcJourLisible(jours[0].date) + ', ' + x.ou(jours[0].heures) + '.'] });
+    else tous.push({ ev: it.ev, l: [t + 'je propose à ' + x.prenom(it.contact) + ' :'].concat(jours.map(function (j) { return tcJourLisible(j.date) + ', ' + x.ou(j.heures) + '.'; })) });
+  });
+  x.laisses.forEach(function (d) { tous.push({ ev: d.ev, l: ['« ' + d.ev.title + ' », prévu ' + tcJourPrevu175(d.ev) + ' : pas de moment libre, il reste à sa place.'] }); });
+  tous.sort(function (a, b) { return a.ev.date < b.ev.date ? -1 : (a.ev.date > b.ev.date ? 1 : (a.ev.startH * 60 + (a.ev.startM || 0)) - (b.ev.startH * 60 + (b.ev.startM || 0))); });
+  lignes.push(tcIntroMalade175(o, n, x.items.length + x.groupes.length > 0));
+  lignes.push(tcJourDit175(o.periodeCle, tous.map(function (t) { return t.ev.date; }), n));
+  lignes.push('Je te propose de ' + (n > 1 ? 'les' : 'le') + ' déplacer ainsi, selon tes préférences et tes disponibilités enregistrées :');
+  // Une puce par rendez-vous (une idée par ligne, règle d'or 8).
+  tous.forEach(function (t) { t.l.forEach(function (l, i) { lignes.push((i === 0 ? '• ' : '   ') + l); }); });
+}
+/** Malade ou retard sans la carte d'envoi : la demande reprise, et les rendez-vous sans contact dits à leur place (règle d'or 2). */
+function tcAvantRecap175(r) {
+  if (!r || (r._parcours !== 'malade' && r._parcours !== 'retard')) return '';
+  const retard = r._parcours === 'retard';
+  const sans = Array.isArray(r._sansContact175) ? r._sansContact175 : [];
+  const t = sans.map(function (e) { return '« ' + e.title + ' »'; }).join(', ');
+  const ligne = !sans.length ? '' : t + (sans.length > 1 ? ' n’ont pas de contact : ' : ' n’a pas de contact : ')
+    + (retard ? 'je n’ai personne à prévenir.' : (sans.length > 1 ? 'je les ' : 'je le ') + (r.action === 'supprimer' ? 'supprime' : 'déplace') + ' sans prévenir personne.');
+  const tete = retard ? 'Ok, tu es en retard de ' + r.minutes + ' minute' + (Number(r.minutes) > 1 ? 's' : '') + '.'
+    : tcIntroMalade175({ periodeCle: r.periode, excuses: !!r._excuses, annule: r.action === 'supprimer' }, (r._rdvs || []).length, false);
+  return tete + '\n' + (ligne ? ligne + '\n' : '');
+}
+
 /** « mardi 17 novembre » */
 function tcJourLisible(date) {
   const d = new Date(date + 'T12:00:00');
@@ -34774,7 +34902,8 @@ function tcCarteEnvoiCreneaux(o) {
   const groupes = o.groupes || [];
   if (total === 1 && items.length === 1 && !groupes.length) {
     const it = items[0], p = prenom(it.contact);
-    lignes.push(debut + 'Je déplace ton rendez-vous « ' + it.ev.title + ' » avec ' + p + '.');
+    lignes.push(o.malade ? 'Ok, tu es malade : ' + (o.excuses ? 'je m’excuse auprès de ' : 'je préviens ') + p + ' et je déplace ton rendez-vous « ' + it.ev.title + ' »' + (typeof tcJourPrevu175 === 'function' ? ', prévu ' + tcJourPrevu175(it.ev) : '') + '.'   // mission 175
+      : debut + 'Je déplace ton rendez-vous « ' + it.ev.title + ' » avec ' + p + '.');
     lignes.push(libre);
     if (!avec.length) {
       lignes.push('Je ne trouve pas de moment libre ' + aucun(it) + '.');
@@ -34790,6 +34919,8 @@ function tcCarteEnvoiCreneaux(o) {
     lignes.push('Je lui envoie ?');
     return { lignes: lignes, envoi: true };
   }
+  if (o.malade && typeof tcLignesMalade175 === 'function') tcLignesMalade175(o, lignes, { items: items, deplaces: deplaces, laisses: laisses, groupes: groupes, prenom: prenom, heure: heure, ou: ou, parJour: parJour, aucun: aucun });   // mission 175
+  else {
   lignes.push(debut + 'Je déplace ' + total + ' rendez-vous' + (o.periode ? ' ' + o.periode : '') + '.');
   lignes.push(libre);
   deplaces.forEach(function (x) { lignes.push('« ' + x.ev.title + ' » : ' + tcJourLisible(x.p.date) + ', ' + heure(x.p) + '.'); });
@@ -34802,6 +34933,7 @@ function tcCarteEnvoiCreneaux(o) {
     else { lignes.push(tete + ' :'); jours.forEach(function (j) { lignes.push(tcJourLisible(j.date) + ', ' + ou(j.heures) + '.'); }); }
   });
   laisses.forEach(function (x) { lignes.push('« ' + x.ev.title + ' » : pas de moment libre. Il reste à sa place.'); });
+  }
   if (!avec.length) { lignes.push('Je le fais ?'); return { lignes: lignes, envoi: false }; }
   const contacts = [];
   avec.forEach(function (it) { if (!contacts.some(function (c) { return c.id === it.contact.id; })) contacts.push(it.contact); });
@@ -35940,7 +36072,7 @@ function tcRetardDecaler(suivants, minutes) {
 async function tcPrevenirRetard(text, rdv) {
   if (text) tcPousserMessageUtilisateur(text);
   // Sans rendez-vous aujourd'hui (et aucun visé par la phrase), inutile de demander le retard (testeurs, 15/10).
-  if (!rdv && !tcQuestionnaireRdv(0, 0, 0, 1440).length) { tcQuestionnaireArreter(); tcQuestionnaireDire('Tu n’as plus de rendez-vous aujourd’hui : personne à prévenir.'); return; }
+  if (!rdv && !tcQuestionnaireRdv(0, 0, 0, 1440).length) { tcQuestionnaireArreter(); tcQuestionnaireDire('Tu n’as plus de rendez-vous aujourd’hui, je n’ai personne à prévenir.'); return; }
   // Mission 93 : « Préviens Paul que… » : le rendez-vous d'aujourd'hui avec Paul, sans question.
   if (!rdv) rdv = tcRdvDuJourDuContactNomme(text);
   const connu = tcRetardDansLaPhrase(text);
@@ -35974,7 +36106,7 @@ const TC_QUESTIONNAIRE_RETARD = {
         // Le prochain d'AUJOURD'HUI : un retard ne s'annonce pas pour mardi prochain (examen de la mission 45). Un
         // rendez-vous visé par la phrase (« en retard pour la banque ») garde son jour.
         r._prochain = tcQuestionnaireRdv(0, 0, 0, 1440)[0] || null;
-        if (!r._prochain && !r._vise) { tcQuestionnaireDire('Tu n’as plus de rendez-vous aujourd’hui : personne à prévenir.'); return false; }
+        if (!r._prochain && !r._vise) { tcQuestionnaireDire('Tu n’as plus de rendez-vous aujourd’hui, je n’ai personne à prévenir.'); return false; }
         r._autres = tcQuestionnaireRdv(0, 0, 0, 1440).filter(function (e) { return e !== r._prochain; });
         // Un seul rendez-vous possible : pas de question.
         if (r.pour === undefined && !r._autres.length) r.pour = 'prochain';
@@ -39870,6 +40002,11 @@ function tcMotsDuTexte(texte) {
   return ' ' + tcSansAccents(String(texte || '')).replace(/[^a-z0-9]+/g, ' ').trim() + ' ';
 }
 
+/** Mission 175 : un prénom de trois lettres (Léa, Zoé, Noé) écrit avec sa majuscule dans la phrase. */
+function tcPrenomEcritAvecMajuscule175(texte, mot) {
+  return String(texte || '').split(/[^A-Za-zÀ-ÖØ-öø-ÿ]+/).some(function (w) { return w.length === 3 && w.charAt(0) !== w.charAt(0).toLowerCase() && tcMotsDuTexte(w).trim() === mot; });
+}
+
 /**
  * Les contacts cités dans la phrase qui ont un compte TimeCool : par leur
  * nom complet, ou par leur seul prénom quand il est unique parmi eux.
@@ -39889,7 +40026,8 @@ function tcComptesCitesDansTexte(texte) {
     if (vus[c.referenceCompte]) return;
     const mots = tcMotsDuTexte(c.name).trim().split(' ').filter(Boolean);
     const nomComplet = mots.length >= 2 && mots.every(function (w) { return t.indexOf(' ' + w + ' ') > -1; });
-    const prenomSeul = mots[0].length >= 4 && prenoms[mots[0]] === 1 && t.indexOf(' ' + mots[0] + ' ') > -1;
+    // Mission 175 (règle d'or 6) : un prénom de trois lettres compte s'il est écrit avec sa majuscule (« Emma, Léa et Inès »).
+    const prenomSeul = (mots[0].length >= 4 || (mots[0].length === 3 && tcPrenomEcritAvecMajuscule175(texte, mots[0]))) && prenoms[mots[0]] === 1 && t.indexOf(' ' + mots[0] + ' ') > -1;
     // Mission 131 : « mon assistante », « mon prothésiste » : un mot du nom (pas le prénom) dit juste après « mon / ma / notre ».
     // Examen 131 : seulement un rôle écrit entre parenthèses dans le nom (« Sophie Virtuelle (assistante) »), jamais un nom de famille.
     const _par = String(c.name || '').match(/\(([^)]+)\)/);
@@ -39936,6 +40074,13 @@ function tcOptionsGroupeDepuisTexte(texte, options) {
     if (p && p.debut) { o.depuis = tcISO(p.debut); o.jusqua = tcISO(p.fin || p.debut); o.combien = o.combien || 3; o.par_jour = o.par_jour || (p.fin ? 1 : 3); }
   }
   if (!o.des && / (apres (le |la |mon |ma )?(boulot|travail|taf|bureau|job|journee)|ce soir|le soir|en soiree|en fin de journee|apres 18 ?h) /.test(t)) o.des = 18;
+  // Mission 175 : un dîner, c'est le soir (à partir de 19h), et il garde son nom (« Dîner entre copines »).
+  // (Seulement un dîner qui est le rendez-vous : « un verre avant le dîner » ne cherche pas après 19h.)
+  if (!o.des && /^ diner | (un|une|au|pour|pour un|pour une|d un|d une) diner /.test(t)) o.des = 19;
+  if (!o.titre) {
+    const _repas = String(texte || '').match(/\b(?:un|une) ((?:dîner|diner|déjeuner|dejeuner|brunch|apéro|apero)(?: entre [a-zà-ÿ]+)?)/i);
+    if (_repas) o.titre = _repas[1].charAt(0).toUpperCase() + _repas[1].slice(1);
+  }
   // Mission 111 : le motif (« pour aller boire un verre ») : « RDV Alice, Chloé, Virginie : boire un verre ».
   if (!o.titre) {
     const mm = String(texte || '').match(/\bpour (?:aller )?(.+)$/i);
@@ -40249,11 +40394,16 @@ function tcRendreGroupe(m) {
       : 'Je n’ai trouvé le compte TimeCool d’aucune de ces personnes. Tu peux les inviter depuis la messagerie.';
   } else {
     const complets = g.creneaux.filter(function (s) { return s.manquants.length === 0; }).length;
+    // Mission 175 (règles d'or 1 et 4) : « Ok, un dîner entre copines avec Emma, Léa et Inès : voici les soirs où vous êtes tous libres : »
+    const _t175 = g.options && g.options.titre ? String(g.options.titre) : '';
+    const _quoi175 = _t175 ? (/^(dîner|diner|déjeuner|dejeuner|brunch|apéro|apero)\b/i.test(_t175) ? 'un ' + _t175.charAt(0).toLowerCase() + _t175.slice(1) : '« ' + _t175 + ' »') : 'un rendez-vous';
+    const _ok175 = 'Ok, ' + _quoi175 + ' avec ' + tcListeDePrenoms(g.invites);
+    const _quand175 = g.options && Number(g.options.des) >= 18 ? 'les soirs' : 'les moments';
     h += complets === g.creneaux.length
-      ? 'Voici les créneaux où vous êtes tous libres (toi, ' + tcListeDePrenoms(g.invites) + ') :'
+      ? _ok175 + ' : voici ' + _quand175 + ' où vous êtes tous libres :'
       : (complets > 0
-        ? 'Voici les meilleurs créneaux. Sous certains, une personne n’est pas libre :'
-        : 'Aucun créneau où tout le monde est libre. Voici ceux où le plus de monde l’est :');
+        ? _ok175 + '. Voici les meilleurs moments. Sous certains, une personne n’est pas libre :'
+        : _ok175 + '. Aucun moment où vous êtes tous libres. Voici ceux où le plus de personnes le sont :');
     h += '<div style="margin-top:8px;">';
     g.creneaux.forEach(function (s, i) {
       const fin = s.heure + (s.duree || g.duree);

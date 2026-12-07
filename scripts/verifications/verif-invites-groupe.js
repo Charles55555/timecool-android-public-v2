@@ -107,7 +107,7 @@ if (!exe) {
     try { return m ? JSON.parse(m[1].replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/&nbsp;/g, '\u00a0')) : {}; } catch (e) { return {}; }
   };
   const D = jouer('Je suis malade, décale ma journée de demain');
-  verifie('décaler : « personne à prévenir » seulement pour le coiffeur ; la carte dit « je les préviens. Il reste à sa place »', /personne à prévenir : « Coiffeur »\./.test(D.recap || '') && !/personne à prévenir[^\n]*Alice/.test(D.recap || '') && /« Alice, Bruno » avec Alice et Bruno : je les préviens\. Il reste à sa place\./.test(D.recap || ''), D.recap || D.erreur);
+  verifie('décaler (mission 175) : le coiffeur, sans contact, est dit à sa place dans la carte (« n’a pas de contact : je le déplace …, sans prévenir personne »), plus de bulle « personne à prévenir » ; « Alice, Bruno » reste à sa place, je les préviens', /• « Coiffeur », prévu \S+ à 14h, n’a pas de contact : je le déplace à [^\n]+, sans prévenir personne\./.test(D.recap || '') && !/personne à prévenir/.test(D.recap || '') && /• « Alice, Bruno », prévu \S+ à 18h, reste à sa place : je préviens Alice et Bruno\./.test(D.recap || ''), D.recap || D.erreur);
   verifie('décaler : Alice (fiche) et Bruno (absent du carnet) reçoivent « je dois décaler … Je reviens vers toi très vite avec un autre moment. »', Array.isArray(D.envois)
     && D.envois.some((x) => /^REF-ALICE : Bonjour Alice,\nÀ cause d’un imprévu, je dois décaler notre rendez-vous du .* à 18h00\. Je reviens vers toi très vite avec un autre moment\.$/.test(x))
     && D.envois.some((x) => /^REF-BRUNO : Bonjour Bruno,\nÀ cause d’un imprévu, je dois décaler/.test(x)) && D.envois.indexOf('proposition REF-PAUL') > -1, JSON.stringify(D.envois));
