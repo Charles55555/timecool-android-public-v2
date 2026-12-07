@@ -888,6 +888,66 @@ public class MainActivity extends Activity {
         }
 
         /**
+         * Mission 166 (Charles, 06/12) : « Imprimer ma semaine » et « Imprimer ma journée ». La WebView n'imprime pas d'elle-même
+         * (window.print y est sans effet) : la page prépare sa feuille (feuille de style d'impression), puis appelle ce pont, qui
+         * ouvre l'impression du téléphone (imprimante, ou « Enregistrer au format PDF »), en A4.
+         */
+        @JavascriptInterface
+        public void imprimer(final String titre) {
+            imprimerSens(titre, "paysage");
+        }
+
+        /** La même impression, avec le sens de la feuille : « portrait » (ma journée) ou « paysage » (ma semaine). */
+        @JavascriptInterface
+        public void imprimerSens(final String titre, final String sens) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        android.print.PrintManager pm = (android.print.PrintManager) getSystemService(Context.PRINT_SERVICE);
+                        if (pm == null || webView == null) return;
+                        String nom = (titre == null || titre.trim().isEmpty()) ? "TimeCool" : titre.trim();
+                        final android.print.PrintDocumentAdapter base = webView.createPrintDocumentAdapter(nom);
+                        // La page garde sa feuille jusqu'à la fin réelle de l'impression : onFinish le lui dit (tcFinImpression166).
+                        android.print.PrintDocumentAdapter adaptateur = new android.print.PrintDocumentAdapter() {
+                            @Override
+                            public void onStart() { base.onStart(); }
+                            @Override
+                            public void onLayout(android.print.PrintAttributes ancien, android.print.PrintAttributes nouveau,
+                                    android.os.CancellationSignal signal, LayoutResultCallback rappel, android.os.Bundle extras) {
+                                base.onLayout(ancien, nouveau, signal, rappel, extras);
+                            }
+                            @Override
+                            public void onWrite(android.print.PageRange[] pages, android.os.ParcelFileDescriptor destination,
+                                    android.os.CancellationSignal signal, WriteResultCallback rappel) {
+                                base.onWrite(pages, destination, signal, rappel);
+                            }
+                            @Override
+                            public void onFinish() {
+                                base.onFinish();
+                                if (webView != null) webView.post(new Runnable() {
+                                    @Override
+                                    public void run() {
+                                        webView.evaluateJavascript("window.tcFinImpression166 && window.tcFinImpression166()", null);
+                                    }
+                                });
+                            }
+                        };
+                        android.print.PrintAttributes.MediaSize a4 = "portrait".equals(sens)
+                                ? android.print.PrintAttributes.MediaSize.ISO_A4
+                                : android.print.PrintAttributes.MediaSize.ISO_A4.asLandscape();
+                        android.print.PrintAttributes attributs = new android.print.PrintAttributes.Builder()
+                                .setMediaSize(a4)
+                                .build();
+                        pm.print(nom, adaptateur, attributs);
+                    } catch (Exception e) {
+                        android.util.Log.w("TimeCool", "Impression impossible", e);
+                    }
+                }
+            });
+        }
+
+        /**
          * Canal de distribution de cette appli : « site » (APK de timecool.fr,
          * mise a jour integree) ou « play » (Google Play, qui fait lui-meme
          * les mises a jour). Mission 79 : la page n affiche rien de la mise a

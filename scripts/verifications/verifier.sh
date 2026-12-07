@@ -210,6 +210,8 @@ lancer verif-lecture163 "$PAGE"
 lancer verif-depart174 "$PAGE"
 # Mission 175 (Charles, 07/12) : la démonstration de Charly IA relue avec les 8 règles d’or.
 lancer verif-demo175 "$PAGE"
+# Mission 166 (Charles, 06/12) : « Imprimer ma semaine » et « Imprimer ma journée ».
+lancer verif-imprimer166 "$PAGE"
 # Mission 163 bis (Charles, 07/12) : règles d'or sur le parcours de la carte de visite.
 lancer verif-regles163 "$PAGE"
 # Mission 155 : une création dont la page connaît le jour : sa proposition quand le modèle répond sans carte (« déjà passée »…).

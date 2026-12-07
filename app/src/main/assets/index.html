@@ -130,6 +130,53 @@ body { display:flex; flex-direction:column; }
 .week-day-num { font-size:20px; font-weight:400; color:var(--text); margin-top:2px; display:inline-flex; width:32px; height:32px; align-items:center; justify-content:center; border-radius:50%; }
 .week-day-header.today .week-day-name { color:var(--g-blue); }
 .week-day-header.today .week-day-num { background:var(--g-blue); color:white; }
+/* Mission 166 : la feuille « Imprimer ma semaine » (A4 paysage). Invisible à l'écran ; à l'impression, elle seule. */
+#tcImpression166 { display:none; }
+@media print {
+  body.tc-imprime166 > *:not(#tcImpression166) { display:none !important; }
+  html, body.tc-imprime166 { background:#fff !important; }
+  body.tc-imprime166 { display:block !important; height:auto !important; overflow:visible !important; }
+  body.tc-imprime166 #tcImpression166 { display:block !important; background:#fff; color:#202124; font-family:'Google Sans',Roboto,Arial,sans-serif; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  #tcImpression166 .tci-entete { background:#fff; display:flex; align-items:baseline; justify-content:space-between; border-bottom:1.5px solid #5f6368; padding-bottom:2mm; margin-bottom:2mm; }
+  #tcImpression166 .tci-mois { font-size:17pt; font-weight:700; }
+  #tcImpression166 .tci-semaine { font-size:10.5pt; color:#3c4043; }
+  #tcImpression166 .tci-corps { display:flex; height:170mm; background:#fff; }
+  #tcImpression166 .tci-heures { position:relative; width:9mm; margin-top:13mm; height:157mm; flex-shrink:0; }
+  #tcImpression166 .tci-cols { flex:1; display:grid; grid-template-columns:repeat(7, 1fr); border-left:1px solid #bdc1c6; background:#fff; }
+  #tcImpression166 .tci-col { border-right:1px solid #bdc1c6; display:flex; flex-direction:column; min-width:0; background:#fff; }
+  #tcImpression166 .tci-jour { font-size:9.5pt; text-align:center; padding:1mm 0; border-bottom:1px solid #bdc1c6; height:6mm; background:#fff; }
+  #tcImpression166 .tci-haut { height:7mm; overflow:hidden; padding:0 0.8mm; background:#fff; }
+  #tcImpression166 .tci-entier, #tcImpression166 .tci-repere { font-size:7pt; border:0.8px solid #9aa0a6; border-radius:1mm; padding:0 0.8mm; margin-top:0.5mm; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #tcImpression166 .tci-grille { position:relative; flex:1; background:#fff; }
+  #tcImpression166 .tci-trait { position:absolute; left:0; right:0; height:0; border-top:0.6px solid #dadce0; }
+  #tcImpression166 .tci-heures .tci-ligne { position:absolute; left:0; right:0; font-size:7pt; color:#5f6368; transform:translateY(-50%); }
+  #tcImpression166 .tci-rdv { position:absolute; box-sizing:border-box; padding:0.5mm 0.8mm; border:0.8px solid #9aa0a6; border-left:2.2mm solid #9aa0a6; border-radius:1mm; background:#f8f9fa; overflow:hidden; font-size:7.5pt; line-height:1.2; }
+  #tcImpression166 .tci-heure { font-weight:700; font-size:7pt; }
+  #tcImpression166 .tci-titre { font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  /* Une journée : l'heure et le titre sur une ligne, puis le lieu (et les personnes) : une heure garde son lieu lisible. */
+  #tcImpression166 .tci-une-journee .tci-rdv { display:flex; flex-wrap:wrap; align-content:flex-start; column-gap:2mm; }
+  #tcImpression166 .tci-une-journee .tci-heure { flex:0 0 auto; }
+  #tcImpression166 .tci-une-journee .tci-titre { flex:1 1 0; min-width:0; }
+  #tcImpression166 .tci-une-journee .tci-lieu { flex:0 1 auto; max-width:62%; }
+  #tcImpression166 .tci-une-journee .tci-avec { flex:1 1 0; min-width:0; }
+  /* Examen, chef : un rendez-vous court tient sur une ligne, l'heure et le titre côte à côte (le titre n'est jamais perdu). */
+  #tcImpression166 .tci-rdv.tci-court { display:flex; flex-wrap:nowrap; align-items:baseline; column-gap:1.2mm; }
+  #tcImpression166 .tci-rdv.tci-court .tci-titre { order:-1; flex:0 1 auto; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:block; }
+  #tcImpression166 .tci-rdv.tci-court .tci-heure { flex:1 1 0; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #tcImpression166 .tci-rdv.tci-court .tci-lieu, #tcImpression166 .tci-rdv.tci-court .tci-avec { display:none; }
+  #tcImpression166 .tci-lieu { font-size:6.8pt; color:#3c4043; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #tcImpression166 .tci-ex { font-size:6.3pt; border:0.6px solid #5f6368; border-radius:0.8mm; padding:0 0.6mm; font-weight:600; }
+  #tcImpression166 .tci-pied { text-align:right; font-size:7.5pt; color:#80868b; margin-top:1.5mm; }
+  #tcImpression166 .tci-une-journee .tci-corps { height:250mm; }
+  #tcImpression166 .tci-une-journee .tci-heures { height:237mm; width:11mm; }
+  #tcImpression166 .tci-une-journee .tci-cols { grid-template-columns:1fr; }
+  #tcImpression166 .tci-une-journee .tci-jour { font-size:11pt; }
+  #tcImpression166 .tci-une-journee .tci-entier, #tcImpression166 .tci-une-journee .tci-repere { font-size:9pt; display:inline-block; margin-right:1.5mm; }
+  #tcImpression166 .tci-une-journee .tci-rdv { font-size:10pt; padding:1mm 2mm; border-left-width:3mm; }
+  #tcImpression166 .tci-une-journee .tci-heure { font-size:9.5pt; }
+  #tcImpression166 .tci-une-journee .tci-lieu, #tcImpression166 .tci-une-journee .tci-avec { font-size:9pt; color:#3c4043; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #tcImpression166 .tci-une-journee .tci-heures .tci-ligne { font-size:9pt; }
+}
 /* Mission 164 : le jour choisi dans le petit calendrier, mis en évidence dans la semaine (comme dans le petit calendrier). */
 /* Examen : un fond un ton plus soutenu et un contour bleu, pour se voir aussi sur les semaines à fond bleu clair (current-week). */
 .week-day-header.choisi164 .week-day-num { background:#d2e3fc; color:var(--g-blue); font-weight:600; box-shadow:inset 0 0 0 2px var(--g-blue); }
@@ -4244,12 +4291,194 @@ function toggleCalendarViewMenu(e) {
         <span style="display:inline-block; width:12px; height:12px; border-radius:3px; background:${cat.color}; flex-shrink:0;"></span>
         <span style="font-size:13px; color:var(--text); flex:1;">${cat.label}</span>
       </label>
-    `).join('');
+    `).join('')
+    // Mission 166 (Charles, 06/12) : la semaine affichée sur une feuille A4, à imprimer ou à enregistrer en PDF.
+    + (tcImpressionPossible166() ? '<div onclick="tcImprimerSemaine166()" role="button" style="display:flex; align-items:center; gap:10px; padding:11px 16px 7px; margin-top:4px; border-top:1px solid var(--border); cursor:pointer; font-size:13.5px; font-weight:600; color:var(--text);">🖨️ ' + escapeHTML(tcLibellesImpression166().semaine) + '</div>'
+      + '<div onclick="tcImprimerJournee166()" role="button" style="display:flex; align-items:center; gap:10px; padding:7px 16px 11px; cursor:pointer; font-size:13.5px; font-weight:600; color:var(--text);">🖨️ ' + escapeHTML(tcLibellesImpression166().jour) + '</div>' : '');
   m.classList.add('open');
   setTimeout(() => document.addEventListener('click', function closeIt() {
     m.classList.remove('open');
     document.removeEventListener('click', closeIt);
   }), 0);
+}
+
+/* ═══ Mission 166 (Charles, 06/12) : « Imprimer ma semaine » ═══
+   Une feuille A4 en paysage : le mois et le numéro de semaine en haut, 7 colonnes (du lundi au dimanche), les heures affichées
+   de l'agenda (Paramètres), chaque rendez-vous avec son heure, son titre et son lieu (le mot « Exemple » reste), les journées
+   entières et les repères (tâches, anniversaires) en tête de colonne ; « TimeCool » discret en pied. Couleurs douces, lisibles en
+   noir et blanc. Aucune bibliothèque : une feuille de style d'impression et l'impression du navigateur (dans l'application
+   Android, l'impression du téléphone). Rien ne change à l'écran. */
+function tcFeuilleSemaineHTML166(debutDonne, nbJours) {
+  // Le premier jour de la semaine, comme à l'écran (réglage « Premier jour de la semaine ») ; ou un seul jour (« ma journée »).
+  const n = nbJours === 1 ? 1 : 7;
+  const lundi = new Date(debutDonne.getFullYear(), debutDonne.getMonth(), debutDonne.getDate());
+  const jours = []; for (let i = 0; i < n; i++) jours.push(new Date(lundi.getFullYear(), lundi.getMonth(), lundi.getDate() + i));
+  const iso = function (d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  let h0 = Math.max(0, Math.min(23, typeof agendaStartH === 'number' ? agendaStartH : 8));
+  let h1 = Math.max(h0 + 1, Math.min(24, typeof agendaEndH === 'number' ? agendaEndH : 19));
+  const esc = function (s) { return escapeHTML(String(s == null ? '' : s)); };
+  const hm = function (h, m) { return h + 'h' + (m ? String(m).padStart(2, '0') : ''); };
+  const NOMS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
+  const dernier = jours[n - 1];
+  const titre = lundi.getMonth() === dernier.getMonth()
+    ? 'Du ' + lundi.getDate() + ' au ' + dernier.getDate() + ' ' + MONTHS[lundi.getMonth()].toLowerCase() + ' ' + lundi.getFullYear()
+    : 'Du ' + lundi.getDate() + ' ' + MONTHS[lundi.getMonth()].toLowerCase() + (lundi.getFullYear() !== dernier.getFullYear() ? ' ' + lundi.getFullYear() : '') + ' au ' + dernier.getDate() + ' ' + MONTHS[dernier.getMonth()].toLowerCase() + ' ' + dernier.getFullYear();
+  const visibles = (Array.isArray(events) ? events : []).filter(function (e) {
+    return e && e.mode === mode && e.date && (typeof isCategoryVisible !== 'function' || isCategoryVisible(e.cat)) && (typeof isCalendarVisible !== 'function' || isCalendarVisible(e.calendarId));
+  });
+  // Les heures affichées de l'agenda, élargies si un rendez-vous de la semaine commence avant ou finit après : rien n'est coupé.
+  // Les morceaux de chaque jour (examen, chef) : un rendez-vous qui passe minuit se coupe à minuit, sur chaque jour, avec son titre.
+  const lendemain = function (dt) { const p = String(dt).split('-').map(Number); return iso(new Date(p[0], p[1] - 1, p[2] + 1)); };
+  const morceaux = function (j) {
+    const s = [];
+    visibles.forEach(function (e) {
+      if (e.allDay || (e.dateFin && e.dateFin > e.date)) return;
+      const deb = (Number(e.startH) || 0) * 60 + (Number(e.startM) || 0), fin = (Number(e.endH) || 0) * 60 + (Number(e.endM) || 0);
+      const minuit = fin <= deb;   // finit le lendemain (ou à minuit pile)
+      if (e.date === j) s.push({ e: e, deb: deb, fin: minuit ? 1440 : fin });
+      else if (minuit && fin > 0 && lendemain(e.date) === j) s.push({ e: e, deb: 0, fin: fin });
+    });
+    return s.sort(function (a, b) { return a.deb - b.deb || b.fin - a.fin; });
+  };
+  jours.forEach(function (d) { morceaux(iso(d)).forEach(function (m) { h0 = Math.min(h0, Math.floor(m.deb / 60)); h1 = Math.max(h1, Math.ceil(m.fin / 60)); }); });
+  h1 = Math.min(24, h1);
+  const mDeb = h0 * 60, mFin = h1 * 60, total = mFin - mDeb;
+  // Les hauteurs se comptent sur la feuille (examen) : une ligne au moins (l'heure et le titre côte à côte), deux lignes au-dessus.
+  const grilleMm = n === 1 ? 236 : 156;
+  // (Examen : selon la feuille : la semaine en 7,5 pt, la journée en 10 pt avec ses marges.)
+  const uneLigne = total * (n === 1 ? 6.6 : 4.4) / grilleMm, deuxLignes = total * (n === 1 ? 11.4 : 8.4) / grilleMm;
+  // Les lignes des heures, tracées par des bordures (un dégradé rendait le fond rose dans certains lecteurs de PDF).
+  let traits = '';
+  for (let h = h0 + 1; h < h1; h++) traits += '<div class="tci-trait" style="top:' + ((h * 60 - mDeb) / total * 100).toFixed(3) + '%;"></div>';
+  let colonnes = '';
+  jours.forEach(function (d, i) {
+    const j = iso(d);
+    const duJour = visibles.filter(function (e) { const fin = typeof tcEvenementFin === 'function' ? tcEvenementFin(e) : e.date; return e.date <= j && fin >= j; });
+    const entiers = duJour.filter(function (e) { return e.allDay || (e.dateFin && e.dateFin > e.date); });
+    const heures = morceaux(j);
+    let haut = entiers.map(function (e) { return '<div class="tci-entier">' + esc(e.title) + (typeof tcMarqueExemple === 'function' && e.exemple ? ' <span class="tci-ex">Exemple</span>' : '') + '</div>'; }).join('');
+    try { (typeof tcReperesDuJour === 'function' ? tcReperesDuJour(j) : []).forEach(function (r) { haut += '<div class="tci-repere">' + esc(r.emoji ? r.emoji + ' ' : '') + esc(r.nom) + '</div>'; }); } catch (e) {}
+    // Les rendez-vous qui se chevauchent se partagent la largeur (couloirs), groupe par groupe (examen : un long rendez-vous ne
+    // rétrécit plus ceux qui ne le touchent pas).
+    const couloirs = [], places = [];
+    let groupe = [], finGroupe = -1;
+    const fermer = function () { const nb = groupe.reduce(function (x, p) { return Math.max(x, p.c + 1); }, 1); groupe.forEach(function (p) { p.nb = nb; }); groupe = []; couloirs.length = 0; };
+    heures.forEach(function (m) {
+      let deb = Math.max(mDeb, Math.min(mFin, m.deb));
+      let fin = Math.max(deb, Math.min(mFin, m.fin));
+      if (fin - deb < uneLigne) fin = deb + uneLigne;
+      if (fin > mFin) { deb = Math.max(mDeb, mFin - (fin - deb)); fin = mFin; }
+      if (groupe.length && deb >= finGroupe) { fermer(); finGroupe = -1; }
+      let c = 0; while (couloirs[c] !== undefined && couloirs[c] > deb) c++;
+      couloirs[c] = fin;
+      const p = { e: m.e, deb: deb, fin: fin, c: c, court: fin - deb < deuxLignes };
+      groupe.push(p); places.push(p); finGroupe = Math.max(finGroupe, fin);
+    });
+    fermer();
+    const blocs = places.map(function (p) {
+      const nCouloirs = p.nb || 1;
+      const e = p.e, coul = (typeof TC_COULEURS_CATEGORIES !== 'undefined' && TC_COULEURS_CATEGORIES[tcCatNormalisee ? tcCatNormalisee(e.cat) : e.cat]) || null;
+      const lieu = e.lieu ? '<div class="tci-lieu">📍 ' + esc(e.lieu) + '</div>' : '';
+      // Sur la feuille d'une journée, les personnes aussi.
+      let avec = '';
+      if (n === 1) { try { const ps = typeof tcContactsDuRdv === 'function' ? tcContactsDuRdv(e) : []; if (ps.length) avec = '<div class="tci-avec">👤 ' + esc(ps.map(function (c) { return c.name; }).join(', ')) + '</div>'; } catch (er) {} }
+      return '<div class="tci-rdv' + (p.court ? ' tci-court' : '') + '" style="top:' + ((p.deb - mDeb) / total * 100).toFixed(3) + '%; height:' + ((p.fin - p.deb) / total * 100).toFixed(3) + '%; left:' + (p.c / nCouloirs * 100).toFixed(2)
+        + '%; width:' + (100 / nCouloirs).toFixed(2) + '%;' + (coul ? ' background:' + coul.bg + '; border-left-color:' + coul.color + ';' : '') + '">'
+        // Le mot « Exemple » sur la ligne de l'heure : le titre et le lieu gardent leur place.
+        + '<div class="tci-heure">' + hm(e.startH, e.startM) + '–' + hm(e.endH, e.endM) + (e.exemple ? ' <span class="tci-ex">Exemple</span>' : '') + '</div>'
+        + '<div class="tci-titre">' + esc(e.title) + '</div>' + lieu + avec + '</div>';
+    }).join('');
+    colonnes += '<div class="tci-col"><div class="tci-jour"><b>' + NOMS[d.getDay()] + '</b> ' + d.getDate() + '</div><div class="tci-haut">' + haut + '</div><div class="tci-grille">' + traits + blocs + '</div></div>';
+  });
+  let lignes = '';
+  for (let h = h0; h <= h1; h++) lignes += '<div class="tci-ligne" style="top:' + ((h * 60 - mDeb) / total * 100).toFixed(3) + '%;"><span>' + h + 'h</span></div>';
+  if (n === 1) {
+    const jourTitre = NOMS[lundi.getDay()] + ' ' + lundi.getDate() + ' ' + MONTHS[lundi.getMonth()].toLowerCase() + ' ' + lundi.getFullYear();
+    return '<div class="tci-feuille tci-une-journee"><div class="tci-entete"><div class="tci-mois">' + esc(jourTitre) + '</div><div class="tci-semaine">Semaine ' + getISOWeek(lundi) + '</div></div>'
+      + '<div class="tci-corps"><div class="tci-heures">' + lignes + '</div><div class="tci-cols">' + colonnes + '</div></div>'
+      + '<div class="tci-pied">TimeCool</div></div>';
+  }
+  return '<div class="tci-feuille"><div class="tci-entete"><div class="tci-mois">' + esc(lundi.getMonth() === dernier.getMonth() ? MONTHS[lundi.getMonth()] + ' ' + lundi.getFullYear() : MONTHS[lundi.getMonth()] + (lundi.getFullYear() !== dernier.getFullYear() ? ' ' + lundi.getFullYear() : '') + ' – ' + MONTHS[dernier.getMonth()] + ' ' + dernier.getFullYear()) + '</div><div class="tci-semaine">Semaine ' + getISOWeek(jours[3]) + ' · ' + esc(titre) + '</div></div>'
+    + '<div class="tci-corps"><div class="tci-heures">' + lignes + '</div><div class="tci-cols">' + colonnes + '</div></div>'
+    + '<div class="tci-pied">TimeCool</div></div>';
+}
+
+/** L'impression marche-t-elle ici ? Dans un navigateur, oui ; dans l'application Android, seulement avec le pont imprimer()
+ *  (un APK d'avant la 166 n'a pas de bouton plutôt qu'un bouton qui ne fait rien). */
+function tcImpressionPossible166() {
+  const natif = typeof window.TimeCoolNatif !== 'undefined' && window.TimeCoolNatif;
+  if (!natif) return typeof window.print === 'function';
+  return typeof natif.imprimer === 'function';
+}
+
+/** Le jour et le premier jour de la semaine qui s'impriment : ceux de la vue en cours (réglage « Premier jour de la semaine »). */
+function tcJoursImpression166() {
+  const vue = typeof viewDate !== 'undefined' && viewDate ? viewDate : new Date();
+  const jour = new Date(vue.getFullYear(), vue.getMonth(), vue.getDate());
+  const decal = typeof tcDecalageSemaine === 'function' ? tcDecalageSemaine(vue) : (vue.getDay() + 6) % 7;
+  return { jour: jour, lundi: new Date(vue.getFullYear(), vue.getMonth(), vue.getDate() - decal) };
+}
+
+/** Règle d'or 4 (examen, chef) : les libellés disent ce qui s'imprime : « Imprimer mardi 8 décembre », « Imprimer la semaine du 7 au 13 décembre ». */
+function tcLibellesImpression166() {
+  const J = tcJoursImpression166(), NOMS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+  const mois = function (d) { return MONTHS[d.getMonth()].toLowerCase(); };
+  const fin = new Date(J.lundi.getFullYear(), J.lundi.getMonth(), J.lundi.getDate() + 6);
+  return {
+    jour: 'Imprimer ' + NOMS[J.jour.getDay()] + ' ' + J.jour.getDate() + ' ' + mois(J.jour),
+    semaine: 'Imprimer la semaine du ' + J.lundi.getDate() + (J.lundi.getMonth() !== fin.getMonth() ? ' ' + mois(J.lundi) : '') + ' au ' + fin.getDate() + ' ' + mois(fin)
+  };
+}
+
+/** Le bouton : la feuille de la semaine affichée, puis l'impression (le navigateur, ou celle du téléphone dans l'application). */
+function tcImprimerSemaine166() {
+  try { document.querySelectorAll('.msg-menu').forEach(function (el) { el.classList.remove('open'); }); } catch (e) {}
+  const lundi = tcJoursImpression166().lundi;
+  tcLancerImpression166(tcFeuilleSemaineHTML166(lundi, 7), 'landscape', 'TimeCool — semaine ' + getISOWeek(new Date(lundi.getFullYear(), lundi.getMonth(), lundi.getDate() + 3)));
+}
+
+/** « Imprimer ma journée » : le jour affiché (vue Jour), sinon le jour de la vue en cours ; A4 portrait. */
+function tcImprimerJournee166() {
+  try { document.querySelectorAll('.msg-menu').forEach(function (el) { el.classList.remove('open'); }); } catch (e) {}
+  const jour = tcJoursImpression166().jour;
+  tcLancerImpression166(tcFeuilleSemaineHTML166(jour, 1), 'portrait', 'TimeCool — ' + jour.getDate() + ' ' + MONTHS[jour.getMonth()].toLowerCase() + ' ' + jour.getFullYear());
+}
+
+/** La fin réelle de l'impression : la feuille quitte la page (afterprint, retour du pont Android, ou retour dans l'application). */
+function tcFinImpression166() {
+  document.body.classList.remove('tc-imprime166');
+  if (window.__tcFinImpression166) { window.removeEventListener('afterprint', window.__tcFinImpression166.ap); document.removeEventListener('visibilitychange', window.__tcFinImpression166.vis); window.__tcFinImpression166 = null; }
+}
+
+/** La feuille posée, le format de page choisi, puis l'impression (le navigateur, ou celle du téléphone dans l'application). */
+function tcLancerImpression166(html, sens, titreDoc) {
+  let f = document.getElementById('tcImpression166');
+  if (!f) { f = document.createElement('div'); f.id = 'tcImpression166'; document.body.appendChild(f); }
+  f.innerHTML = html;
+  let st = document.getElementById('tcPage166');
+  if (!st) { st = document.createElement('style'); st.id = 'tcPage166'; document.head.appendChild(st); }
+  st.textContent = '@media print { @page { size: A4 ' + (sens === 'portrait' ? 'portrait' : 'landscape') + '; margin: 9mm; } }';
+  // Examen : la feuille reste tant que l'impression n'est pas finie (le téléphone relit la page à chaque changement d'imprimante,
+  // de papier, ou « Enregistrer au format PDF ») ; tc-imprime166 n'agit qu'à l'impression, l'écran ne change pas. Plus de délai :
+  // afterprint (navigateur), le retour du pont Android (tcFinImpression166), ou le retour dans l'application après l'avoir quittée.
+  tcFinImpression166();
+  document.body.classList.add('tc-imprime166');
+  let quitte = false;
+  const fin = { ap: function () { tcFinImpression166(); }, vis: function () { if (document.visibilityState === 'hidden') quitte = true; else if (quitte) tcFinImpression166(); } };
+  window.__tcFinImpression166 = fin;
+  window.addEventListener('afterprint', fin.ap);
+  document.addEventListener('visibilitychange', fin.vis);
+  setTimeout(function () {
+    if (typeof window.TimeCoolNatif !== 'undefined' && window.TimeCoolNatif && typeof window.TimeCoolNatif.imprimer === 'function') {
+      // La journée en portrait, la semaine en paysage (imprimerSens) ; un APK sans imprimerSens imprime en paysage.
+      try {
+        if (typeof window.TimeCoolNatif.imprimerSens === 'function') window.TimeCoolNatif.imprimerSens(titreDoc, sens === 'portrait' ? 'portrait' : 'paysage');
+        else window.TimeCoolNatif.imprimer(titreDoc);
+      } catch (e) {}
+    } else {
+      try { window.print(); } catch (e) {}
+    }
+  }, 50);
 }
 
 // Vérifier si une catégorie est visible (utilisée par render pour filtrer)

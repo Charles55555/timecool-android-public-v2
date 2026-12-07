@@ -4679,3 +4679,25 @@ Charles, 06/12 : pour présenter TimeCool aux entreprises, un dirigeant doit pou
   - un parcours complet dans Chrome (12 exemples, puis Stopper, Garder, Supprimer) ;
   - verif-demo175 : 40 vérifications, dont 14 pour la 176 ;
   - 8 suites suivent les nouveaux textes (suites-maj176).
+
+## 07/12/2026 — Mission 166 : « Imprimer ma semaine » et « Imprimer ma journée » (session Codeur)
+- Charles, 06/12 : imprimer son agenda, ou l'enregistrer en PDF. Deux lignes dans le menu ⋮ de l'agenda :
+  - « Imprimer ma semaine » : la semaine affichée, en A4 paysage ;
+  - « Imprimer ma journée » : le jour affiché, en A4 portrait, avec les personnes.
+- Une feuille blanche :
+  - fond blanc explicite partout ; les lignes des heures sont des bordures. Il n'y a plus de dégradé : c'est lui qui donnait le fond rose vu par Charles sur son téléphone ;
+  - sur la semaine, le titre et le lieu tiennent sur une ligne et se coupent par « … » ;
+  - sur la journée, l'heure et le titre vont sur une ligne, le lieu et les personnes sur la suivante ;
+  - aucun rendez-vous n'est coupé par le bord : la grille suit les heures réelles.
+- Après l'examen (et les décisions du chef) :
+  - les libellés disent ce qui s'imprime : « Imprimer la semaine du 7 au 13 décembre », « Imprimer mercredi 9 décembre » ;
+  - la feuille reste prête jusqu'à la fin réelle de l'impression, sans délai fixe : afterprint, le retour du pont Android (onFinish), ou le retour dans l'application. Le téléphone relit la page à chaque changement d'imprimante ;
+  - un rendez-vous qui passe minuit se coupe à minuit, sur chaque jour, avec son titre ;
+  - les hauteurs se comptent en millimètres, selon la feuille (semaine 7,5 pt, journée 10 pt) : un rendez-vous très court tient sur une ligne, avec son titre devant ;
+  - les rendez-vous ne se partagent la largeur qu'avec ceux qui les chevauchent.
+- Dans l'application Android, un nouveau pont natif imprimerSens(titre, sens) ouvre l'impression du téléphone (imprimante ou « Enregistrer au format PDF »), en A4 portrait ou paysage. imprimer(titre) reste, en paysage. Un APK sans pont n'affiche pas le bouton.
+- Vérifié :
+  - verif-imprimer166 : 25 vérifications dans Chrome (fond blanc calculé, PDF d'une page A4 paysage ou portrait, pont appelé avec le bon sens). Elle est rouge sur la page d'avant ;
+  - les PDF rendus aussi par pdftoppm (un autre moteur), blancs ;
+  - Java : syntaxe vérifiée avec javac (seuls les paquets Android manquent sur le serveur).
+- À vérifier après publication : l'APK sur un vrai téléphone Android (le pont), et Safari sur iPhone.
