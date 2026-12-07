@@ -4598,3 +4598,11 @@ Charles, 06/12 : pour présenter TimeCool aux entreprises, un dirigeant doit pou
 - Règle 3, pour tout Charly : une proposition laissée de côté, par une nouvelle demande ou par « non », perd ses boutons et affiche « ⏸️ Proposition laissée de côté. ». Une proposition qui attend garde ses boutons.
 - Règle 7 : quand un nouveau document est lu (carte ou rendez-vous), la proposition qui attendait tombe. Il ne reste qu'une seule suite.
 - Vérifié : la nouvelle suite verif-regles163 (12 vérifications) est verte sur la page, et rouge (7 KO) sur 8cf1e00. verif-lecture163 est à jour avec les nouveaux textes (36 vérifications).
+
+## 07/12/2026 — Mission 163 ter : une question ne fait plus tomber la proposition (session Codeur)
+- TESTEURS #194 (batterie 694/700) : après « rdv coiffeur samedi 10h », « c'est quoi ce truc » donnait « J'ai laissé tomber la proposition précédente » puis une nouvelle carte. Avant, Charly posait une question.
+- Cause : depuis la 163 bis, « J'ai laissé tomber… » est placée sous la phrase de l'utilisateur. Envoyée au modèle en dernier, elle était prise pour le début de sa réponse, et le modèle la continuait.
+- Correction :
+  - cette phrase s'affiche toujours, mais elle ne part plus au modèle (tcHistoriquePourIA) ;
+  - une question ou une incompréhension sur ce qui attend (« c'est quoi ce truc », « pourquoi samedi ? », « je comprends pas ») ne fait plus tomber la proposition. Elle garde ses boutons, et Charly répond. Cette chute existait déjà avant la 163.
+- Vérifié : verif-regles163 passe de 12 à 15 vérifications (#194). Elle est rouge sur a7d25b3 (3 KO).

@@ -21427,6 +21427,29 @@ function tcSupprimerRdvs(cible, options) {
 }
 
 /** Plus de deux mots : une nouvelle demande, pas une reponse a la question qui attend. */
+/**
+ * Mission 163 ter (TESTEURS #194) : une question ou une incompréhension sur ce qui attend (« c'est quoi ce truc », « pourquoi
+ * samedi ? », « je comprends pas ») n'est pas une nouvelle demande : la proposition garde ses boutons, Charly répond.
+ */
+function tcQuestionSurLaCarte163(text, carte) {
+  const t = tcSansAccents(String(text || '').toLowerCase()).replace(/[’'-]/g, ' ').replace(/[?!.,;:]/g, ' ').replace(/\s+/g, ' ').trim();
+  // Seulement des questions sur ce qui attend : « c'est quoi ce truc / ça / cette carte », « je comprends pas » (la phrase entière).
+  if (/^(c est quoi|c quoi|qu est ce que c est)( (ce truc|ce machin|ca|cela|cette carte|cette proposition|ce rendez vous|ce rdv))?$/.test(t)) return true;
+  if (/^(je (ne )?comprends? (pas|rien)|j ai pas compris|je n ai pas compris|hein|quoi|comment ca)$/.test(t)) return true;
+  // « pourquoi » seul, ou suivi du jour ou de l'heure de la carte (« pourquoi samedi ? ») ; jamais « pourquoi pas jeudi à 14h… ».
+  const m = t.match(/^pourquoi( .*)?$/);
+  if (!m) return false;
+  const reste = (m[1] || '').trim();
+  if (!reste) return true;
+  const permis = ['ce', 'cette', 'ca', 'cela', 'la', 'le', 'a', 'jour', 'heure', 'moment', 'rendez', 'vous', 'rdv', 'creneau'];
+  const ag = String(carte || '').match(/(\d{4})-(\d{2})-(\d{2})\s*\|\s*(\d{1,2}):(\d{2})/);
+  if (ag) {
+    const J = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'], h = String(Number(ag[4]));
+    permis.push(J[new Date(Number(ag[1]), Number(ag[2]) - 1, Number(ag[3])).getDay()], h, 'h', h + 'h', h + 'h' + ag[5]);
+  }
+  return reste.split(' ').every(function (w) { return permis.indexOf(w) > -1; });
+}
+
 function tcEstUneNouvelleDemande(text) {
   return tcSansAccents(text).trim().split(/\s+/).length >= 3;
 }
@@ -21447,7 +21470,7 @@ function tcAbandonnerAttente(quoi, msgProposition) {
   const phrase = (quoi === 'ajout' || quoi === 'proposition')
     ? 'J’ai laissé tomber la proposition précédente. Je passe à ta nouvelle demande.'
     : 'D’accord, je laisse tomber ' + libelle + ' qui attendait. Je passe à ta nouvelle demande.';
-  const m = { role: 'assistant', content: phrase };
+  const m = { role: 'assistant', content: phrase, _abandon163: true };   // mission 163 ter : montrée, jamais envoyée au modèle
   charlyIA.history.push(m);
   // Règle d'or 2 (07/12) : pendant une phrase tapée dont la bulle n'est pas encore posée, la phrase ira juste après elle.
   // (typeof : certaines suites extraient cette fonction seule, sans les variables du tour.)
@@ -21780,6 +21803,9 @@ function tcHistoriquePourIA() {
     // Les bulles d application (accueil, « C'est noté », question de suite remise par la page) ne partent pas :
     // le modele les prenait pour ses propres mots et les recopiait (mission 34).
     .filter(m => m && (m.role === 'user' || m.role === 'assistant') && !m.appText && !m._app)
+    // Mission 163 ter (#194) : « J'ai laissé tomber… », sous la phrase de l'utilisateur, ne part pas : en dernier, le modèle la
+    // continuait (« Je vais ajouter ton rendez-vous… » et une nouvelle carte) au lieu de répondre à la phrase.
+    .filter(m => !m._abandon163)
     // Mission 101 : l'appareil garde 100 messages, le modèle lit les 10 derniers, sans couper un fil en cours.
     .filter((m, i, tous) => {
       if (i === 0) _debutFil = typeof tcDebutFilPourIA === 'function' ? tcDebutFilPourIA(tous) : Math.max(0, tous.length - (typeof TC_CHARLY_MODELE_MAX !== 'undefined' ? TC_CHARLY_MODELE_MAX : 10));
@@ -22467,7 +22493,8 @@ async function charlySendMessage() {
       // Autre chose qu'un oui ou un non : une nouvelle demande. Ce qui attendait est abandonne, et on
       // le dit, sinon un « non » plus tard repondait a l'ancienne question (campagne 6, 11/10).
       // Une phrase sociale ou une réaction (« Cv », « ok merci ») n'abandonne rien : seule une demande claire le fait (chef, mission 59).
-      const _pasUneDemande = reponse === null && typeof tcClasserMessage === 'function' && tcClasserMessage(text, charlyIA.history).classe !== 'claire';
+      const _pasUneDemande = reponse === null && ((typeof tcClasserMessage === 'function' && tcClasserMessage(text, charlyIA.history).classe !== 'claire')
+        || (typeof tcQuestionSurLaCarte163 === 'function' && tcQuestionSurLaCarte163(text, conflit ? ((conflit.conflictData && conflit.conflictData.msg && conflit.conflictData.msg.content) || '') : (proposition && proposition.content))));   // mission 163 ter (#194)
       if (!_pasUneDemande) {
       if (reponse === null && tcEstUneNouvelleDemande(text)) {
         if (conflit) conflit._resolu = true; else proposition._validated = true;

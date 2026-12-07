@@ -95,6 +95,27 @@ async function dansLaPage() {
     charlyIA.history.length = 0; renderCharlyChat();
     await ecrire('rendez-vous avec Claire Dumas samedi à 10h');
     R.normal = { valider: valider(), modifier: modifier(), laissees: laissees() };
+    // 7. TESTEURS #194 : une question sur la proposition (« c'est quoi ce truc ») ne la fait pas tomber : elle garde ses boutons.
+    const p7 = charlyIA.history.slice().reverse().find((m) => /\[AGENDA\]/.test(String(m.content || '')));
+    const k7 = charlyIA.history.length;
+    await ecrire('c\'est quoi ce truc');
+    R.q194 = { carte: !!p7, abandonne: !!(p7 && p7._abandonne), laisse: charlyIA.history.slice(k7).some((m) => /laissé tomber/.test(String(m.content || ''))),
+      valider: valider(), enAttente: !!(typeof tcPropositionEnAttente === 'function' && tcPropositionEnAttente()) };
+    await ecrire('pourquoi samedi ?');
+    R.q194.pourquoi = { abandonne: !!(p7 && p7._abandonne), valider: valider() };
+    // 7 bis. Examen : de vraies nouvelles demandes en forme de question font tomber la carte (sinon un « oui » plus tard validerait
+    // l'ancienne) ; seules les questions sur ce qui attend la gardent.
+    const NOUVELLES = ['tu peux mettre jeudi plutôt ?', 'tu peux le décaler à 11h ?', 'on peut inviter Marie ?', 'quoi de prévu demain ?',
+      'c est quoi mon prochain rendez-vous ?', 'pourquoi pas jeudi à 14h avec Léa', 'tu peux aussi prévenir Julien ?'];
+    const GARDE = ['c\'est quoi ce truc', 'pourquoi samedi ?', 'je comprends pas', 'c\'est quoi ça ?', 'pourquoi ?'];
+    const qc = (x) => typeof tcQuestionSurLaCarte163 === 'function' && tcQuestionSurLaCarte163(x, p7 ? p7.content : '');
+    R.q194.fonction = { nouvelles: NOUVELLES.filter(qc), garde: GARDE.filter((x) => !qc(x)) };
+    await ecrire('tu peux le décaler à 11h ?');
+    R.q194.decaler = { abandonne: !!(p7 && p7._abandonne), valider: valider() };
+    // 8. Une vraie nouvelle demande : « J'ai laissé tomber… » s'affiche sous la phrase, mais le modèle ne la lit pas (il la continuait).
+    await ecrire('rendez-vous avec Claire Dumas vendredi à 11h');
+    const ia = typeof tcHistoriquePourIA === 'function' ? tcHistoriquePourIA() : [];
+    R.ia = { abandonne: !!(p7 && p7._abandonne), affiche: charlyIA.history.some((m) => /laissé tomber/.test(String(m.content || ''))), lu: ia.some((m) => /laissé tomber/.test(String(m.content || ''))) };
     R.modeleCharly = modeleCharly;
     R.erreurs = window.__erreurs;
   } catch (e) { R.exception = String(e && e.stack || e); }
@@ -153,6 +174,14 @@ else {
     /^C’est fait\u00a0: Claire Dumas est dans tes contacts\./.test(T.r7.apres || '') && /Quel jour, et à quelle heure/.test(T.r7.apres || '') && T.r7.validerApres === 0, j(T.r7));
   verifie('règle 3 : « non » à une proposition : ses boutons s’en vont aussi', T.r3non.avant === 1 && T.r3non.apres === 0 && T.r3non.abandonne && T.r3non.laissees === 1, j(T.r3non));
   verifie('rien d’autre ne change : une proposition qui attend garde ses boutons', T.normal.valider === 1 && T.normal.modifier === 1 && T.normal.laissees === 0, j(T.normal));
+  verifie('#194 (TESTEURS) : « c’est quoi ce truc » ne fait pas tomber la proposition : pas de « J’ai laissé tomber… », elle garde son « Valider mon agenda »',
+    T.q194 && T.q194.carte && !T.q194.abandonne && !T.q194.laisse && T.q194.valider === 1 && T.q194.enAttente, j(T.q194));
+  verifie('#194 : « pourquoi samedi ? » non plus', T.q194 && T.q194.pourquoi && !T.q194.pourquoi.abandonne && T.q194.pourquoi.valider === 1, j(T.q194));
+  verifie('examen : de vraies demandes en forme de question (« tu peux mettre jeudi plutôt ? », « tu peux le décaler à 11h ? », « on peut inviter Marie ? », « quoi de prévu demain ? », « c est quoi mon prochain rendez-vous ? », « pourquoi pas jeudi à 14h avec Léa », « tu peux aussi prévenir Julien ? ») ne sont pas des questions sur la carte ; « c’est quoi ce truc / ça », « pourquoi samedi ? », « pourquoi ? », « je comprends pas » le sont',
+    T.q194 && T.q194.fonction && T.q194.fonction.nouvelles.length === 0 && T.q194.fonction.garde.length === 0, j(T.q194 && T.q194.fonction));
+  verifie('examen : « tu peux le décaler à 11h ? » fait tomber la carte (plus de « Valider mon agenda »)', T.q194 && T.q194.decaler && T.q194.decaler.abandonne && T.q194.decaler.valider === 0, j(T.q194 && T.q194.decaler));
+  verifie('#194 : une vraie nouvelle demande la fait tomber ; « J’ai laissé tomber… » s’affiche mais ne part pas au modèle (il la continuait)',
+    T.ia && T.ia.abandonne && T.ia.affiche && !T.ia.lu, j(T.ia));
   verifie('aucune erreur dans la page', !T.erreurs || T.erreurs.length === 0, j(T.erreurs));
 }
 
