@@ -16795,6 +16795,7 @@ function renderCharlyChat() {
       tcSauverHistoriqueCharly();
       setTimeout(tcSyncCharlyGreeting, 0);
     } }
+  if (typeof tcReplacerAbandon163 === 'function') tcReplacerAbandon163();   // règle d'or 2 (07/12)
   if (typeof tcAttacherVoir111 === 'function') { try { tcSuivreRdvBouges(); tcAttacherVoir111(); } catch (e) {} }   // mission 111
   if (typeof tcMajColonneConversation === 'function') tcMajColonneConversation();   // mission 114
   const body = document.getElementById('charlyChatBody');
@@ -17809,11 +17810,11 @@ function renderChatMessage(m) {
                 </div>
               `;
             }).join('')}
-            <div style="margin-top:12px; display:flex; gap:6px; flex-wrap:wrap;">
+            ${m._abandonne ? '<div class="tc-laissee163" style="margin-top:10px; font-size:12px; color:var(--text-sec);">⏸️ Proposition laissée de côté.</div>' : `<div style="margin-top:12px; display:flex; gap:6px; flex-wrap:wrap;">
               <button onclick="validateAgendaProposal('${m.tempId || ''}')" style="flex:1; min-width:120px; padding:10px; background:var(--g-green); color:white; border:none; border-radius:10px; font-size:12px; font-weight:600; cursor:pointer;">✅ Valider mon agenda</button>
               <button onclick="charlyQuickReply('Modifie : ')" style="flex:1; min-width:80px; padding:10px; background:#fef7e0; color:#8a6500; border:1px solid #fbd784; border-radius:10px; font-size:12px; font-weight:600; cursor:pointer;">✏️ Modifier</button>
               <button onclick="charlyQuickReply('Recommence depuis le début')" style="flex:1; min-width:80px; padding:10px; background:#f1f3f4; color:var(--text); border:1.5px solid var(--border); border-radius:10px; font-size:12px; font-weight:600; cursor:pointer;">↻ Recommencer</button>
-            </div>
+            </div>`}
           </div>
       `;
     }
@@ -21438,6 +21439,7 @@ function tcEstUneNouvelleDemande(text) {
 function tcAbandonnerAttente(quoi, msgProposition) {
   // La proposition abandonnee reste un sujet ouvert : elle apparait dans « Reste a voir », jamais relancee seule (mission 17).
   if (msgProposition && typeof msgProposition === 'object') {
+    msgProposition._abandonne = true;   // règle d'or 3 (07/12) : plus de boutons sur une proposition laissée de côté
     const t = tcTitreDuBloc(msgProposition.content);
     msgProposition._sujetOuvert = t ? 'la proposition « ' + t + ' »' : 'la proposition précédente';
   }
@@ -21445,7 +21447,27 @@ function tcAbandonnerAttente(quoi, msgProposition) {
   const phrase = (quoi === 'ajout' || quoi === 'proposition')
     ? 'J’ai laissé tomber la proposition précédente. Je passe à ta nouvelle demande.'
     : 'D’accord, je laisse tomber ' + libelle + ' qui attendait. Je passe à ta nouvelle demande.';
-  charlyIA.history.push({ role: 'assistant', content: phrase });
+  const m = { role: 'assistant', content: phrase };
+  charlyIA.history.push(m);
+  // Règle d'or 2 (07/12) : pendant une phrase tapée dont la bulle n'est pas encore posée, la phrase ira juste après elle.
+  // (typeof : certaines suites extraient cette fonction seule, sans les variables du tour.)
+  if (typeof _tcTour163 !== 'number') return;
+  const h = charlyIA.history;
+  const bulleDejaLa = h.slice(Math.max(0, _tcTour163), h.length - 1).some(function (x) { return x && x.role === 'user' && !x.hidden; });
+  _tcAbandonApres163 = (_tcTour163 >= 0 && _tcTour163 < h.length && !bulleDejaLa) ? m : null;
+}
+
+/* Règle d'or 2 (Charles, 07/12) : la réponse vient sous la phrase de l'utilisateur. Le début du tour (charlySendMessage) et la phrase
+   « J'ai laissé tomber… » posée avant la bulle, que renderCharlyChat replace juste après elle. */
+var _tcTour163 = -1, _tcAbandonApres163 = null;
+function tcReplacerAbandon163() {
+  const m = typeof _tcAbandonApres163 !== 'undefined' ? _tcAbandonApres163 : null;
+  if (!m) return;
+  const h = charlyIA.history, i = h.indexOf(m);
+  if (i < 0) { _tcAbandonApres163 = null; return; }
+  for (let j = i + 1; j < h.length; j++) {
+    if (h[j] && h[j].role === 'user' && !h[j].hidden) { h.splice(i, 1); h.splice(j, 0, m); _tcAbandonApres163 = null; if (typeof tcSauverHistoriqueCharly === 'function') tcSauverHistoriqueCharly(); return; }
+  }
 }
 
 function tcAnnulerSuppressionRdv() {
@@ -22166,6 +22188,7 @@ async function charlySendMessage() {
   if (typeof tcNormaliserMoments117 === 'function') text = tcNormaliserMoments117(text); if (typeof tcLieuALEntree118 === 'function') text = tcLieuALEntree118(text);   // missions 117 et 118
   _tcTexteTape = { tape: texteTape, corrige: text };
   if (!text) return;
+  if (typeof _tcTour163 === 'number') { _tcTour163 = charlyIA.history.length; _tcAbandonApres163 = null; }   // règle d'or 2 : un nouveau tour commence
   // Correctif « Créer mon agenda » : la phrase d'un bouton, telle quelle, va droit au modèle (provenance, pas les mots).
   {
     const _bouton = typeof _tcParcoursBouton !== 'undefined' ? _tcParcoursBouton : null;
@@ -22432,6 +22455,7 @@ async function charlySendMessage() {
         if (conflit) { cancelConflictedAdd(); }
         else {
           proposition._validated = true;
+          proposition._abandonne = true;   // règle d'or 3 (07/12)
           // « non pas ça », « pas celui-là » : la carte tombe et Charly demande ce qu'il voulait (chef, mission 58).
           const _apresRefus = (typeof tcQuestionApresRefusCarte === 'function') ? tcQuestionApresRefusCarte(text) : null;
           if (_apresRefus) charlyIA.history.push({ role: 'assistant', nature: 'question', content: _apresRefus });
@@ -26397,11 +26421,11 @@ const TC_TEXTES163 = {
   ouiCompleter: 'Oui, complète',
   rdv: function (nom) { return 'Veux-tu que je te cale un rendez-vous avec ' + nom + ' ? Quel jour, et à quelle heure ?'; },
   rdvRelance: 'Quel jour, et à quelle heure ?',
-  fait: 'C’est fait.',
+  fait: function (nom) { return 'C’est fait : ' + nom + ' est dans tes contacts. Pour l’enlever : dans Contacts, ouvre le menu de sa fiche, puis « Supprimer le contact ».'; },
   pasAjoute: 'D’accord, je ne l’ajoute pas.',
   deja: function (nom) { return nom + ' est déjà dans tes contacts.'; },
   completer: 'Je complète sa fiche avec ce que j’ai lu ?',
-  complete: 'C’est fait : sa fiche est complétée.',
+  complete: 'C’est fait : sa fiche est complétée. Pour la changer : dans Contacts, ouvre le menu de sa fiche, puis « Modifier le contact ».',
   pasComplete: 'D’accord, je n’y touche pas.',
   stop: function (nom) { return 'D’accord. Si tu veux un rendez-vous avec ' + nom + ' plus tard, dis-le-moi.'; }
 };
@@ -26437,6 +26461,8 @@ async function tcLireFichier163(file, texte) {
   ['type', 'prenom', 'nom', 'fonction', 'societe', 'telephone', 'email', 'adresse', 'designation', 'titre', 'resume'].forEach(function (k) { lu[k] = propre(lu[k]); });
   lu.metier = lu.fonction; lu.entreprise = lu.societe;
   lu.nomComplet = (lu.prenom + ' ' + lu.nom).trim();
+  // Règle d'or 7 (07/12) : un nouveau document lu : la proposition qui attendait tombe (ses boutons s'en vont), une seule suite.
+  if (((lu.type === 'carte' && lu.nomComplet) || (lu.type === 'rendez-vous' && lu.rdv && lu.rdv.date)) && typeof tcLaisserTomberCarte110 === 'function') tcLaisserTomberCarte110();
   if (lu.type === 'carte' && lu.nomComplet) { tcProposerContact163(lu); return true; }
   if (lu.type === 'rendez-vous' && lu.rdv && lu.rdv.date) { tcProposerRdv163(lu); return true; }
   if (!texte && lu.resume) {
@@ -26599,7 +26625,7 @@ function tcRepondre163(cle, oui) {
     const des = tcDesignation163(lu);
     if (des && typeof tcRetenirSurnom === 'function') tcRetenirSurnom(des, c.id);
     tcRetenirPersonne163(c.name, c.id, c.address);
-    tcQuestionRdv163(TC_TEXTES163.fait);
+    tcQuestionRdv163(TC_TEXTES163.fait(c.name));
     return true;
   }
   if (!oui || !m._rdv163.carte) {

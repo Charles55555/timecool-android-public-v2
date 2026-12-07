@@ -4586,3 +4586,15 @@ Charles, 06/12 : pour présenter TimeCool aux entreprises, un dirigeant doit pou
   - la lecture par Claude Haiku 4.5, avec l'image réduite à 1024 px.
 - Vérifié : verif-lecture163 passe ses 36 vérifications dans Chrome (dont un contact importé au numéro brut, sans doublon) (relais remplacé par des réponses enregistrées, lundi 7/12/2026), et elle est rouge sur bf57135.
 - Vu en passant, déjà sur bf57135, non corrigé : « organise une réunion avec Julien Morel mercredi à 16h » donne le titre « Réunion avec Julien et Morel » quand Julien Morel est un contact.
+
+## 07/12/2026 — Mission 163 bis : règles d'or sur le parcours de la carte de visite (session Codeur)
+- TESTEURS a joué le parcours (batterie 695/700) et relevé quatre écarts aux règles d'or de Charles (07/12).
+- Règle 5 :
+  - après « Oui, ajoute-le », Charly dit « C'est fait : Julien Morel est dans tes contacts. Pour l'enlever : dans Contacts, ouvre le menu de sa fiche, puis « Supprimer le contact ». », puis la question du rendez-vous ;
+  - pour une fiche complétée : « Pour la changer : … « Modifier le contact ». ».
+- Règle 2 : « J'ai laissé tomber la proposition précédente » s'affichait au-dessus de la phrase tapée. La correction vaut pour tout Charly (tcAbandonnerAttente) :
+  - pendant une phrase tapée dont la bulle n'est pas encore posée, la phrase est replacée juste après cette bulle, au rendu ;
+  - un nouveau tour commence dans charlySendMessage.
+- Règle 3, pour tout Charly : une proposition laissée de côté, par une nouvelle demande ou par « non », perd ses boutons et affiche « ⏸️ Proposition laissée de côté. ». Une proposition qui attend garde ses boutons.
+- Règle 7 : quand un nouveau document est lu (carte ou rendez-vous), la proposition qui attendait tombe. Il ne reste qu'une seule suite.
+- Vérifié : la nouvelle suite verif-regles163 (12 vérifications) est verte sur la page, et rouge (7 KO) sur 8cf1e00. verif-lecture163 est à jour avec les nouveaux textes (36 vérifications).

@@ -1,6 +1,6 @@
 // Mission 163 (Charles, 06/12, revue le 07/12) : Charly lit la photo ou le document importé.
 // Carte de visite : « J'ai lu cette carte de visite : » + une ligne par champ lu (libellés en gras), « Je l'ajoute à tes contacts ? ».
-// Oui : la fiche, puis « C'est fait. Veux-tu que je te cale un rendez-vous avec … ? Quel jour, et à quelle heure ? » ; un jour et une
+// Oui : la fiche, puis « C'est fait : X est dans tes contacts. Pour l'enlever : … (règle d'or 5). Veux-tu que je te cale un rendez-vous avec … ? Quel jour, et à quelle heure ? » ; un jour et une
 // heure : la proposition habituelle, reliée à la fiche, l'adresse comme lieu, jamais « qui est-ce ? ». Non : pas de fiche, le
 // rendez-vous quand même. « non » au rendez-vous : Charly s'arrête poliment. « ce monsieur », « avec elle » : la personne lue. Déjà
 // dans les contacts (même téléphone ou même e-mail) : pas de doublon, la fiche se complète (champs vides). « 💼 Fonction · Société »
@@ -264,7 +264,7 @@ else {
   verifie('les libellés sont en gras ; boutons « Oui, ajoute-le » et « Non »', j(T.carte.gras) === j(['Prénom et nom', 'Fonction', 'Société', 'Téléphone', 'E-mail', 'Adresse']) && j(T.carte.boutons) === j(['Oui, ajoute-le', 'Non']), j(T.carte));
   verifie('un champ absent n’est pas montré (carte sans société : pas de ligne « Société »)', /Fonction\u00A0: Plombier/.test(T.carteSansSociete || '') && !/Société/.test(T.carteSansSociete || ''), T.carteSansSociete);
   verifie('« Oui, ajoute-le » : la fiche est créée (mobile, e-mail, adresse, fonction, société), la bulle du choix est là', T.cree && T.cree.tel === '+33639981030' && T.cree.email === 'julien.morel@exemple-timecool.fr' && T.cree.adresse === '12 rue de la Roquette, 75011 Paris' && T.cree.metier === 'Conseiller clientèle' && T.cree.entreprise === 'Banque Riveclaire' && T.bulleOui, j([T.cree, T.bulleOui]));
-  verifie('puis « C’est fait. Veux-tu que je te cale un rendez-vous avec Julien Morel ? Quel jour, et à quelle heure ? »', T.apresOui === 'C’est fait. ' + RDV('Julien Morel'), T.apresOui);
+  verifie('puis « C’est fait : Julien Morel est dans tes contacts. Pour l’enlever : … » et « Veux-tu que je te cale un rendez-vous avec Julien Morel ? Quel jour, et à quelle heure ? »', T.apresOui === 'C’est fait' + NB + ': Julien Morel est dans tes contacts. Pour l’enlever' + NB + ': dans Contacts, ouvre le menu de sa fiche, puis «' + NB + 'Supprimer le contact' + NB + '». ' + RDV('Julien Morel'), T.apresOui);
   const p = ev1(T.prop.ev);
   verifie('« jeudi à 15h » : la proposition habituelle (jeudi 10 décembre, 15h-16h, « Julien Morel », 📍 son adresse), sans le modèle', /^Julien Morel, jeudi 10 décembre 2026 à 15h : je te propose ceci\.\n📍 12 rue de la Roquette, 75011 Paris\n\[AGENDA\]\n2026-12-10 \| 15:00-16:00 \| Julien Morel \| rdv \| 12 rue de la Roquette, 75011 Paris\n\[\/AGENDA\]$/.test(T.prop.texte || '') && T.prop.modele === 0, j(T.prop.texte));
   verifie('validée : le rendez-vous est relié à la fiche de Julien Morel, Lieu : son adresse ; jamais « qui est-ce ? »', T.prop.valide && p.date === '2026-12-10' && p.h === 15 && p.contact === T.prop.julien && p.lieu === '12 rue de la Roquette, 75011 Paris' && !T.prop.quiEstCe, j(T.prop));
@@ -272,7 +272,7 @@ else {
   verifie('une fiche sans fonction ni société : pas de ligne 💼', T.ficheSans && T.ficheSans.split('Ce contact fait partie')[0].indexOf('💼') < 0, T.ficheSans);
   const b = ev1(T.banquier);
   verifie('« fixe-moi un rendez-vous avec mon banquier vendredi à 15h » → « Banquier », vendredi 11/12 15h, avec Julien Morel, Lieu : son adresse', b.date === '2026-12-11' && b.h === 15 && b.titre === 'Banquier' && b.contact === T.prop.julien && b.lieu === '12 rue de la Roquette, 75011 Paris', j(T.banquier));
-  verifie('« oui » écrit crée aussi la fiche, et Charly propose le rendez-vous', T.ouiEcrit.cree && T.ouiEcrit.texte === 'C’est fait. ' + RDV('Claire Dumas'), j(T.ouiEcrit));
+  verifie('« oui » écrit crée aussi la fiche, et Charly propose le rendez-vous', T.ouiEcrit.cree && T.ouiEcrit.texte === 'C’est fait' + NB + ': Claire Dumas est dans tes contacts. Pour l’enlever' + NB + ': dans Contacts, ouvre le menu de sa fiche, puis «' + NB + 'Supprimer le contact' + NB + '». ' + RDV('Claire Dumas'), j(T.ouiEcrit));
   verifie('« non merci » au rendez-vous : « D’accord. Si tu veux un rendez-vous avec Claire Dumas plus tard, dis-le-moi. », plus rien en attente', T.stop.texte === 'D’accord. Si tu veux un rendez-vous avec Claire Dumas plus tard, dis-le-moi.' && !T.stop.attente, j(T.stop));
   verifie('« non » à la carte : pas de fiche, et le rendez-vous quand même (« D’accord, je ne l’ajoute pas. Veux-tu… ? »)', T.non.texte === 'D’accord, je ne l’ajoute pas. ' + RDV('Marc Petit') && T.non.contacts === 0, j(T.non));
   const n = ev1(T.non.ev);
@@ -284,7 +284,7 @@ else {
   const f = T.completer.fiche || {};
   verifie('« Oui, complète » : les champs vides seulement (téléphone, adresse, fonction, société ; l’e-mail et le nom restent), pas de doublon, puis le rendez-vous',
     T.completer.meme && f.tel === '+33639984463' && f.adresse === '9 rue de Rivoli, 75004 Paris' && f.metier === 'Avocate' && f.entreprise === 'Cabinet Roux' && f.email === 'lea.roux@exemple-timecool.fr' && f.nom === 'Léa Roux'
-    && T.completer.apres === 'C’est fait' + NB + ': sa fiche est complétée. ' + RDV('Léa Roux'), j(T.completer));
+    && T.completer.apres === 'C’est fait' + NB + ': sa fiche est complétée. Pour la changer' + NB + ': dans Contacts, ouvre le menu de sa fiche, puis «' + NB + 'Modifier le contact' + NB + '». ' + RDV('Léa Roux'), j(T.completer));
   verifie('examen : un contact importé du téléphone (« 06 12 34 56 78 », numéro brut), même numéro sur la carte : « Jean Dupont est déjà dans tes contacts », jamais de 2e fiche',
     T.brut && T.brut.deja && !T.brut.ajoute && T.brut.n === 0, j(T.brut));
   const pr = ev1(T.pronom.ev);
