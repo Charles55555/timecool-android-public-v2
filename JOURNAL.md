@@ -4606,3 +4606,21 @@ Charles, 06/12 : pour présenter TimeCool aux entreprises, un dirigeant doit pou
   - cette phrase s'affiche toujours, mais elle ne part plus au modèle (tcHistoriquePourIA) ;
   - une question ou une incompréhension sur ce qui attend (« c'est quoi ce truc », « pourquoi samedi ? », « je comprends pas ») ne fait plus tomber la proposition. Elle garde ses boutons, et Charly répond. Cette chute existait déjà avant la 163.
 - Vérifié : verif-regles163 passe de 12 à 15 vérifications (#194). Elle est rouge sur a7d25b3 (3 KO).
+
+## 07/12/2026 — Mission 174 : « Mon adresse de départ » (session Codeur)
+- Charles, 07/12 : montrer « Y aller » dans les vidéos sans révéler sa position, et partir d'une adresse choisie (le bureau, par exemple).
+- Paramètres : une rubrique « 🏠 Mon adresse de départ », sous « Mon lien visio ». Une seule adresse, vide par défaut.
+  - Aucun réglage d'adresse n'existait. La nouvelle clé tc_adresse_depart passe par la famille « réglage » : elle est synchronisée, sans changement d'API, et n'est jamais envoyée à un autre utilisateur.
+- Remplie :
+  - « Y aller » ouvre maps/dir avec origin=<adresse> ;
+  - le temps de trajet (fiche du rendez-vous et Charly) part de cette adresse et l'annonce par « Depuis ton adresse de départ », sans jamais écrire l'adresse elle-même ;
+  - « ma position actuelle », dite exprès dans « Calculer trajet », reste la position de l'appareil ;
+  - dans la démonstration, « Y aller » part aussi de cette adresse, et les durées d'exemple ne changent pas.
+- Règles d'or (07/12, chef et examinateur) :
+  - la ligne d'état passe sous les boutons ;
+  - les textes sont précis (« Y aller » et le temps de trajet de Charly ; « Enlève les signes < et >. » ; « Pas d'adresse pour l'instant. ») ;
+  - « Pour l'enlever : touche « Retirer ». » ;
+  - Charly ajoute « Pour partir de là où tu es, ajoute « depuis ma position actuelle » à ta demande. » ;
+  - cette phrase marche aussi dans le chemin rapide (positionAppareil), et Charly répond alors « Depuis ta position actuelle, vers … ».
+- Vide : rien ne change.
+- Vérifié : verif-depart174 passe ses 23 vérifications dans Chrome (sans réseau ni Google), et elle est rouge sur la page d'avant.

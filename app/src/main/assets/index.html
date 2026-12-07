@@ -5710,7 +5710,9 @@ function tcYAller(lieu) {
   if (!adresse) return;
   // C'est Maps qui demandera la position, sur son ecran : TimeCool
   // n'a aucune permission a reclamer pour cela.
-  const url = 'https://www.google.com/maps/dir/?api=1&destination='
+  // Mission 174 : « Mon adresse de départ » remplie (Paramètres) : l'itinéraire part de là, jamais de la position de l'appareil.
+  const depart = typeof tcAdresseDepart === 'function' ? tcAdresseDepart() : '';
+  const url = 'https://www.google.com/maps/dir/?api=1' + (depart ? '&origin=' + encodeURIComponent(depart) : '') + '&destination='
     + encodeURIComponent(adresse);
   // Démonstration (chef, 22/11) : les liens vers dehors y sont coupés ; l'itinéraire Google Maps est la seule sortie permise.
   if (typeof tcDemoOuvrirMaps === 'function' && tcDemoOuvrirMaps(url)) return;
@@ -5799,6 +5801,7 @@ async function tcTempsDeTrajet(lieu) {
   zone.innerHTML = '<span style="color:var(--g-blue); font-weight:600;">\u23f1\ufe0f ' + duree + ' de trajet</span>'
     + (r.distanceKm ? '<span style="color:var(--text-sec);"> \u00b7 ' + r.distanceKm + ' km</span>' : '')
     + (r.depuisDemo ? '<div style="color:var(--text-sec); font-size:11px; margin-top:2px;">Depuis ' + escapeHTMLSafe(r.depuisDemo) + ' (exemple de la démonstration)</div>' : '')
+    + (r.depuisAdresse ? '<div style="color:var(--text-sec); font-size:11px; margin-top:2px;">Depuis ton adresse de départ</div>' : '')
     + flou;
 }
 
@@ -10747,6 +10750,11 @@ function renderSettingsInterne() {
     </div>
 
     <div style="background:var(--bg); border:1px solid var(--border); border-radius:12px; overflow:hidden; margin-bottom:16px;">
+      <div style="padding:14px 16px; background:var(--bg-soft); font-size:12px; font-weight:600; text-transform:uppercase; color:var(--text-sec);">🏠 Mon adresse de départ</div>
+      <div id="tcAdresseDepartZone">${typeof tcAdresseDepartHTML === 'function' ? tcAdresseDepartHTML() : ''}</div>
+    </div>
+
+    <div style="background:var(--bg); border:1px solid var(--border); border-radius:12px; overflow:hidden; margin-bottom:16px;">
       <div style="padding:14px 16px; background:var(--bg-soft); font-size:12px; font-weight:600; text-transform:uppercase; color:var(--text-sec);">🔔 Notifications</div>
       <div style="padding:12px 16px; border-top:1px solid var(--border); display:flex; justify-content:space-between; align-items:center;">
         <div style="flex:1;">
@@ -15169,7 +15177,8 @@ function tcPrendreDispo133(date, h, m) {
 
 /** Les clés du stockage qu'une lecture voit pendant la démonstration : l'affichage seulement, jamais une donnée. */
 function tcDemoClesLisibles() {
-  const k = ['timecool_language', 'tc_theme', 'tc_premier_jour_semaine', 'tc_agenda_start', 'tc_agenda_end', 'tc_timezone', 'timecool_session_active'];
+  // Mission 174 : « Mon adresse de départ » sert aussi dans la démonstration (« Y aller » sans montrer où l'on est).
+  const k = ['timecool_language', 'tc_theme', 'tc_premier_jour_semaine', 'tc_agenda_start', 'tc_agenda_end', 'tc_timezone', 'timecool_session_active', 'tc_adresse_depart'];
   ['TC_LANGUE_AVANT_CONNEXION', 'TC_FEATURES_KEY', 'TC_DEVICE_ID_KEY', 'TC_DEVICE_KEY_STORAGE', 'TC_JETON_CLE', 'TC_TRANSLATE_KEY', 'TC_TIMEZONE_KEY',
     'TC_PERMISSIONS_KEY', 'TC_ONBOARDING_KEY', 'TC_AUTO_UPDATE_KEY', 'TC_PROMPT_VERSION_KEY'].forEach(function (n) {
     try { const v = (0, eval)('typeof ' + n + ' !== "undefined" ? ' + n + ' : null'); if (v) k.push(v); } catch (e) {}
@@ -15876,7 +15885,8 @@ function tcDemoYAllerV(id) {
 function tcDemoOuvrirMaps(url) {
   if (typeof _tcDemo === 'undefined' || !_tcDemo) return false;
   const vraie = _tcDemo.fonctions && _tcDemo.fonctions.tcOuvrirAilleurs;
-  if (typeof vraie === 'function' && /^https:\/\/www\.google\.com\/maps\/dir\/\?api=1&destination=[^&#]+$/.test(String(url))) vraie(url);
+  // Mission 174 : avec « Mon adresse de départ », l'itinéraire porte aussi le départ (origin).
+  if (typeof vraie === 'function' && /^https:\/\/www\.google\.com\/maps\/dir\/\?api=1(&origin=[^&#]+)?&destination=[^&#]+$/.test(String(url))) vraie(url);
   return true;
 }
 
@@ -21947,14 +21957,20 @@ async function tcGererDemandeTrajet(text, destination) {
   }
   tcDefinirStatutCharly('🚗 Calcul du trajet vers ' + destination + '…', true);
   try {
-    const estimation = await tcEstimerTrajet(destination);
+    // Mission 174 : « depuis ma position actuelle », dit dans la demande : la position de l'appareil, même avec « Mon adresse de départ ».
+    const _ici174 = /(?:^|\s)depuis\s+(?:ma position(?: actuelle)?|l[àa] o[ùu] je suis)/i.test(text);
+    if (_ici174) destination = destination.replace(/[\s,]*depuis\s+(?:ma position(?: actuelle)?|l[àa] o[ùu] je suis).*$/i, '').trim() || destination;
+    const estimation = await tcEstimerTrajet(destination, _ici174 ? { positionAppareil: true } : {});
+    // Mission 174 : le départ dit ; avec « Mon adresse de départ », comment partir de là où l'on est (règle d'or 5).
+    const _depuis174 = estimation && estimation.depuisAdresse ? 'Depuis ton adresse de départ, v' : (_ici174 ? 'Depuis ta position actuelle, v' : 'V');
+    const _retour174 = estimation && estimation.depuisAdresse ? ' Pour partir de là où tu es, ajoute « depuis ma position actuelle » à ta demande.' : '';
     if (estimation === null) {
       charlyIA.history.push({role:'assistant', content: "Je ne peux pas estimer ce trajet sans ta position de départ — la géolocalisation a été refusée ou n'est pas disponible. Active-la, ou donne-moi ton adresse de départ."});
     } else if (estimation.aucunItineraire) {
       charlyIA.history.push({role:'assistant', content: `Je n'ai trouvé aucun itinéraire routier vers « ${destination} ». L'adresse est-elle correcte ?`});
     } else {
       const dist = estimation.distanceKm ? ` (${estimation.distanceKm} km)` : '';
-      charlyIA.history.push({role:'assistant', content: `🚗 Vers ${estimation.adresseArrivee}${dist} : compte entre ${estimation.basseMin} et ${estimation.hauteMin} minutes avec le trafic actuel.`});
+      charlyIA.history.push({role:'assistant', content: `🚗 ${_depuis174}ers ${estimation.adresseArrivee}${dist} : compte entre ${estimation.basseMin} et ${estimation.hauteMin} minutes avec le trafic actuel.${_retour174}`});
       addDemarche({
         icon: '🚗',
         title: `Trajet vers ${estimation.adresseArrivee}`,
@@ -22028,7 +22044,8 @@ async function tcFinaliserCalculTrajet(depart, arrivee, heureRdv) {
   tcDefinirStatutCharly('🚗 Calcul du trajet vers ' + arrivee + '…', true);
   try {
     const positionActuelle = /position actuelle|ma position|où je suis|ou je suis|ici\b/i.test(depart);
-    const estimation = await tcEstimerTrajet(arrivee, positionActuelle ? {} : { origine: depart });
+    // Mission 174 : « ma position actuelle », dite exprès, reste la position de l'appareil (même avec « Mon adresse de départ »).
+    const estimation = await tcEstimerTrajet(arrivee, positionActuelle ? { positionAppareil: true } : { origine: depart });
     if (estimation === null) {
       charlyIA.history.push({role: 'assistant', content: "Je ne peux pas estimer ce trajet sans ta position — la géolocalisation a été refusée ou n'est pas disponible. Redonne-moi plutôt une adresse de départ précise."});
     } else if (estimation.aucunItineraire) {
@@ -23371,9 +23388,14 @@ async function tcEstimerTrajet(destination, opts) {
 
   // Routes attend un objet, pas une chaine : des coordonnees quand on
   // les a, une adresse sinon.
-  let origine, precision = null;
+  let origine, precision = null, depuisAdresse = false;
+  const _depart174 = (!opts.origine && !opts.positionAppareil && typeof tcAdresseDepart === 'function') ? tcAdresseDepart() : '';
   if (opts.origine) {
     origine = { address: opts.origine };
+  } else if (_depart174) {
+    // Mission 174 : « Mon adresse de départ » (Paramètres) : jamais la position de l'appareil.
+    origine = { address: _depart174 };
+    depuisAdresse = true;
   } else {
     const position = await tcObtenirPosition();
     if (!position) return null;
@@ -23428,7 +23450,8 @@ async function tcEstimerTrajet(destination, opts) {
     hauteMin: Math.max(1, Math.round(hauteSec / 60)),
     distanceKm: route.distanceMeters ? Math.round(route.distanceMeters / 100) / 10 : null,
     adresseArrivee: destination,
-    precisionDepart: precision
+    precisionDepart: precision,
+    depuisAdresse: depuisAdresse
   };
 }
 
@@ -42007,6 +42030,76 @@ function tcRetirerLienVisio() {
   tcDefinirLienVisio('');
   tcRendreLienVisio();
   showToast('🎥 Lien visio retiré');
+}
+
+/* ═══ Mission 174 (Charles, 07/12) : « Mon adresse de départ » ═══
+   Une seule adresse, vide par défaut, dans Paramètres. Remplie : chaque « Y aller » part de là (origin de Google Maps) et le temps
+   de trajet de Charly aussi ; vide : rien ne change (la position de l'appareil, comme avant). Un réglage du compte comme les autres
+   (clé tc_, synchronisé entre appareils, jamais envoyé à un autre utilisateur ni au lien public). */
+const TC_ADRESSE_DEPART_CLE = 'tc_adresse_depart';
+
+/** Une adresse acceptable : une ligne, 3 à 200 caractères, sans caractère de contrôle ; '' sinon. */
+function tcAdresseDepartValide(texte) {
+  const s = String(texte || '').replace(/\s+/g, ' ').trim();
+  if (s.length < 3 || s.length > 200 || /[\u0000-\u001f\u007f<>]/.test(s)) return '';
+  return s;
+}
+
+/** Mon adresse de départ, ou ''. */
+function tcAdresseDepart() {
+  try { return tcAdresseDepartValide(localStorage.getItem(TC_ADRESSE_DEPART_CLE) || ''); } catch (e) { return ''; }
+}
+
+/** Enregistre l'adresse (texte vide : la retire). true si c'est fait ; false si l'adresse n'est pas valable (rien ne change). */
+function tcDefinirAdresseDepart(texte) {
+  const brut = String(texte || '').trim();
+  const adresse = tcAdresseDepartValide(brut);
+  if (brut && !adresse) return false;
+  try {
+    if (adresse) localStorage.setItem(TC_ADRESSE_DEPART_CLE, adresse);
+    else localStorage.removeItem(TC_ADRESSE_DEPART_CLE);
+  } catch (e) { return false; }
+  if (typeof tcSyncTour === 'function') tcSyncTour();
+  return true;
+}
+
+/** Le contenu de la rubrique « Mon adresse de départ » des Paramètres. */
+function tcAdresseDepartHTML() {
+  const a = tcAdresseDepart();
+  const champ = 'width:100%; padding:10px; border:1.5px solid var(--border); border-radius:10px; font-size:12.5px; font-family:inherit; box-sizing:border-box;';
+  return '<div style="padding:14px 16px; font-size:11px; color:var(--text-sec); line-height:1.5;">« Y aller » et le temps de trajet de Charly partiront de cette adresse. Laisse vide pour partir de là où tu es.</div>'
+    + '<div style="padding:0 16px 14px;">'
+    +   '<input type="text" id="tcAdresseDepartChamp" autocomplete="street-address" maxlength="200" placeholder="12 rue de la Paix, 75002 Paris" value="' + escapeHTMLSafe(a) + '" style="' + champ + '">'
+    +   '<div style="display:flex; gap:8px; margin-top:10px;">'
+    +     '<button onclick="tcEnregistrerAdresseDepart()" style="flex:1; padding:10px; background:var(--g-blue); color:#fff; border:none; border-radius:10px; font-size:13px; font-weight:600; cursor:pointer;">Enregistrer</button>'
+    +     (a ? '<button onclick="tcRetirerAdresseDepart()" style="flex:1; padding:10px; background:var(--bg); color:var(--text); border:1.5px solid var(--border); border-radius:10px; font-size:13px; font-weight:600; cursor:pointer;">Retirer</button>' : '')
+    +   '</div>'
+    +   '<div id="tcAdresseDepartEtat" style="font-size:11px; margin-top:8px; color:var(--text-sec);">'
+    +     (a ? '✓ Ton adresse de départ est enregistrée.' : 'Pas d’adresse pour l’instant.') + '</div>'
+    + '</div>';
+}
+
+function tcRendreAdresseDepart() {
+  const zone = document.getElementById('tcAdresseDepartZone');
+  if (zone) zone.innerHTML = tcAdresseDepartHTML();
+}
+
+function tcEnregistrerAdresseDepart() {
+  const c = document.getElementById('tcAdresseDepartChamp');
+  const brut = String(c ? c.value : '').trim();
+  const etat = document.getElementById('tcAdresseDepartEtat');
+  const dire = function (t) { if (etat) { etat.textContent = t; etat.style.color = 'var(--g-red)'; } };
+  if (!brut) { dire('Écris d’abord ton adresse, par exemple : 12 rue de la Paix, 75002 Paris.'); return; }
+  if (/[<>]/.test(brut)) { dire('Enlève les signes < et >.'); return; }
+  if (!tcDefinirAdresseDepart(brut)) { dire('Cette adresse est trop courte ou trop longue. Écris le numéro, la rue et la ville.'); return; }
+  tcRendreAdresseDepart();
+  showToast('🏠 Adresse de départ enregistrée. Pour l’enlever : touche « Retirer ».');
+}
+
+function tcRetirerAdresseDepart() {
+  tcDefinirAdresseDepart('');
+  tcRendreAdresseDepart();
+  showToast('🏠 Adresse de départ retirée');
 }
 
 /** Les Paramètres, sur « Mon lien visio » (depuis la fiche d'un rendez-vous ou Charly). */
