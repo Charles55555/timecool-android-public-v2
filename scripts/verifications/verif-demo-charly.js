@@ -247,7 +247,8 @@ function monde(jour) {
       charlyIA.history = []; charlyIA._historiqueCharge = true;
       hideAuthFlow();
       setTimeout(function () {
-        var R = { accueilBouton: !!document.getElementById('tcBoutonDemo') };
+        navigate('assistant'); renderCharlyChat();
+        var R = { accueilBouton: !document.getElementById('tcBoutonDemo') && (document.getElementById('tcDemoEntete173') || {}).textContent === 'Voir la démonstration' };
         var avant = tout();
         sessionStorage.setItem('tc_banc_demo', JSON.stringify(avant));
         tcOuvrirDemo().then(function () {
@@ -328,7 +329,7 @@ function monde(jour) {
     try { fs.rmSync(dossier, { recursive: true, force: true }); } catch (e) {}
     const P = (R2 && R2.phase1) || {};
     verifie('la page a été jouée puis rechargée', R2 && R2.phase === 2, JSON.stringify(R2).slice(0, 600));
-    verifie('accueil : le bouton ; démonstration : le bandeau et les cinq phrases', P.accueilBouton === true && P.bandeau === true && JSON.stringify((P.phrases || []).map((x) => x.replace(/&nbsp;| /g, ' '))) === JSON.stringify(['« Demande un rendez-vous demain à mon ami Michel »', '« Préviens Paul que j’aurai 10 minutes de retard »', '« Quand suis-je libre ce vendredi ? »', '« Trouve un rendez-vous commun avec Alice, Chloé et Virginie »', '« Je suis malade, décale ma journée de demain »']), JSON.stringify(P.phrases));
+    verifie('173 : le bouton « Voir la démonstration » en haut (plus dans l accueil) ; démonstration : le bandeau et les cinq phrases', P.accueilBouton === true && P.bandeau === true && JSON.stringify((P.phrases || []).map((x) => x.replace(/&nbsp;| /g, ' '))) === JSON.stringify(['« Demande un rendez-vous demain à mon ami Michel »', '« Préviens Paul que j’aurai 10 minutes de retard »', '« Quand suis-je libre ce vendredi ? »', '« Trouve un rendez-vous commun avec Alice, Chloé et Virginie »', '« Je suis malade, décale ma journée de demain »']), JSON.stringify(P.phrases));
     verifie('Michel : « Michel a TimeCool… », puis 16h, 17h, 18h demain ; 17h touché : « C’est calé », dans l agenda d exemple', /^Michel a TimeCool/.test(P.question || '') && JSON.stringify(P.creneaux) === '[16,17,18]' && P.cale === true && P.agenda === 1, JSON.stringify([P.question, P.creneaux, P.cale, P.agenda]));
     verifie('vendredi : ce qui est libre', P.vendredi === true);
     verifie('retard : le message part à Paul (messagerie d exemple), Paul répond tout seul', P.paul === true);

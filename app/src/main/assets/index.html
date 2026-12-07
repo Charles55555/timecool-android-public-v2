@@ -324,6 +324,16 @@ body.maj-visible .tc-deplace-barre { bottom:152px; }
 .back-btn { background:transparent; border:none; cursor:pointer; padding:4px; }
 .back-btn svg { width:22px; height:22px; fill:var(--text-sec); }
 .conv-info { flex:1; }
+/* Mission 173 : sur la page de Charly, le bouton de la démonstration garde sa place ; le titre se coupe s'il manque de place. */
+#page-assistant .conv-info { min-width:0; }
+#page-assistant .conv-info .conv-name, #page-assistant .conv-info .conv-sub { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+/* Charles, 07/12 : sur téléphone, le bouton a sa propre ligne, sous « Charly IA », en pleine largeur (libellé entier, titre et avatar visibles). */
+@media (max-width:599px) {
+  #page-assistant .conv-header { flex-wrap:wrap; row-gap:8px; }
+  #page-assistant #tcDemoEntete173 { order:10; flex-basis:100%; padding:9px 14px !important; }
+}
+/* Pendant la démonstration, sur la page de Charly : le bouton du bandeau laisse la place à celui du haut. */
+#page-assistant.tc-demo-entete173 #tcDemoBandeau button { display:none; }
 .conv-name { font-size:15px; font-weight:500; }
 .conv-sub { font-size:11px; color:var(--text-sec); }
 .conv-body { flex:1; overflow-y:auto; padding:16px; background:#f5f5f5; }
@@ -1918,6 +1928,8 @@ if (window.pdfjsLib) {
     <button class="back-btn" onclick="tcRetour()"><svg viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg></button>
     <div class="msg-avatar tc-rond-charly" style="width:36px;height:36px;font-size:18px; background:linear-gradient(135deg, var(--g-blue), var(--g-yellow));">⚡</div>
     <div class="conv-info"><div class="conv-name">Charly IA</div><div class="conv-sub" id="charlyStatus">🔒 Votre Assistant Intelligent</div></div>
+    <!-- Mission 173 : la démonstration en haut de Charly IA (tcMajDemoEntete173 pose le texte : trois états). -->
+    <button id="tcDemoEntete173" onclick="tcDemoEnteteClic173()" style="display:none; flex-shrink:0; padding:7px 14px; border-radius:18px; font-size:13px; font-weight:700; cursor:pointer; white-space:nowrap;"></button>
     <button onclick="resetCharlyChat()" id="charlyResetBtn" title="Nouvelle conversation" style="background:transparent; border:none; cursor:pointer; padding:8px; color:var(--text-sec);">
       <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46C19.54 15.03 20 13.57 20 12c0-4.42-3.58-8-8-8zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74C4.46 8.97 4 10.43 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3z"/></svg>
     </button>
@@ -14885,7 +14897,14 @@ function tcRendreAccueilCharly(m, seul) {
       return '<div class="tc-accueil-exemple" style="font-size:14px; color:var(--text-sec); line-height:1.45;">' + escapeHTML(l) + '</div>';
     }).join('')
     + '</div>';
-  if (demo.length >= 3) {
+  // Mission 173 : sur Charly IA, le bouton est en haut ; l'accueil garde son texte et dit où toucher (rien pendant la démonstration).
+  const _etat173 = (!(m && m.pro) && typeof tcDemoEtat173 === 'function') ? tcDemoEtat173() : '';
+  if (demo.length >= 3 && _etat173) {
+    const _l173 = _etat173 === 'voir' ? TC_DEMO_V_TEXTES.accueilVoir : (_etat173 === 'exemples' ? TC_DEMO_V_TEXTES.accueilExemples : '');
+    html += '<div style="margin-top:22px;">' + demo.slice(0, -1).map(ligne).join('')
+      + (_l173 ? '<div id="tcAccueilLigne173" style="margin-top:10px; font-size:14px; font-weight:700; color:var(--g-blue); line-height:1.5;">' + escapeHTML(tcDemoTexte173(_l173)) + '</div>' : '')
+      + '</div>';
+  } else if (demo.length >= 3) {
     html += '<div style="margin-top:22px;">' + demo.slice(0, -1).map(ligne).join('')
       + '<button id="tcBoutonDemo" onclick="tcDemanderAccordDemo()" style="margin-top:10px; padding:12px 22px; background:var(--g-blue); color:#fff; border:none; border-radius:22px; font-size:15px; font-weight:700; cursor:pointer; box-shadow:0 3px 10px rgba(26,115,232,0.25);">'
       + escapeHTML(demo[demo.length - 1]) + '</button></div>';
@@ -15245,10 +15264,18 @@ const TC_DEMO_V_TEXTES = {
   toutSupprimer: 'Tout supprimer',
   garder: 'Garder les exemples',
   supprime: 'C’est fait : tout est supprimé. Tes vrais contacts et tes vrais rendez-vous sont là, comme avant.',
-  garde: 'C’est gardé. Chaque contact et chaque rendez-vous d’exemple porte le mot « Exemple ». Rien ne leur est jamais envoyé.\nPour les enlever : Paramètres, puis « Supprimer les exemples ».',
+  garde: 'C’est gardé. Chaque contact et chaque rendez-vous d’exemple porte le mot « Exemple ». Rien ne leur est jamais envoyé.\nPour les enlever : touche « Supprimer les exemples ».',
   // Mission 159 : quand les horaires de la démonstration sont gardés aussi.
-  gardeHoraires159: 'C’est gardé. Chaque contact, chaque rendez-vous et chaque horaire d’exemple porte le mot « Exemple ». Rien ne leur est jamais envoyé, et tes contacts ne voient pas ces horaires : ils servent seulement à toi.\nPour les enlever : Paramètres, puis « Supprimer les exemples ».',
+  gardeHoraires159: 'C’est gardé. Chaque contact, chaque rendez-vous et chaque horaire d’exemple porte le mot « Exemple ». Rien ne leur est jamais envoyé, et tes contacts ne voient pas ces horaires : ils servent seulement à toi.\nPour les enlever : touche « Supprimer les exemples ».',
   supprimerExemples: 'Supprimer les exemples',
+  // Mission 173 : l'en-tête de Charly IA, la confirmation, et la ligne de l'accueil.
+  voirDemo: 'Voir la démonstration',
+  confirmerTitre: 'Supprimer tous les exemples ?',
+  confirmerRappel: 'Tes vrais contacts et tes vrais rendez-vous ne bougent pas.',
+  confirmerOui: 'Oui',
+  confirmerNon: 'Non',
+  accueilVoir: 'Clique ci-dessus sur le bouton « Voir la démonstration ».',
+  accueilExemples: 'Tu as gardé les exemples de la démonstration. Pour les enlever, clique ci-dessus sur le bouton « Supprimer les exemples ».',
   exemplesSupprimes: 'Les exemples sont supprimés.',
   exemple: 'Exemple',
   rienEnvoye: 'C’est un exemple : rien n’est envoyé.',
@@ -15439,16 +15466,35 @@ function tcDemoDonneesValerie() {
 }
 
 /** « Voir la démonstration » (Charly IA) : Charly demande d'abord l'accord. Charly Pro IA : la démonstration du dentiste, comme avant. */
+var _tcAccordEnCours173 = false;
 async function tcDemanderAccordDemo() {
   if (typeof tcDemoActive === 'function' && tcDemoActive()) return;
   if (typeof tcCharlyVariante !== 'undefined' && tcCharlyVariante === 'pro') return tcOuvrirDemo();
-  // Dans une autre langue, la traduction des textes peut prendre quelques secondes : le bouton le montre.
-  const bouton = document.getElementById('tcBoutonDemo');
-  if (bouton && typeof currentLanguage !== 'undefined' && currentLanguage && currentLanguage !== 'fr') { bouton.disabled = true; bouton.style.opacity = '0.6'; bouton.textContent = '⏳ ' + bouton.textContent; }
-  await tcDemoTraduire();
-  if (typeof tcDemoActive === 'function' && tcDemoActive()) return;
-  charlyIA.history.push({ role: 'assistant', content: TC_DEMO_V_TEXTES.accord, appText: true, _app: true, _demo: { accord: true } });
-  if (typeof navigate === 'function' && typeof currentPage !== 'undefined' && currentPage !== 'assistant') navigate('assistant');
+  // Mission 173 (examen) : une seule question d'accord. Pendant la traduction, les autres touchers ne font rien ; la question
+  // sans réponse encore en dernier n'est pas reposée (deux touchers rapides, en français aussi). Plus haut dans la conversation,
+  // elle perd ses boutons et la question revient en bas.
+  if (_tcAccordEnCours173) return;
+  const _der173 = charlyIA.history[charlyIA.history.length - 1];
+  if (_der173 && _der173._demo && _der173._demo.accord && !_der173._demo.repondu) {
+    if (typeof navigate === 'function' && typeof currentPage !== 'undefined' && currentPage !== 'assistant') navigate('assistant');
+    renderCharlyChat();
+    return;
+  }
+  _tcAccordEnCours173 = true;
+  try {
+    // Dans une autre langue, la traduction des textes peut prendre quelques secondes : le bouton le montre (celui du haut depuis la 173).
+    const bouton = document.getElementById('tcBoutonDemo');
+    if (bouton && typeof currentLanguage !== 'undefined' && currentLanguage && currentLanguage !== 'fr') { bouton.disabled = true; bouton.style.opacity = '0.6'; bouton.textContent = '⏳ ' + bouton.textContent; }
+    if (typeof tcMajDemoEntete173 === 'function') tcMajDemoEntete173();
+    await tcDemoTraduire();
+    if (typeof tcDemoActive === 'function' && tcDemoActive()) return;
+    charlyIA.history.forEach(function (x) { if (x && x._demo && x._demo.accord && !x._demo.repondu) x._demo.repondu = true; });
+    charlyIA.history.push({ role: 'assistant', content: TC_DEMO_V_TEXTES.accord, appText: true, _app: true, _demo: { accord: true } });
+    if (typeof navigate === 'function' && typeof currentPage !== 'undefined' && currentPage !== 'assistant') navigate('assistant');
+  } finally {
+    _tcAccordEnCours173 = false;
+    if (typeof tcMajDemoEntete173 === 'function') tcMajDemoEntete173();
+  }
   renderCharlyChat();
 }
 
@@ -15503,6 +15549,83 @@ function tcExemplesGardes() {
   let p = 0;
   try { const ex = JSON.parse(localStorage.getItem(TC_DISPO_EXEMPLES_KEY159) || 'null') || {}; Object.keys(ex).forEach(function (k) { if (Array.isArray(ex[k])) p += ex[k].length; }); } catch (err) {}
   return { contacts: c, events: e, plages: p, total: c + e + p };
+}
+
+/* Mission 173 (Charles, 07/12) : la démonstration se lance, s'arrête et s'efface depuis l'en-tête de Charly IA, en trois états :
+   « Voir la démonstration » (rien d'exemple), « Stopper la démo » (pendant), « Supprimer les exemples » (exemples gardés, avec
+   une confirmation). Le bouton bleu quitte l'accueil, qui garde tout son texte et dit où toucher. Charly Pro IA ne change pas. */
+function tcDemoEtat173() {
+  if (typeof tcAccueilEstPro === 'function' && tcAccueilEstPro()) return '';
+  // Pendant la démonstration de Valérie (celle du bouton) : « Stopper la démo » en haut. L'ancienne démonstration (107, ouverte
+  // seulement par les vérifications) garde son bandeau et son « Quitter », sans bouton en haut.
+  if (typeof tcDemoActive === 'function' && tcDemoActive()) return (typeof _tcDemo !== 'undefined' && _tcDemo && _tcDemo.valerie) ? 'demo' : '';
+  if (tcExemplesGardes().total) return 'exemples';
+  return 'voir';
+}
+function tcMajDemoEntete173() {
+  const b = document.getElementById('tcDemoEntete173');
+  if (!b) return;
+  const etat = tcDemoEtat173();
+  // Pendant la démonstration, un seul « Stopper la démo » sur cette page : celui du haut (le bandeau dit seulement « Démonstration »).
+  const pg = document.getElementById('page-assistant');
+  if (pg) pg.classList.toggle('tc-demo-entete173', etat === 'demo');
+  if (!etat) { b.style.display = 'none'; return; }
+  const T = TC_DEMO_V_TEXTES;
+  const texte = etat === 'demo' ? T.stopper : (etat === 'exemples' ? T.supprimerExemples : T.voirDemo);
+  // Pendant la traduction des textes de la démonstration (une autre langue) : grisé, avec ⏳, comme l'ancien bouton.
+  const _attente = etat === 'voir' && typeof _tcAccordEnCours173 !== 'undefined' && _tcAccordEnCours173 && typeof currentLanguage !== 'undefined' && currentLanguage && currentLanguage !== 'fr';
+  b.textContent = (_attente ? '⏳ ' : '') + (etat === 'exemples' ? '🗑️ ' : '') + tcDemoTexte173(texte);
+  b.disabled = _attente;
+  b.style.opacity = _attente ? '0.6' : '';
+  b.dataset.etat = etat;
+  b.style.display = '';
+  b.style.background = etat === 'voir' ? 'var(--g-blue)' : '#fff';
+  b.style.color = etat === 'voir' ? '#fff' : (etat === 'exemples' ? 'var(--g-red)' : 'var(--g-blue)');
+  b.style.border = etat === 'voir' ? '1.5px solid var(--g-blue)' : (etat === 'exemples' ? '1.5px solid #f5b8b3' : '1.5px solid var(--g-blue)');
+}
+function tcDemoEnteteClic173() {
+  const etat = tcDemoEtat173();
+  if (etat === 'voir') return tcDemanderAccordDemo();
+  if (etat === 'demo') return tcDemanderStopDemo();
+  if (etat === 'exemples') return tcConfirmerSuppressionExemples173();
+}
+/** Un texte de la mission 173 dans la langue de l'appli : traduit une fois (cache), puis l'écran est redessiné. */
+let _tcTrad173 = {};
+function tcDemoTexte173(fr) {
+  const l = (typeof currentLanguage !== 'undefined') ? currentLanguage : 'fr';
+  const t = tcDemoTexte(fr);
+  if (!l || l === 'fr' || t !== fr || typeof translateText !== 'function' || _tcTrad173[l + ':' + fr]) return t;
+  _tcTrad173[l + ':' + fr] = 1;
+  Promise.resolve(translateText(fr, l)).then(function () {
+    if (typeof currentPage !== 'undefined' && currentPage === 'assistant' && typeof renderCharlyChat === 'function') renderCharlyChat();
+  }).catch(function () {});
+  return t;
+}
+/** « Supprimer tous les exemples ? » Oui · Non. Oui : la même suppression que le bouton de Paramètres. */
+async function tcConfirmerSuppressionExemples173() {
+  if (document.getElementById('tcConfirmExemples173')) return;
+  const T = TC_DEMO_V_TEXTES;
+  // Dans une autre langue : la question arrive traduite (3 secondes au plus, sinon en français, comme le reste de la démonstration).
+  const l = (typeof currentLanguage !== 'undefined') ? currentLanguage : 'fr';
+  if (l && l !== 'fr' && typeof translateText === 'function') {
+    try { await Promise.race([Promise.all([T.confirmerTitre, T.confirmerRappel, T.confirmerOui, T.confirmerNon].map(function (x) { return translateText(x, l); })), new Promise(function (r) { setTimeout(r, 3000); })]); } catch (e) {}
+    if (document.getElementById('tcConfirmExemples173')) return;
+  }
+  const f = document.createElement('div');
+  f.id = 'tcConfirmExemples173';
+  f.style.cssText = 'position:fixed; inset:0; z-index:10000; background:rgba(0,0,0,0.35); display:flex; align-items:center; justify-content:center; padding:16px; box-sizing:border-box;';
+  f.innerHTML = '<div role="dialog" aria-modal="true" style="background:#fff; border-radius:16px; padding:20px 18px 16px; width:100%; max-width:340px; box-sizing:border-box; text-align:center; box-shadow:0 8px 30px rgba(0,0,0,0.2);">'
+    + '<div style="font-size:16px; font-weight:700; color:var(--text); margin-bottom:6px;">' + escapeHTML(tcDemoTexte173(T.confirmerTitre)) + '</div>'
+    + '<div style="font-size:13px; color:var(--text-sec); line-height:1.45; margin-bottom:16px;">' + escapeHTML(tcDemoTexte173(T.confirmerRappel)) + '</div>'
+    + '<div style="display:flex; gap:10px;">'
+    + '<button id="tcConfirmExemples173Non" style="flex:1; padding:11px; background:#fff; color:var(--g-blue); border:1.5px solid var(--g-blue); border-radius:14px; font-size:14px; font-weight:700; cursor:pointer;">' + escapeHTML(tcDemoTexte173(T.confirmerNon)) + '</button>'
+    + '<button id="tcConfirmExemples173Oui" style="flex:1; padding:11px; background:var(--g-red); color:#fff; border:1.5px solid var(--g-red); border-radius:14px; font-size:14px; font-weight:700; cursor:pointer;">' + escapeHTML(tcDemoTexte173(T.confirmerOui)) + '</button>'
+    + '</div></div>';
+  const fermer = function () { f.remove(); };
+  f.addEventListener('click', function (e) { if (e.target === f) fermer(); });
+  document.body.appendChild(f);
+  document.getElementById('tcConfirmExemples173Non').onclick = fermer;
+  document.getElementById('tcConfirmExemples173Oui').onclick = async function () { fermer(); await tcSupprimerExemples(); tcMajDemoEntete173(); };
 }
 
 /** « Supprimer les exemples » : les contacts et les rendez-vous d'exemple gardés quittent l'appareil ; le reste ne bouge pas. */
@@ -16653,6 +16776,7 @@ async function tcFinEtapes() {
 function renderCharlyChat() {
   // A chaque affichage, les cent derniers messages sont enregistres :
   // tout ce qui change la conversation finit par un affichage.
+  if (typeof tcMajDemoEntete173 === 'function') tcMajDemoEntete173();
   if (typeof tcPoserLieu118 === 'function') tcPoserLieu118();
   tcChargerHistoriqueCharly();
   // Missions 106 et 107 : une conversation qui n'a qu'un accueil d'avant (d'une ligne, ou celui de la 106) reçoit le nouveau.

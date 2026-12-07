@@ -19,7 +19,15 @@ async function appel(methode, chemin, corps, jeton) {
 (async () => {
   const stamp = Date.now();
   const identite = { email: 'sonde.jetable' + stamp + '@exemple-timecool.fr', telephone: '+3363998' + String(stamp).slice(-4), mot_de_passe: 'MotDePasseDeTest2026!', prenom: 'Jetable', nom: 'Verif', ville: 'Lyon', code_postal: '69001' };
-  const a = await appel('POST', '/inscription', identite);
+  // Chef, 07/12 : « numero_deja_inscrit » au premier passage de verifier.sh. Le numéro tiré peut appartenir à un compte gardé
+  // (vidéo, « Réunion ») ou à une autre suite au même moment : un autre numéro (cinq essais), et le journal dit chaque numéro tiré.
+  let a = null;
+  for (let essai = 1; essai <= 5; essai++) {
+    if (essai > 1) identite.telephone = '+3363998' + String(Math.floor(Math.random() * 10000)).padStart(4, '0');
+    console.log('  numéro tiré : ' + identite.telephone + (essai > 1 ? ' (essai ' + essai + ', le précédent était pris)' : ''));
+    a = await appel('POST', '/inscription', identite);
+    if (!(a.d && a.d.erreur === 'numero_deja_inscrit')) break;
+  }
   verifie('compte créé', a.code === 200 || a.code === 201, JSON.stringify(a.d));
   const jeton = a.d.session.jeton;
 

@@ -4563,3 +4563,9 @@ Charles, 06/12 : pour présenter TimeCool aux entreprises, un dirigeant doit pou
 - Cause : detecterDemandeCreneau (« chercher … rendez-vous » à moins de 40 lettres). Déjà présent à a2396e8 (157) ; l'expression date du 24/09 (5601caa).
 - Correctif : provenance (tcEnvoyerDepuisBouton → tcParcoursVersModele, sans détecteur, première réponse sans carte) + « chercher » resserré.
 - Vérifié : verif-parcours-boutons (25, rouge sur 5afafa1), verif-phrases-charles (1049 essais, 8 phrases ajoutées, rouge sur 5afafa1).
+
+## 07/12/2026 — Mission 173 : la démonstration dans l'en-tête de Charly IA (session Codeur)
+- Un bouton en haut de Charly IA, trois états : « Voir la démonstration », « Stopper la démo », « Supprimer les exemples » (avec « Supprimer tous les exemples ? » Non / Oui). Le bouton bleu quitte l'accueil, qui dit « Clique ci-dessus… ».
+- Choix de Charles (07/12) : téléphone = bouton sur sa propre ligne sous le titre ; pendant la démo, un seul « Stopper la démo » (le bandeau dit « Démonstration ») ; textes tels quels. Charly Pro IA inchangé.
+- Vérifié : verif-demo-entete173 (39, rouge sur f65e1e5 ; les 4 de l'examen — une seule question d'accord, bouton grisé ⏳, question reposée en bas si elle est plus haut — rouges sur les versions précédentes), 390 / 320 / 768 / 1280, une autre langue ; verif-demo-charly et verif-demo-valerie passent par le bouton du haut.
+- verif-comptes-jetables-e2e : un autre numéro si « numero_deja_inscrit » (5 essais), numéro tiré écrit au journal ; essayé sur l'API en forçant +33639986273 (pris) : second numéro, 6 vérifications vertes.

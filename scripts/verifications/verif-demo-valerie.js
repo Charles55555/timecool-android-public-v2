@@ -46,7 +46,7 @@ async function dansLaPage(D) {
     navigate('assistant'); await attendre(400);
     R.avant = { contacts: contactsList.map((c) => c.id), dispo: localStorage.getItem('timecool_disponibilites'), validation: localStorage.getItem('tc_rdv_validation') };
     // 1. L'accord.
-    document.getElementById('tcBoutonDemo').click(); await attendre(600);
+    document.getElementById('tcDemoEntete173').click(); await attendre(600);
     R.accord = { demo: tcDemoActive(), texte: dernier(), choix: choix() };
     toucher(/Pas maintenant/); await attendre(300);
     R.plusTard = { demo: tcDemoActive(), texte: dernier(), choix: choix() };
@@ -95,7 +95,7 @@ async function dansLaPage(D) {
     R.prevenanceDemo = await tcTransmettrePrevenance(contactsList.find((c) => c.id === 'demo_v_nadia'), 'Je serai en retard', 'x');
     R.hrefDemo = location.href === avantHref;
     // 3. « Stopper la démo » → « Tout supprimer ».
-    document.querySelector('#tcDemoBandeau button').click(); await attendre(600);
+    document.getElementById('tcDemoEntete173').click(); await attendre(600);
     R.question = { page: currentPage, texte: dernier(), choix: choix() };
     toucher(/Tout supprimer/); await attendre(600);
     _dispoData = null; loadDispo();
