@@ -6968,6 +6968,7 @@ function tcMajLigneContactRdv() {
 function openEditEventModal(champ) {
   const e = currentEvent;
   if (!e) return;
+  { const _p178 = document.getElementById('emPrevenirRow'); if (_p178) _p178.innerHTML = ''; }   // mission 178 : « Prévenir » reste sur la fiche
   if ((typeof tcEstGoogle171b === 'function' && tcEstGoogle171b(e))) { showToast(TC_GOOGLE_SEUL171B); return; }   // mission 171b
   // Le type affiche : l actuel tel quel (un ancien identifiant est ramene a sa forme actuelle, un inconnu est montre
   // comme « type actuel : … »), « Personnel » si vide ; il n est reecrit que si l utilisateur le change (chef, 12/10).
@@ -17695,8 +17696,24 @@ function tcBouton134(cle) {
 
 /** Une ligne de la conversation : le message (plié tant qu'il n'est pas déplié), « Voir dans mon agenda », « Voir le détail ». */
 function tcLigne134(m) {
-  return renderChatMessage(tcVue134(m)) + (typeof tcSousVoir111 === 'function' ? tcSousVoir111(m) : '') + tcBoutonDetail134(m)
-    + (typeof tcBoutonsEnvoi176 === 'function' ? tcBoutonsEnvoi176(m) : '');
+  const _b176 = typeof tcBoutonsEnvoi176 === 'function' ? tcBoutonsEnvoi176(m) : '';
+  const _vue = tcVue134(m);
+  // Mission 178 : les boutons « Oui, envoie » / « Non » sont là : pas de « Réponds « oui » ou « non » ».
+  const _v178 = _b176 && typeof tcSansReponds178 === 'function' ? Object.assign({}, _vue, { content: tcSansReponds178(_vue.content) }) : _vue;
+  return renderChatMessage(_v178) + (typeof tcSousVoir111 === 'function' ? tcSousVoir111(m) : '') + tcBoutonDetail134(m)
+    + _b176;
+}
+
+/** Mission 178 : « Réponds « oui » ou « non » » n'a pas lieu d'être quand les boutons sont là (règle d'or 3) : retiré du texte montré. */
+const TC_REPONDS178 = /(?:\s|<br\s*\/?>)*Réponds\s«\s?oui\s?»\sou\s«\s?non\s?»\s?\.?/g;
+function tcSansReponds178(t) {
+  return String(t == null ? '' : t).replace(TC_REPONDS178, '');
+}
+/** La même chose dans un élément déjà dessiné (les boutons ajoutés après coup) : seulement ses textes. */
+function tcRetirerReponds178(el) {
+  if (!el || typeof document === 'undefined' || !document.createTreeWalker) return;
+  const w = document.createTreeWalker(el, 4);
+  for (let n = w.nextNode(); n; n = w.nextNode()) { if (/Réponds/.test(n.nodeValue)) n.nodeValue = tcSansReponds178(n.nodeValue); }
 }
 
 /** Mission 176 : « J'envoie ? » : deux boutons, comme ailleurs (« Oui, envoie » / « Non ») ; répondre au clavier marche toujours. */
@@ -22148,6 +22165,7 @@ async function tcGererSuppressionRdv(text) {
         <button onclick="tcAnnulerSuppressionRdv()" style="flex:1; min-width:80px; padding:10px; background:#f1f3f4; color:var(--text); border:1.5px solid var(--border); border-radius:10px; font-size:12px; font-weight:600; cursor:pointer;">❌ Non</button>
       `;
       lastMsg.appendChild(actionsDiv);
+      if (typeof tcRetirerReponds178 === 'function') tcRetirerReponds178(lastMsg);   // mission 178
     }, 100);
     tcDefinirStatutCharly('🔒 Votre Assistant Intelligent', false);
     return;
@@ -22703,7 +22721,7 @@ function tcRendreBoutonsEnvoi(m) {
       + '; color:' + (i === 0 ? '#1a56b8' : 'var(--text)') + '; border:1.5px solid ' + (i === 0 ? '#c8d7ee' : 'var(--border)')
       + '; border-radius:10px; font-size:13px; font-weight:600; cursor:pointer; text-align:left;">' + escapeHTMLSafe(x[1]) + '</button>';
   }).join('');
-  return tcBulleCharly(escapeHTMLSafe(m.content).replace(/\n/g, '<br>')
+  return tcBulleCharly(escapeHTMLSafe(boutons && typeof tcSansReponds178 === 'function' ? tcSansReponds178(m.content) : m.content).replace(/\n/g, '<br>')   // mission 178
     + (boutons ? '<div style="display:flex; flex-direction:column; gap:6px; margin-top:8px;">' + boutons + '</div>' : ''));
 }
 
@@ -35094,7 +35112,7 @@ function tcRendreQuestionnaire(m) {
     ? '<button ' + (actif && q.selection.length >= (q.min || 1) ? '' : 'disabled ') + 'onclick="tcQuestionnaireValider(\'' + q.id + '\')" style="padding:11px 12px; background:#e6f4ea; color:var(--g-green); border:1.5px solid #b9e1c4; border-radius:10px; font-size:13px; font-weight:600; cursor:pointer; text-align:left;'
       + (actif && q.selection.length >= (q.min || 1) ? '' : ' opacity:0.55;') + '">✔️ C’est tout</button>'
     : '';
-  return tcBulleCharly(escapeHTMLSafe(q.question).replace(/\n/g, '<br>')
+  return tcBulleCharly(escapeHTMLSafe(actif && typeof tcSansReponds178 === 'function' ? tcSansReponds178(q.question) : q.question).replace(/\n/g, '<br>')   // mission 178
     + (m._plie134 && !m._plie134.ouvert && typeof tcBouton134 === 'function' ? '<div style="margin-top:8px;">' + tcBouton134(m._plie134.cle) + '</div>' : '')   // mission 134
     + '<div style="display:flex; flex-direction:column; gap:6px; margin-top:8px;">' + boutons + voir165 + valider + '</div>');
 }

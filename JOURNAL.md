@@ -4860,3 +4860,13 @@ Charles, 06/12 : pour présenter TimeCool aux entreprises, un dirigeant doit pou
 - Les autres fenêtres de l'agenda n'ont pas de doublon : « Nouveau » (Annuler / Enregistrer en haut), groupes, fiche client, panneau du mois.
 - verif-google-lecture171b suit : la fiche d'un rendez-vous TimeCool garde Modifier et Supprimer, « Fermer » est en haut.
 - Vérifié : verif-fermer177, 7 vérifications dans Chrome (boutons visibles comptés). 5 sont rouges sur la page d'avant.
+
+## 08/12/2026 — Mission 178 : pas de « Réponds « oui » ou « non » » quand les boutons sont là (session Codeur)
+- Chef, 08/12 (règle d'or 3) : quand des boutons qui répondent à la question sont à l'écran, la phrase « Réponds « oui » ou « non » » ne s'affiche pas. Le texte gardé dans la conversation ne change pas, seul le dessin la retire.
+- Où :
+  - la suppression : la phrase part quand ses boutons arrivent ; redessinée sans eux, la carte la retrouve et on répond au clavier ;
+  - « J'envoie ? » (mission 176), la carte des créneaux et le questionnaire : sans la phrase tant que leurs boutons sont là.
+- Une question sans boutons garde la phrase.
+- Répondre au clavier marche toujours.
+- Remarque de l'examen 177 (chef) : en modification d'un rendez-vous, la ligne « Prévenir — retard, annulation, décalage » ne s'affiche pas ; elle revient sur la fiche.
+- Vérifié : verif-reponds178, 9 vérifications dans Chrome. 5 sont rouges sur la page d'avant.
