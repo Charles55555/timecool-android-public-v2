@@ -4848,3 +4848,15 @@ Charles, 06/12 : pour présenter TimeCool aux entreprises, un dirigeant doit pou
   - les textes de Charly sur Google Agenda (prompt, réponse « lire mon google agenda ») expliquent la case.
 - verif-google-revue suit la nouvelle vérité : Charly lit Google si la case est cochée, au lieu de « il ne lit pas Google ».
 - Vérifié : verif-google-lecture171b, 42 vérifications : l'API sous PHP (faux Google, fausse base) et la page dans Chrome. 33 sont rouges sur la version d'avant (sur 34).
+
+## 08/12/2026 — Mission 177 : un seul « Fermer » dans la fenêtre d'un rendez-vous (session Codeur)
+- Chef, 08/12 (règle d'or 3) : une action, un seul bouton. La fenêtre d'un rendez-vous a déjà « Fermer » en haut ; le bouton du bas, qui fait la même chose, est retiré.
+- Les quatre états de cette fenêtre ont été vérifiés :
+  - la fiche : il reste « Modifier » et « Supprimer » en bas ;
+  - la modification : le bouton du haut s'appelle « Annuler » (il ferme sans enregistrer), le « Annuler » du bas est retiré, « Enregistrer » reste ;
+  - « RDV disponible » (mission 133) : « Ajouter un rendez-vous » reste ;
+  - « Prendre RDV » chez un pro : il ne reste rien en bas.
+- tcBoutonHautFiche177 remet « Fermer » en haut à chaque ouverture.
+- Les autres fenêtres de l'agenda n'ont pas de doublon : « Nouveau » (Annuler / Enregistrer en haut), groupes, fiche client, panneau du mois.
+- verif-google-lecture171b suit : la fiche d'un rendez-vous TimeCool garde Modifier et Supprimer, « Fermer » est en haut.
+- Vérifié : verif-fermer177, 7 vérifications dans Chrome (boutons visibles comptés). 5 sont rouges sur la page d'avant.

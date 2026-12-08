@@ -234,7 +234,7 @@ const ATT = (ms) => ' await new Promise(function (r) { setTimeout(r, ' + ms + ')
   const SEUL = 'Ce rendez-vous vient de Google Agenda : change-le dans Google Agenda.';
   verifie('la fiche : « · Google » dans le titre, la phrase qui dit où le changer, un seul « Fermer » (celui du haut), ni Prévenir, ni crayon, ni « Ajouter un lieu », ni documents', /· Google$/.test(f.titre || '') && j(f.boutons) === j([]) && f.fermer === 1 && f.documents === false && (f.texte || '').indexOf(SEUL) > -1 && !(f.prevenir || '').trim() && f.crayons === 0 && f.ajouter === false, j(f));
   verifie('« Modifier » et « Supprimer » appelés quand même : refusés, avec la phrase ; le rendez-vous reste', j(f.toasts) === j([SEUL, SEUL]) && f.reste === true, j(f));
-  verifie('la fiche d’un rendez-vous TimeCool ne change pas (Fermer, Modifier, Supprimer)', f.autres && f.autres.length === 3 && /Modifier/.test(f.autres[1]) && /Supprimer/.test(f.autres[2]), j(f.autres));
+  verifie('la fiche d’un rendez-vous TimeCool garde Modifier et Supprimer (« Fermer » est en haut, mission 177)', f.autres && f.autres.length === 2 && /Modifier/.test(f.autres[0]) && /Supprimer/.test(f.autres[1]), j(f.autres));
   const c = R.charly || {};
   verifie('Charly supprime « Dentiste » mais laisse « Réunion Google », et le dit', j(c.apresSupp) === j([GG]) && (c.msgSupp || []).some((m) => m === '« Réunion Google » vient de Google Agenda : je n’y touche pas. Pour le supprimer : dans Google Agenda.'), j(c));
   verifie('Charly ne déplace pas « Réunion Google », et le dit', j(c.gPlace) === j(['2026-12-08', 15]) && j(c.msgDep) === j(['« Réunion Google » vient de Google Agenda : je n’y touche pas. Pour le déplacer : dans Google Agenda.']), j(c));
