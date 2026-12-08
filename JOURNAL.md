@@ -4767,3 +4767,30 @@ Charles, 06/12 : pour présenter TimeCool aux entreprises, un dirigeant doit pou
 - Android (MainActivity, envoyerContactsALaPage) : une passe sur ContactsContract.Data (Event.TYPE_BIRTHDAY) envoie « anniversaire » avec chaque fiche. La permission READ_CONTACTS ne change pas.
 - Vérifié : verif-anniv169, 18 vérifications dans Chrome (mardi 8/12). 17 sont rouges sur la page d'avant.
 - Pas vérifié : la compilation Android (faite par GitHub à la publication) et un vrai carnet de téléphone.
+
+## 08/12/2026 — Mission 170 : Charly gère les tâches (session Codeur)
+- Charles, 06/12 ; chef, 08/12. Un détecteur local tcDetecterTache170 passe avant l'aide, le classement et la table « Pas encore ». Avant, « courses » et « payer » y donnaient « Pas encore ». Le modèle et son texte ne changent pas.
+- Créer, sur des mots clairs :
+  - les phrases : « ajoute/crée/note/mets une tâche … », « nouvelle tâche … », « mets dans mes tâches … », « ajoute X à mes tâches », « tâche : … », « à faire : … » ;
+  - la date est lue en tête (« pour demain : appeler Paul ») ou en fin de phrase ;
+  - réponse : « C'est noté dans tes tâches : « X », pour vendredi 11 décembre. Pour l'enlever : « supprime la tâche X » ou touche Annuler. », puis un bandeau de 8 s avec « Annuler ».
+- Les dates (chef) :
+  - la même fonction que les rappels (tcDateDemandee) : « mardi » dit un mardi donne aujourd'hui, comme les rappels ;
+  - la date est toujours écrite en entier, avec l'année si ce n'est pas l'année en cours ;
+  - une date impossible passe par la règle des dates (mission 154).
+- Cocher et supprimer :
+  - « coche la tâche X », « la tâche X est faite », et « supprime la tâche X » (même recherche) ;
+  - « X, c'est fait » seulement si une tâche non cochée répond à X ;
+  - avec plusieurs tâches, une liste numérotée, puis « Laquelle ? Écris son numéro ou son nom. ».
+  - Les phrases de retour : « Pour la remettre : décoche-la dans Tâches, ou touche Annuler. » et « Pour la remettre : touche Annuler. ».
+- Après « Quelle tâche j'ajoute ? » et « Laquelle ? », la réponse suivante revient au détecteur (_tcAttente170), jamais au modèle (chef).
+  - Une autre demande (question, salutation, « oui », rendez-vous, agenda, rappel) : « D'accord, je laisse la tâche de côté. », sous la bulle, puis son chemin habituel (chef).
+  - « non » ou « annule » seuls : cette phrase seulement. La question n'est jamais reposée deux fois.
+  - Une réponse qui commence par un infinitif (« acheter des fleurs pour la réunion de jeudi ») est une tâche, même avec « réunion », « rendez-vous » ou une heure (chef) ; « merci », « ok », « bonjour » en tête font sortir, quelle que soit la longueur ; « le dernier » choisit la dernière de la liste.
+- Après « Annuler », Charly le dit aussi dans la conversation.
+- Lister :
+  - « mes tâches », « quelles sont mes tâches » : celles en retard d'abord, celles sans date en dernier, puis « Pour en cocher une : « coche la tâche … » » ;
+  - « mes tâches pour demain », « mes tâches de vendredi » : les tâches de ce jour (avant, un rendez-vous « tâches » était proposé).
+- « Qu'ai-je à faire aujourd'hui ? » (avec « à faire » ou « tâches ») : la même réponse d'agenda, puis en dernier « Tes tâches pour aujourd'hui (N) ». Sans « à faire », rien ne change.
+- Les rappels ne changent pas : « rappelle-moi de… » reste un rendez-vous « Rappel : … ».
+- Vérifié : verif-taches170, 47 vérifications dans Chrome (mardi 8/12, 10h, modèle compté : jamais appelé).

@@ -20841,6 +20841,262 @@ function tcISO(d) {
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 }
 
+/* ── Mission 170 (Charles, 06/12 ; chef, 08/12) : Charly gère les tâches ────────────────────────────────────────────
+   Créer, cocher, supprimer, lister, sur des mots clairs ; « qu'ai-je à faire aujourd'hui ? » ajoute les tâches du jour à
+   l'agenda. « X, c'est fait » ne compte que si une tâche non cochée répond à X : sinon la phrase suit son chemin d'avant.
+   Après « Quelle tâche j'ajoute ? » ou « Laquelle ? », la réponse suivante revient ici (jamais au modèle). Les dates : la
+   même fonction que les rappels (tcDateDemandee). Les rappels (« rappelle-moi de… ») ne passent jamais ici. */
+var _tcAttente170 = null;   // { type: 'creer' } ou { type: 'choix', action: 'cocher' | 'supprimer', ids: [...] }
+const TC_MOIS_RE170 = 'janvier|janv|fevrier|fevr|fev|mars|avril|avr|mai|juin|juillet|juil|aout|septembre|sept|octobre|oct|novembre|nov|decembre|dec';
+const TC_DATE_RE170 = "(?:pour |avant |d'ici |d ici |de |du )?(?:aujourd'hui|aujourd hui|ce soir|ce matin|apres[- ]demain|demain(?: matin| soir)?"
+  + '|(?:ce |le )?(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?: prochain)?'
+  + '|(?:le )?\\d{1,2}\\/\\d{1,2}(?:\\/\\d{2,4})?'
+  + '|(?:(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche) )?le \\d{1,2}(?:er)?(?: (?:' + TC_MOIS_RE170 + '))?(?: \\d{4})?'
+  + '|(?:(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche) )?\\d{1,2}(?:er)? (?:' + TC_MOIS_RE170 + ')(?: \\d{4})?)';
+function tcSimple170(s) {
+  return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[’‘´]/g, "'");
+}
+/** La date dite en fin de texte : { date: 'AAAA-MM-JJ' | null, invalide: 'le 31 novembre' | null, reste }. */
+function tcDateFin170(texte) {
+  const brut = String(texte || '').normalize('NFC').trim();
+  const s = tcSimple170(brut);
+  const m = new RegExp('(?:^|\\s)(' + TC_DATE_RE170 + ')\\s*[.!]*$').exec(s);
+  if (!m) return { date: null, invalide: null, reste: brut };
+  const debut = m.index + m[0].indexOf(m[1]);
+  const reste = brut.slice(0, debut).replace(/[\s,;:.\-–—]+$/, '').trim();
+  // La même lecture que les rappels (« rappelle-moi mardi de… ») : une seule règle pour les deux (chef).
+  const d = typeof tcDateDemandee === 'function' ? tcDateDemandee(m[1], new Date()) : null;
+  if (!d) return { date: null, invalide: null, reste: brut };
+  if (d.invalide || !d.date) return { date: null, invalide: brut.slice(debut, debut + m[1].length), reste: reste };
+  return { date: tcISO(d.date), invalide: null, reste: reste };
+}
+/** La date en tête (« pour demain : appeler Paul ») ou en fin (« appeler Paul demain »). */
+function tcDateTache170(texte) {
+  const brut = String(texte || '').normalize('NFC').trim();
+  const t = /^([^:,]{2,40}?)\s*[:,]\s*(.+)$/.exec(brut);
+  if (t) {
+    const h = tcDateFin170(t[1]);
+    if ((h.date || h.invalide) && !h.reste) return { date: h.date, invalide: h.invalide, reste: t[2] };
+  }
+  return tcDateFin170(brut);
+}
+function tcTitreTache170(t) {
+  let x = String(t || '').trim().replace(/^[:\-–—,]\s*/, '').replace(/^(?:de |d'|d’)/i, '').replace(/[\s.!?]+$/, '').trim();
+  x = x.replace(/^[«"“]\s*|\s*[»"”]$/g, '').trim();
+  return x ? x.charAt(0).toUpperCase() + x.slice(1) : '';
+}
+/** Les tâches non cochées dont le titre répond à la demande (mots de 3 lettres et plus, sans accents). */
+function tcTachesQuiRepondent170(demande, parmi) {
+  const q = tcSimple170(demande).replace(/[^a-z0-9]+/g, ' ').trim();
+  if (!q) return [];
+  const mots = q.split(' ').filter(function (m) { return m.length >= 3 && ['les', 'des', 'une', 'pour', 'avec', 'tache', 'taches'].indexOf(m) < 0; });
+  const ouvertes = (parmi || (typeof tasksList !== 'undefined' ? tasksList : [])).filter(function (t) { return t && !t.done; });
+  const cle = function (t) { return tcSimple170(t.title).replace(/[^a-z0-9]+/g, ' ').trim(); };
+  const exactes = ouvertes.filter(function (t) { return cle(t) === q; });
+  if (exactes.length) return exactes;
+  if (!mots.length) return [];
+  return ouvertes.filter(function (t) { const k = ' ' + cle(t) + ' ';
+    return mots.every(function (m) { return k.indexOf(' ' + m) > -1; }); });
+}
+/** Créer, cocher, supprimer, lister : { type, … } ; null si la phrase ne parle pas de tâche. */
+function tcDetecterTache170(text) {
+  const brut = String(text || '').normalize('NFC').trim().replace(/[’‘´]/g, "'");
+  const s = tcSimple170(brut);
+  if (/^(?:stp |svp |charly,? )?(?:rappelle|rapelle|rappel|me rappeler|fais[- ]moi penser|me faire penser)/.test(s)) return null;
+  const morceau = function (m, k) { const d = m.index + m[0].indexOf(m[k]); return brut.substr(d, m[k].length); };
+  // Lister : toutes, ou celles d'un jour (« mes tâches pour demain », « mes tâches de vendredi »).
+  if (/^(?:charly,? )?(?:(?:montre|liste|affiche|donne|dis)(?:[- ]moi)? )?(?:toutes )?(?:mes|la liste de mes|la liste des) taches\s*[?!.]*$/.test(s)
+    || /^(?:quelles? sont|c'est quoi|qu'est[- ]ce que j'ai comme|j'ai quoi comme) (?:mes )?taches\s*[?!.]*$/.test(s)) return { type: 'lister' };
+  let m = /^(?:charly,? )?(?:(?:montre|liste|affiche|donne|dis)(?:[- ]moi)? |quelles? sont |c'est quoi )?(?:toutes )?mes taches (?:pour |de |du |d'|d )?(.+?)\s*[?!.]*$/.exec(s);
+  if (m) {
+    const d = tcDateFin170(morceau(m, 1));
+    if ((d.date || d.invalide) && !d.reste) return { type: 'lister', date: d.date, invalide: d.invalide };
+  }
+  // « Ajoute une tâche » tout seul : Charly demande laquelle, et attend la réponse.
+  if (/^(?:stp |svp |charly,? )?(?:ajoute|ajouter|cree|creer|note|noter|mets|mettre)(?:[- ]moi)? (?:une |la )?(?:nouvelle )?tache\s*[.!?]*$/.test(s)
+    || /^(?:stp |svp |charly,? )?nouvelle tache\s*[.!?]*$/.test(s)) return { type: 'creerVide' };
+  // Créer : seulement sur des mots clairs.
+  const creer = [
+    /^(?:stp |svp |charly,? )?(?:ajoute|ajouter|cree|creer|note|noter|mets|mettre)(?:[- ]moi)? (?:une |la )?(?:nouvelle )?tache\s*(?::|,|-)?\s*(.+)$/,
+    /^(?:stp |svp |charly,? )?nouvelle tache\s*(?::|,|-)?\s*(.+)$/,
+    /^(?:stp |svp |charly,? )?(?:ajoute|mets|note)(?:[- ]moi)? (?:dans|a) (?:mes|la liste de mes) taches\s*(?::|,|-)?\s*(.+)$/,
+    /^(?:stp |svp |charly,? )?(?:ajoute|mets|note) (.+?) (?:dans|a) (?:mes|la liste de mes) taches\s*[.!]*$/,
+    /^tache\s*:\s*(.+)$/,
+    /^a faire\s*:\s*(.+)$/
+  ];
+  for (let i = 0; i < creer.length; i++) {
+    m = creer[i].exec(s);
+    if (m) return tcTacheDepuisTexte170(morceau(m, 1));
+  }
+  // Supprimer : « supprime la tâche X » (la même recherche que cocher).
+  m = /^(?:stp |svp |charly,? )?(?:supprime|supprimer|efface|effacer|enleve|enlever|retire|retirer)(?: la| ma)? tache\s*(?::)?\s*(.+?)\s*[.!]*$/.exec(s);
+  if (m) return { type: 'supprimer', demande: morceau(m, 1), taches: tcTachesQuiRepondent170(m[1]) };
+  // Cocher, avec un verbe clair : une réponse même si rien ne correspond.
+  m = /^(?:stp |svp |charly,? )?coche(?:r|s)?(?: la| ma)?(?: tache)?\s*(?::)?\s*(.+?)\s*[.!]*$/.exec(s)
+    || /^(?:la )?tache (.+?) (?:est )?(?:faite|finie|terminee)\s*[.!]*$/.exec(s);
+  if (m) return { type: 'cocher', demande: morceau(m, 1), taches: tcTachesQuiRepondent170(m[1]) };
+  // « X, c'est fait » : seulement si une tâche non cochée répond à X (chef) ; sinon la phrase suit son chemin.
+  m = /^(.+?),?\s+c'?est fait\s*[.!]*$/.exec(s) || /^j'ai (?:fini|termine) (?:de )?(.+?)\s*[.!]*$/.exec(s);
+  if (m) {
+    const r = tcTachesQuiRepondent170(m[1]);
+    if (r.length) return { type: 'cocher', demande: morceau(m, 1), taches: r };
+  }
+  return null;
+}
+function tcTacheDepuisTexte170(texte) {
+  const d = tcDateTache170(texte);
+  if (d.invalide) return { type: 'dateImpossible', invalide: d.invalide };
+  const titre = tcTitreTache170(d.reste);
+  return titre ? { type: 'creer', titre: titre, date: d.date } : { type: 'creerVide' };
+}
+/** La réponse attendue après « Quelle tâche j'ajoute ? » ou « Laquelle ? » : toujours ici (chef). */
+function tcAttenteTache170(text) {
+  const a = _tcAttente170;
+  if (!a) return null;
+  _tcAttente170 = null;
+  const s = tcSimple170(text).trim();
+  // « non », « annule », « laisse tomber » tout seuls : la tâche est laissée de côté, rien d'autre (chef).
+  if (/^(?:non|rien|annule|laisse tomber|laisse|stop|oublie|oublie ca|non merci)\s*[.!]*$/.test(s)) return { type: 'abandon' };
+  // Un rappel reste un rappel : il suit son chemin (rendez-vous « Rappel : … »).
+  if (/^(?:stp |svp |charly,? )?(?:rappelle|rapelle|rappel|me rappeler|fais[- ]moi penser|me faire penser)/.test(s)) return { type: 'sortie' };
+  const autre = tcDetecterTache170(text);
+  if (autre) return autre;
+  // L'attente ne prend que ce qui ressemble à une réponse (examen v2) : une question, un oui, un merci, une salutation,
+  // un rendez-vous (une heure, « rdv ») ou un verbe d'agenda suivent leur chemin d'avant.
+  if (/\?\s*$/.test(s) || /^(?:qu'|que |quand|quel|quelle|est[- ]ce|comment|pourquoi|combien|ou |où )/.test(s)) return { type: 'sortie' };
+  // Oui, merci, bonjour… en tête : quelle que soit la longueur (examen v3).
+  if (/^(?:oui|ouais|ok|okay|d'accord|daccord|merci|super|parfait|genial|top|bonjour|salut|bonsoir|coucou|hello|hey)\b/.test(s)) return { type: 'sortie' };
+  // Un verbe d'agenda en tête (« déplace … », « annuler le rdv … ») : une demande d'agenda.
+  if (/^(?:deplace|decale|reporte|avance|annule|supprime|efface|enleve|retire|previens|invite|propose|cree|ajoute|mets|note|montre|affiche)(?:r|s|z)?\b/.test(s)) return { type: 'sortie' };
+  // Une réponse qui commence par un infinitif (« acheter des fleurs pour la réunion de jeudi ») est une tâche, même avec
+  // « réunion », « rendez-vous » ou une heure dedans (examen v3).
+  const infinitif = /^[a-z'-]{3,}(?:er|ir|re|oir)\b/.test(s);
+  if (!infinitif) {
+    if (/\b\d{1,2}\s?h(?:\s?\d{2})?\b|\b\d{1,2}:\d{2}\b/.test(s) || /\b(?:rdv|rendez[- ]vous|reunion)\b/.test(s)) return { type: 'sortie' };
+    if (typeof detecterConsultationAgenda === 'function' && detecterConsultationAgenda(text)) return { type: 'sortie' };
+  }
+  if (a.type === 'creer') return tcTacheDepuisTexte170(text);
+  const parmi = (typeof tasksList !== 'undefined' ? tasksList : []).filter(function (t) { return a.ids.indexOf(t.id) > -1; });
+  const rangs = ['premiere', 'deuxieme', 'troisieme', 'quatrieme', 'cinquieme', 'sixieme', 'septieme', 'huitieme', 'neuvieme', 'dixieme'];
+  const n = /^(?:la |le |numero |n )?(\d{1,2})\b/.exec(s) || /^(?:la |le )?(premiere|premier|deuxieme|second|seconde|troisieme|quatrieme|cinquieme|sixieme|septieme|huitieme|neuvieme|dixieme)\b/.exec(s);
+  let vise = null;
+  if (n) {
+    const k = /^\d/.test(n[1]) ? +n[1] : (/^premier/.test(n[1]) ? 1 : (/^second/.test(n[1]) ? 2 : rangs.indexOf(n[1]) + 1));
+    const ordre = tcTrierTaches170(parmi);
+    if (k >= 1 && k <= ordre.length) vise = [ordre[k - 1]];
+  }
+  if (!vise && /^(?:la |le )?(?:derniere|dernier)\b/.test(s)) { const ordre = tcTrierTaches170(parmi); if (ordre.length) vise = [ordre[ordre.length - 1]]; }
+  if (!vise) vise = tcTachesQuiRepondent170(text, parmi);
+  return { type: a.action, demande: String(text).trim(), taches: vise, choix: parmi };
+}
+/** La date en entier (chef) : « vendredi 11 décembre », avec l'année si ce n'est pas l'année en cours. */
+function tcDateTacheLisible170(iso) {
+  const t = tcFormaterDateHumaine(iso).toLowerCase();
+  return String(iso).slice(0, 4) === String(new Date().getFullYear()) ? t : t + ' ' + String(iso).slice(0, 4);
+}
+/** Une ligne de tâche, la date toujours en entier (chef). */
+function tcLigneTache170(t, aujourdhui) {
+  if (!t.dueDate) return t.title;
+  if (t.dueDate < aujourdhui) return t.title + ' — en retard, prévue ' + tcDateTacheLisible170(t.dueDate);
+  if (t.dueDate === aujourdhui) return t.title + ' — aujourd’hui, ' + tcDateTacheLisible170(t.dueDate);
+  return t.title + ' — ' + tcDateTacheLisible170(t.dueDate);
+}
+function tcTrierTaches170(liste) {
+  return liste.slice().sort(function (a, b) {
+    if (a.dueDate && b.dueDate) return a.dueDate < b.dueDate ? -1 : (a.dueDate > b.dueDate ? 1 : 0);
+    return a.dueDate ? -1 : (b.dueDate ? 1 : 0);
+  });
+}
+const TC_DE_COTE170 = 'D’accord, je laisse la tâche de côté.';
+const TC_SUITE_COCHER170 ='Pour en cocher une : « coche la tâche … ».';
+const TC_EXEMPLE170 = 'Par exemple : « ajoute une tâche : payer le loyer vendredi ».';
+/** Le bloc « Tes tâches pour aujourd'hui » (celles du jour et celles en retard), en dernier dans la réponse. */
+function tcBlocTachesDuJour170(aujourdhui) {
+  const l = tcTrierTaches170((typeof tasksList !== 'undefined' ? tasksList : []).filter(function (t) { return t && !t.done && t.dueDate && t.dueDate <= aujourdhui; }));
+  if (!l.length) return 'Aucune tâche pour aujourd’hui.';
+  return 'Tes tâches pour aujourd’hui (' + l.length + ') :\n' + l.map(function (t) { return '• ' + tcLigneTache170(t, aujourdhui); }).join('\n') + '\n' + TC_SUITE_COCHER170;
+}
+/** Plusieurs tâches répondent : la liste numérotée, et Charly attend le numéro ou le nom. */
+function tcChoixTaches170(action, taches, auj) {
+  const l = tcTrierTaches170(taches);
+  _tcAttente170 = { type: 'choix', action: action, ids: l.map(function (t) { return t.id; }) };
+  return 'J’ai trouvé ' + l.length + ' tâches :\n' + l.map(function (t, i) { return (i + 1) + '. ' + tcLigneTache170(t, auj); }).join('\n')
+    + '\nLaquelle ? Écris son numéro ou son nom.';
+}
+async function tcGererTache170(text, x) {
+  tcPousserMessageUtilisateur(text);
+  await new Promise(function (r) { setTimeout(r, 300); });
+  const auj = tcISO(new Date());
+  let reponse = '', barre = null;
+  const dire = function (msg) { if (typeof currentPage !== 'undefined' && currentPage === 'assistant') { charlyIA.history.push({ role: 'assistant', content: msg, nature: 'reponse', _tache170: 'annule' }); renderCharlyChat(); } showToast(msg); };
+  if (x.type === 'abandon') {
+    reponse = TC_DE_COTE170;
+  } else if (x.type === 'creerVide') {
+    _tcAttente170 = { type: 'creer' };
+    reponse = 'Quelle tâche j’ajoute ? Écris-la. ' + TC_EXEMPLE170;
+  } else if (x.type === 'dateImpossible') {
+    reponse = 'Cette date n’existe pas : « ' + x.invalide + ' ». Redis la tâche avec une autre date. ' + TC_EXEMPLE170;
+  } else if (x.type === 'creer') {
+    const t = { id: 'task_' + Date.now(), title: x.titre, dueDate: x.date || null, done: false, notes: '', agenda: false, createdAt: new Date().toISOString() };
+    tasksList.push(t);
+    saveTasks();
+    reponse = 'C’est noté dans tes tâches : « ' + t.title + ' »' + (t.dueDate ? ', pour ' + tcDateTacheLisible170(t.dueDate) : '') + '.'
+      + ' Pour l’enlever : « supprime la tâche ' + t.title + ' » ou touche Annuler.';
+    barre = { texte: '✅ Tâche ajoutée : ' + t.title + '.', annuler: function () {
+      tasksList = tasksList.filter(function (y) { return y.id !== t.id; }); saveTasks(); tcRafraichirTaches170();
+      dire('Annulé : la tâche « ' + t.title + ' » est retirée.'); } };
+  } else if (x.type === 'cocher' || x.type === 'supprimer') {
+    const verbe = x.type === 'cocher' ? 'cocher' : 'supprimer';
+    if (!x.taches.length) {
+      // La question n'est jamais reposée deux fois (chef).
+      if (x.choix && x.choix.length) reponse = 'Je ne trouve pas « ' + x.demande + ' » dans cette liste. ' + TC_DE_COTE170 + ' Pour les voir : « mes tâches ».';
+      else reponse = 'Je ne trouve pas de tâche « ' + x.demande + ' » dans tes tâches. Pour les voir : « mes tâches ».';
+    } else if (x.taches.length > 1) {
+      reponse = tcChoixTaches170(x.type, x.taches, auj);
+    } else if (x.type === 'cocher') {
+      const t = x.taches[0];
+      t.done = true; t.completedAt = new Date().toISOString(); saveTasks();
+      reponse = 'C’est fait : la tâche « ' + t.title + ' » est cochée. Pour la remettre : décoche-la dans Tâches, ou touche Annuler.';
+      barre = { texte: '✅ Tâche cochée : ' + t.title + '.', annuler: function () {
+        t.done = false; t.completedAt = null; saveTasks(); tcRafraichirTaches170();
+        dire('Annulé : la tâche « ' + t.title + ' » n’est plus cochée.'); } };
+    } else {
+      const t = x.taches[0], rang = tasksList.indexOf(t);
+      tasksList = tasksList.filter(function (y) { return y !== t; }); saveTasks();
+      reponse = 'C’est fait : la tâche « ' + t.title + ' » est supprimée. Pour la remettre : touche Annuler.';
+      barre = { texte: '🗑️ Tâche supprimée : ' + t.title + '.', annuler: function () {
+        tasksList.splice(Math.max(0, Math.min(rang, tasksList.length)), 0, t); saveTasks(); tcRafraichirTaches170();
+        dire('Annulé : la tâche « ' + t.title + ' » est revenue.'); } };
+    }
+    void verbe;
+  } else if (x.type === 'lister' && (x.date || x.invalide)) {
+    if (x.invalide) reponse = 'Cette date n’existe pas : « ' + x.invalide + ' ».';
+    else {
+      const l = tcTrierTaches170(tasksList.filter(function (t) { return t && !t.done && t.dueDate && (t.dueDate === x.date || (x.date === auj && t.dueDate < auj)); }));
+      const jour = tcDateTacheLisible170(x.date);
+      reponse = !l.length ? 'Aucune tâche pour ' + jour + '. Pour en ajouter une : « ajoute une tâche … ».'
+        : 'Pour ' + jour + ', tu as ' + (l.length === 1 ? '1 tâche' : l.length + ' tâches') + ' :\n' + l.map(function (t) { return '• ' + tcLigneTache170(t, auj); }).join('\n') + '\n' + TC_SUITE_COCHER170;
+    }
+  } else {
+    const l = tcTrierTaches170(tasksList.filter(function (t) { return t && !t.done; }));
+    if (!l.length) reponse = 'Tu n’as aucune tâche à faire. Pour en ajouter une : « ajoute une tâche … ».';
+    else {
+      const vus = l.slice(0, 10);
+      reponse = (l.length === 1 ? 'Tu as 1 tâche à faire :\n' : 'Tu as ' + l.length + ' tâches à faire :\n') + vus.map(function (t) { return '• ' + tcLigneTache170(t, auj); }).join('\n')
+        + (l.length > vus.length ? '\n… et ' + (l.length - vus.length) + ' autres, dans Tâches.' : '') + '\n' + TC_SUITE_COCHER170;
+    }
+  }
+  charlyIA.history.push({ role: 'assistant', content: reponse, nature: barre ? 'action' : (_tcAttente170 ? 'question' : 'reponse'), _tache170: x.type });
+  tcRafraichirTaches170();
+  renderCharlyChat();
+  if (barre && typeof tcBarreAnnuler169 === 'function') tcBarreAnnuler169(barre.texte, barre.annuler);
+}
+function tcRafraichirTaches170() {
+  if (typeof currentPage === 'undefined') return;
+  if (currentPage === 'tasks' && typeof renderTasks === 'function') renderTasks();
+  if (currentPage === 'calendar' && typeof render === 'function') render();
+}
+
 function tcComparerEvenements(a, b) {
   const ka = a.date + String(a.startH).padStart(2,'0') + String(a.startM).padStart(2,'0');
   const kb = b.date + String(b.startH).padStart(2,'0') + String(b.startM).padStart(2,'0');
@@ -21449,12 +21705,16 @@ async function tcGererConsultationAgenda(text, intent) {
     const _passe = finStr < tcISO(new Date());
     _tcDernierJourConsulte117 = fin ? null : new Date(debut);
     _tcConsultationRecente117 = Date.now();
+    // Mission 170 : « qu'ai-je à faire aujourd'hui ? » (« à faire », « tâches ») : les tâches du jour viennent en dernier.
+    const _taches170 = (typeof tcBlocTachesDuJour170 === 'function' && debutStr === finStr && debutStr === tcISO(new Date())
+      && /(?:^|[\s'’])(?:a|à) faire\b|t[aâ]ches?\b/i.test(text)) ? tcBlocTachesDuJour170(debutStr) : '';
     if (!matches.length) {
-      reply = _passe ? `Tu n'avais aucun rendez-vous ${_quand}.` : `Tu es libre ${_quand} ! 🎉 Tu veux qu'on planifie quelque chose ?`;
+      reply = _taches170 ? `Aucun rendez-vous ${_quand}.` : (_passe ? `Tu n'avais aucun rendez-vous ${_quand}.` : `Tu es libre ${_quand} ! 🎉 Tu veux qu'on planifie quelque chose ?`);
     } else {
       const lignes = matches.map(e => `• ${tcFormaterDateHumaine(e.date)} ${tcFormaterHeure(e)} — ${e.title}`).join('\n');
       reply = `Voici ce que tu ${_passe ? 'avais' : 'as'} ${_quand} (${matches.length}) :\n${lignes}`;
     }
+    if (_taches170) reply += '\n\n' + _taches170;
   }
 
   charlyIA.history.push({role: 'assistant', content: reply, _consulte117: true});
@@ -23216,6 +23476,17 @@ async function charlySendMessage() {
     charlyIA.history.push({role:'assistant', content:_reply});
     renderCharlyChat();
     return;
+  }
+
+  // === MISSION 170 : LES TÂCHES (« ajoute une tâche : payer le loyer vendredi », « coche la tâche loyer », « mes tâches »). Les rappels
+  // (« rappelle-moi de… ») ne passent pas ici : ils restent des rendez-vous « Rappel : … ». ===
+  if (typeof tcDetecterTache170 === 'function') {
+    // Après « Quelle tâche j'ajoute ? » ou « Laquelle ? », la réponse revient ici, jamais au modèle (chef).
+    // Une autre demande (question, salutation, rendez-vous, rappel…) : « D'accord, je laisse la tâche de côté. », puis son chemin habituel.
+    const _att170 = typeof tcAttenteTache170 === 'function' ? tcAttenteTache170(text) : null;
+    if (_att170 && _att170.type === 'sortie' && typeof tcPousserAbandon175 === 'function') tcPousserAbandon175(TC_DE_COTE170, 'reponse');
+    const _tache170 = (_att170 && _att170.type !== 'sortie' ? _att170 : null) || tcDetecterTache170(text);
+    if (_tache170) { await tcGererTache170(text, _tache170); return; }
   }
 
   // === MISSION 96 : UNE QUESTION D'AIDE (« comment changer la langue ? ») : la réponse de TC_AIDE, sans le modèle ===
