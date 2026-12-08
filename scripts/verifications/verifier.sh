@@ -224,6 +224,8 @@ lancer verif-anniv169 "$PAGE"
 lancer verif-taches170 "$PAGE"
 # Mission 170 bis (chef, 08/12) : les dates des tâches.
 lancer verif-taches170bis "$PAGE"
+# Mission 171a (chef, 08/12) : le retour de Google Agenda (faux Google, fausse base, sous PHP).
+lancer verif-google-retour171 "$PAGE" "$API"
 # Mission 163 bis (Charles, 07/12) : règles d'or sur le parcours de la carte de visite.
 lancer verif-regles163 "$PAGE"
 # Mission 155 : une création dont la page connaît le jour : sa proposition quand le modèle répond sans carte (« déjà passée »…).

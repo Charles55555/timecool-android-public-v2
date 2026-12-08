@@ -4801,3 +4801,23 @@ Charles, 06/12 : pour présenter TimeCool aux entreprises, un dirigeant doit pou
 - Une heure sans date devant reste dans le titre : « acheter du pain 10h », « réserver un restaurant 20h samedi ».
 - « payer la facture du 15 » ne change pas : « du 15 » sans mois n'est pas une date, le titre reste entier, sans date.
 - Vérifié : verif-taches170bis, 9 vérifications dans Chrome (mardi 8/12, 10h, modèle compté : jamais appelé). 4 sont rouges sur la page d'avant.
+
+## 08/12/2026 — Mission 171a : le retour de Google Agenda (session Codeur)
+- Chef, 08/12 (étude 171 validée). Un rendez-vous créé par TimeCool et recopié chez Google, puis modifié ou supprimé dans Google, revient dans TimeCool. La dernière modification gagne (décision de Charles du 30/09).
+- Règles du chef :
+  - jamais un rendez-vous sans la marque « timecool_uid » ni sans son lien (google_agenda_liens) ;
+  - un événement créé dans Google, une occurrence répétée ou la marque d'un autre rendez-vous ne sont pas touchés ;
+  - dans le doute sur une suppression, on garde le rendez-vous : s'il a été modifié dans TimeCool depuis la dernière recopie et que Google ne dit pas clairement qu'il est plus récent, il reste, et la recopie le recrée.
+  - un rendez-vous partagé avec un autre compte (tc_rdv_, tc_grp_) n'est jamais modifié ni supprimé par le retour (chef) : TimeCool le garde tel quel, l'empreinte de son lien est vidée, et la recopie remet Google d'accord avec TimeCool (PUT avec status confirmed, même s'il avait été supprimé chez Google).
+- API (backend/api/index.php) :
+  - googleAgendaRetourPlan (fonction pure) décide ;
+  - googleAgendaRdvDepuisGoogle relit l'événement : titre, lieu, note sans la ligne « 👤 Avec … », heure dans le fuseau du compte, journées entières. Le contact, la catégorie et le type restent ;
+  - googleAgendaRelire lit Google (jeton de synchronisation, 8 pages par passage, la page où l'on s'arrête est gardée et le passage suivant reprend là jusqu'au jeton, 410 = tout relire au prochain passage ; une page gardée refusée — 400 ou autre — efface le jeton de page, la relecture suivante repart du début, et c'est écrit dans le journal du serveur : aucun compte ne reste bloqué, chef) puis applique le plan avec elementsPoser. L'appli reçoit le changement à sa synchronisation ;
+  - pas de ping-pong : l'empreinte du lien devient celle du rendez-vous revenu.
+  - Le verrou est le même que la recopie.
+- Déclencheurs :
+  - à l'ouverture de l'appli : GET /sync, au plus une fois toutes les 2 minutes, après la réponse ;
+  - la tâche du serveur GET /taches/google-relire, toutes les 10 minutes, fermée depuis l'extérieur.
+- Migration 021 (rejouable) : google_agenda.sync_token, google_agenda.relu_le et google_agenda.page_token. Sans elle, l'API ne fait rien de nouveau (aucune erreur).
+- L'appli (index.html) ne change pas.
+- Vérifié : verif-google-retour171, 40 vérifications sous PHP. Elles jouent le plan sur 20 cas (dont les rendez-vous partagés), et la boucle complète avec un faux Google et une fausse base : pages, plus de 8 pages sur deux passages, jeton, 410, 500, suppression, partagé remis d'accord, page gardée refusée, cases décochées, migration absente. 37 sont rouges sur l'API d'avant. Aucun appel réel à Google.

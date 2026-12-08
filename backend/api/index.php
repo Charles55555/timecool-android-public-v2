@@ -3339,9 +3339,11 @@ function googleAgendaRecopier(int $compteId): void
             if ($r['google_id'] !== null) {
                 // PUT et non PATCH : un champ vidé dans TimeCool doit
                 // l'être aussi chez Google, pas garder l'ancienne valeur.
+                // Mission 171a : empreinte vide = Google à remettre d'accord avec TimeCool (même s'il l'a supprimé).
+                $evEnvoi = $r['empreinte'] === '' ? $ev + ['status' => 'confirmed'] : $ev;
                 [$code] = googleAppel('PUT',
                     GOOGLE_AGENDA_EVENEMENTS . '/' . rawurlencode($r['google_id']),
-                    ['jeton' => $acces, 'json' => $ev]);
+                    ['jeton' => $acces, 'json' => $evEnvoi]);
                 if ($code === 200) {
                     $googleId = $r['google_id'];
                 } elseif ($code !== 404 && $code !== 410) {
@@ -3441,6 +3443,382 @@ function googleAgendaRecopierPlusTard(int $compteId): void
             googleAgendaRecopier($compteId);
         } catch (Throwable $e) {
             error_log('google agenda : recopie interrompue, compte ' . $compteId . ' : ' . $e->getMessage());
+        }
+    });
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   MISSION 171a (chef, 08/12) : LE RETOUR DE GOOGLE AGENDA
+
+   Un rendez-vous créé par TimeCool et recopié chez Google (il porte la
+   marque privée « timecool_uid » et un lien dans google_agenda_liens),
+   puis modifié ou supprimé dans Google, revient dans TimeCool. La
+   dernière modification gagne (décision de Charles du 30/09).
+
+   Règles du chef (08/12) :
+   - une modification ou une suppression venue de Google ne touche
+     JAMAIS un rendez-vous sans la marque ni sans le lien ;
+   - en cas de doute sur une suppression, on garde le rendez-vous.
+
+   Google est relu toutes les 10 minutes (tâche du serveur,
+   GET /taches/google-relire) et à l'ouverture de l'appli (GET /sync,
+   au plus une fois toutes les 2 minutes). Le « jeton de
+   synchronisation » de Google ne rend que ce qui a changé.
+   Pas de ping-pong : l'empreinte du lien devient celle de ce qui est
+   revenu, la recopie ne le renvoie donc pas chez Google.
+   ═══════════════════════════════════════════════════════════════ */
+
+/** Relecture à l'ouverture de l'appli : au plus une fois par intervalle (secondes). */
+const GOOGLE_AGENDA_RELIRE_INTERVALLE = 120;
+
+/** Pages de Google lues au plus par passage (250 événements par page). */
+const GOOGLE_AGENDA_RELIRE_PAGES = 8;
+
+/** Secondes Unix d'une date de Google (« 2026-12-10T14:03:11.000Z »), ou null. */
+function googleAgendaInstant($texte): ?int
+{
+    if (!is_string($texte) || $texte === '') {
+        return null;
+    }
+    $t = strtotime($texte);
+    return $t === false ? null : $t;
+}
+
+/**
+ * Le rendez-vous TimeCool tel que Google le montre maintenant (fonction pure).
+ * Part du rendez-vous existant : ce que Google ne porte pas (contact, catégorie,
+ * type, rappels…) ne change pas. Null si l'événement n'a pas de date lisible.
+ */
+function googleAgendaRdvDepuisGoogle(array $rdv, array $item, string $fuseau): ?array
+{
+    $nouveau = $rdv;
+
+    $titre = trim((string) ($item['summary'] ?? ''));
+    // « Rendez-vous » est ce que la recopie écrit pour un titre vide : il le reste.
+    if ($titre !== '' && !($titre === 'Rendez-vous' && trim((string) ($rdv['title'] ?? '')) === '')) {
+        $nouveau['title'] = $titre;
+    }
+
+    $lieu = trim((string) ($item['location'] ?? ''));
+    if ($lieu !== '') {
+        $nouveau['lieu'] = $lieu;
+    } else {
+        unset($nouveau['lieu']);
+    }
+
+    // La description : « 👤 Avec … » en tête est écrite par la recopie (le contact ne change pas ici), le reste est la note.
+    $description = str_replace("\r\n", "\n", (string) ($item['description'] ?? ''));
+    $morceaux = $description === '' ? [] : explode("\n\n", $description);
+    if ($morceaux !== [] && strncmp($morceaux[0], '👤 Avec ', strlen('👤 Avec ')) === 0) {
+        array_shift($morceaux);
+    }
+    $notes = trim(implode("\n\n", $morceaux));
+    if ($notes !== '') {
+        $nouveau['notes'] = $notes;
+    } else {
+        unset($nouveau['notes']);
+    }
+
+    $debut = $item['start'] ?? [];
+    $fin = $item['end'] ?? [];
+    $motif = '/^\d{4}-\d{2}-\d{2}$/';
+    if (is_string($debut['date'] ?? null) && preg_match($motif, $debut['date'])) {
+        // Journée entière : chez Google, la fin est exclue (le lendemain du dernier jour).
+        $d = $debut['date'];
+        $f = is_string($fin['date'] ?? null) && preg_match($motif, $fin['date'])
+            ? date('Y-m-d', strtotime($fin['date'] . ' -1 day')) : $d;
+        $nouveau['date'] = $d;
+        $nouveau['allDay'] = true;
+        if ($f > $d) {
+            $nouveau['dateFin'] = $f;
+        } else {
+            unset($nouveau['dateFin']);
+        }
+        return $nouveau;
+    }
+    if (!is_string($debut['dateTime'] ?? null) || !is_string($fin['dateTime'] ?? null)) {
+        return null;
+    }
+    try {
+        $zone = new DateTimeZone($fuseau);
+        $de = (new DateTime($debut['dateTime']))->setTimezone($zone);
+        $a = (new DateTime($fin['dateTime']))->setTimezone($zone);
+    } catch (Throwable $e) {
+        return null;
+    }
+    $nouveau['date'] = $de->format('Y-m-d');
+    $nouveau['startH'] = (int) $de->format('G');
+    $nouveau['startM'] = (int) $de->format('i');
+    $nouveau['endH'] = (int) $a->format('G');
+    $nouveau['endM'] = (int) $a->format('i');
+    if ($a->format('Y-m-d') > $nouveau['date']) {
+        $nouveau['dateFin'] = $a->format('Y-m-d');
+    } else {
+        unset($nouveau['dateFin']);
+    }
+    unset($nouveau['allDay']);
+    return $nouveau;
+}
+
+/**
+ * Ce que TimeCool fait des événements relus chez Google (fonction pure, sans base ni réseau).
+ *
+ * @param array  $items    événements rendus par Google (events.list)
+ * @param array  $liens    google_id => ['uid' => …, 'empreinte' => …, 'ts' => secondes Unix de la dernière écriture du lien]
+ * @param array  $elements uid => ['rdv' => contenu décodé, 'supprime' => bool, 'ts' => secondes Unix de maj_le]
+ * @param string $fuseau   fuseau du compte
+ * @param array  $noms     uid de contact => nom (la ligne « 👤 Avec … »)
+ * @return array liste de ['uid', 'google_id', 'action' => 'maj' | 'supprimer' | 'remettre', 'rdv' (maj), 'empreinte' (maj)]
+ *               (« remettre » : TimeCool ne change pas, Google est remis d'accord par la recopie)
+ */
+function googleAgendaRetourPlan(array $items, array $liens, array $elements, string $fuseau, array $noms = []): array
+{
+    $plan = [];
+    foreach ($items as $item) {
+        $googleId = $item['id'] ?? null;
+        // Seulement ce que TimeCool a recopié lui-même : un lien existe pour cet événement.
+        if (!is_string($googleId) || !isset($liens[$googleId])) {
+            continue;
+        }
+        // Une occurrence d'un événement répété n'est jamais un rendez-vous TimeCool.
+        if (isset($item['recurringEventId']) || isset($item['recurrence'])) {
+            continue;
+        }
+        $lien = $liens[$googleId];
+        $uid = (string) $lien['uid'];
+        // Un rendez-vous partagé avec un autre compte (tc_rdv_, tc_grp_) ne change jamais d'un seul côté (examen 171a ;
+        // dans l'appli, le déplacer ouvre « Je décale ») : TimeCool le garde tel quel, et Google est remis d'accord
+        // avec TimeCool (chef) — « remettre » : la recopie le renvoie, même supprimé chez Google.
+        $partage = strncmp($uid, 'tc_rdv_', 7) === 0 || strncmp($uid, 'tc_grp_', 7) === 0;
+        $el = $elements[$uid] ?? null;
+        if ($el === null || !empty($el['supprime']) || !is_array($el['rdv'] ?? null)) {
+            continue;   // déjà parti de TimeCool : la recopie s'en occupe
+        }
+        $tsGoogle = googleAgendaInstant($item['updated'] ?? null);
+        $tsTc = isset($el['ts']) ? (int) $el['ts'] : null;
+        $tsLien = isset($lien['ts']) ? (int) $lien['ts'] : null;
+        // Modifié dans TimeCool depuis la dernière recopie (ou date inconnue) : TimeCool a peut-être le dernier mot.
+        $changeTc = $tsTc === null || $tsLien === null || $tsTc > $tsLien;
+
+        if (($item['status'] ?? '') === 'cancelled') {
+            if ($partage) {
+                $plan[] = ['uid' => $uid, 'google_id' => $googleId, 'action' => 'remettre'];
+                continue;
+            }
+            // Dans le doute, on garde : si TimeCool a changé depuis et que Google ne dit pas clairement qu'il est
+            // plus récent, le rendez-vous reste (la recopie le recrée chez Google).
+            if ($changeTc && ($tsGoogle === null || $tsTc === null || $tsGoogle <= $tsTc)) {
+                continue;
+            }
+            $plan[] = ['uid' => $uid, 'google_id' => $googleId, 'action' => 'supprimer'];
+            continue;
+        }
+
+        // Un événement confirmé doit porter la marque de CE rendez-vous.
+        if ((string) ($item['extendedProperties']['private']['timecool_uid'] ?? '') !== $uid) {
+            continue;
+        }
+        $rdv = googleAgendaRdvDepuisGoogle($el['rdv'], $item, $fuseau);
+        if ($rdv === null) {
+            continue;
+        }
+        $contact = $rdv['contact'] ?? null;
+        $ev = googleAgendaEvenement($rdv, $uid, $fuseau, is_string($contact) ? ($noms[$contact] ?? null) : null);
+        if ($ev === null) {
+            continue;
+        }
+        $empreinte = sha1(json_encode($ev, JSON_UNESCAPED_UNICODE));
+        if ($empreinte === (string) $lien['empreinte']) {
+            continue;   // rien de neuf chez Google (ou c'est ce que TimeCool vient d'envoyer)
+        }
+        if ($partage) {
+            $plan[] = ['uid' => $uid, 'google_id' => $googleId, 'action' => 'remettre'];
+            continue;
+        }
+        if ($changeTc && ($tsGoogle === null || $tsTc === null || $tsGoogle <= $tsTc)) {
+            continue;   // TimeCool a été modifié après : la dernière modification gagne, la recopie l'enverra
+        }
+        $plan[] = ['uid' => $uid, 'google_id' => $googleId, 'action' => 'maj', 'rdv' => $rdv, 'empreinte' => $empreinte];
+    }
+    return $plan;
+}
+
+/**
+ * Un passage de relecture pour un compte : ce qui a changé chez Google revient dans TimeCool (googleAgendaRetourPlan).
+ * Sans effet si le compte n'est pas relié, si « Envoyer » est décoché, ou si l'accès est en erreur.
+ */
+function googleAgendaRelire(int $compteId): void
+{
+    $l = googleAgendaLiaison($compteId);
+    if ($l === null || (int) $l['envoyer'] !== 1 || $l['erreur'] !== null
+        || !array_key_exists('sync_token', $l) || !array_key_exists('page_token', $l)) {
+        return;   // (pas de colonnes sync_token / page_token : la migration 021 n'est pas encore jouée)
+    }
+    // Le même verrou que la recopie : jamais les deux en même temps pour un compte.
+    $verrou = 'google_agenda_' . $compteId;
+    if ((int) (Db::un('SELECT GET_LOCK(?, 20) AS ok', [$verrou])['ok'] ?? 0) !== 1) {
+        return;
+    }
+    $remettre = false;
+    try {
+        Db::req('UPDATE google_agenda SET relu_le = NOW() WHERE compte_id = ?', [$compteId]);
+        $acces = googleAgendaAcces($compteId);
+        if ($acces === null) {
+            return;
+        }
+        $compte = Db::un('SELECT fuseau FROM comptes WHERE id = ?', [$compteId]);
+        $fuseau = is_string($compte['fuseau'] ?? null) && $compte['fuseau'] !== ''
+            ? $compte['fuseau'] : 'Europe/Paris';
+
+        // 1. Ce qui a changé chez Google depuis le dernier passage (tout, au premier passage). Au-delà de
+        //    GOOGLE_AGENDA_RELIRE_PAGES pages, la page où l'on s'arrête est gardée (page_token) : le passage
+        //    suivant reprend là, jusqu'au jeton de synchronisation (examen 171a).
+        $items = [];
+        $jetonSync = is_string($l['sync_token']) && $l['sync_token'] !== '' ? $l['sync_token'] : null;
+        $page = is_string($l['page_token']) && $l['page_token'] !== '' ? $l['page_token'] : null;
+        $nouveauJeton = null;
+        $pageSuivante = null;
+        for ($n = 0; $n < GOOGLE_AGENDA_RELIRE_PAGES; $n++) {
+            $q = ['maxResults' => 250, 'showDeleted' => 'true'];
+            if ($jetonSync !== null) {
+                $q['syncToken'] = $jetonSync;
+            }
+            if ($page !== null) {
+                $q['pageToken'] = $page;
+            }
+            [$code, $d] = googleAppel('GET', GOOGLE_AGENDA_EVENEMENTS . '?' . http_build_query($q), ['jeton' => $acces]);
+            if ($code === 410) {
+                // Jeton trop ancien pour Google : le prochain passage relit tout, rien n'est perdu.
+                Db::req('UPDATE google_agenda SET sync_token = NULL, page_token = NULL WHERE compte_id = ?', [$compteId]);
+                return;
+            }
+            if ($code !== 200) {
+                if ($page !== null) {
+                    // Une page refusée (400, ou tout autre code que 410) : le jeton de page est effacé, la relecture
+                    // suivante repart du début ; c'est écrit dans le journal, aucun compte ne reste bloqué sans bruit (chef).
+                    error_log('google agenda : page refusee (' . $code . '), relecture reprise du debut, compte ' . $compteId);
+                    Db::req('UPDATE google_agenda SET page_token = NULL WHERE compte_id = ?', [$compteId]);
+                    return;
+                }
+                error_log('google agenda : relecture refusee (' . $code . ') compte ' . $compteId);
+                return;
+            }
+            foreach ((array) ($d['items'] ?? []) as $it) {
+                if (is_array($it)) {
+                    $items[] = $it;
+                }
+            }
+            if (is_string($d['nextPageToken'] ?? null)) {
+                $page = $d['nextPageToken'];
+                $pageSuivante = $page;
+                continue;
+            }
+            $pageSuivante = null;
+            $nouveauJeton = is_string($d['nextSyncToken'] ?? null) ? $d['nextSyncToken'] : null;
+            break;
+        }
+
+        // 2. Les liens et les rendez-vous concernés, puis le plan.
+        $liens = [];
+        foreach (Db::tous(
+            'SELECT uid, google_id, empreinte, UNIX_TIMESTAMP(maj_le) AS ts FROM google_agenda_liens WHERE compte_id = ?',
+            [$compteId]
+        ) as $g) {
+            $liens[(string) $g['google_id']] = ['uid' => $g['uid'], 'empreinte' => $g['empreinte'], 'ts' => $g['ts'] !== null ? (int) $g['ts'] : null];
+        }
+        $vises = [];
+        foreach ($items as $it) {
+            if (is_string($it['id'] ?? null) && isset($liens[$it['id']])) {
+                $vises[] = (string) $liens[$it['id']]['uid'];
+            }
+        }
+        $elements = [];
+        $noms = [];
+        if ($vises !== []) {
+            $marques = implode(',', array_fill(0, count($vises), '?'));
+            foreach (Db::tous(
+                "SELECT uid, contenu, supprime, UNIX_TIMESTAMP(maj_le) AS ts FROM elements
+                  WHERE compte_id = ? AND type = 'rdv' AND uid IN ($marques)",
+                array_merge([$compteId], $vises)
+            ) as $e) {
+                $elements[(string) $e['uid']] = [
+                    'rdv' => json_decode((string) $e['contenu'], true),
+                    'supprime' => (int) $e['supprime'] === 1,
+                    'ts' => $e['ts'] !== null ? (int) $e['ts'] : null,
+                ];
+            }
+            foreach (Db::tous(
+                "SELECT uid, contenu FROM elements WHERE compte_id = ? AND type = 'contact' AND supprime = 0",
+                [$compteId]
+            ) as $c) {
+                $nom = json_decode((string) $c['contenu'], true)['name'] ?? null;
+                if (is_string($nom)) {
+                    $noms[$c['uid']] = $nom;
+                }
+            }
+        }
+        $plan = googleAgendaRetourPlan($items, $liens, $elements, $fuseau, $noms);
+
+        // 3. Appliquer : le rendez-vous change (ou part) dans TimeCool, l'appli le reçoit à sa prochaine synchronisation.
+        foreach ($plan as $p) {
+            if ($p['action'] === 'remettre') {
+                // Empreinte vide : la recopie renvoie la version de TimeCool chez Google (status confirmed).
+                Db::req("UPDATE google_agenda_liens SET empreinte = '' WHERE compte_id = ? AND uid = ?", [$compteId, $p['uid']]);
+                $remettre = true;
+            } elseif ($p['action'] === 'maj') {
+                elementsPoser([['compte_id' => $compteId, 'type' => 'rdv', 'uid' => $p['uid'], 'contenu' => $p['rdv']]]);
+                Db::req('UPDATE google_agenda_liens SET empreinte = ? WHERE compte_id = ? AND uid = ?',
+                    [$p['empreinte'], $compteId, $p['uid']]);
+            } else {
+                elementsPoser([['compte_id' => $compteId, 'type' => 'rdv', 'uid' => $p['uid'], 'contenu' => null]]);
+                Db::req('DELETE FROM google_agenda_liens WHERE compte_id = ? AND uid = ?', [$compteId, $p['uid']]);
+            }
+        }
+        if ($nouveauJeton !== null) {
+            Db::req('UPDATE google_agenda SET sync_token = ?, page_token = NULL WHERE compte_id = ?', [$nouveauJeton, $compteId]);
+        } elseif ($pageSuivante !== null) {
+            // Arrêté avant la fin : le passage suivant reprend à cette page (le jeton de synchronisation reste le même).
+            Db::req('UPDATE google_agenda SET page_token = ? WHERE compte_id = ?', [$pageSuivante, $compteId]);
+        }
+    } finally {
+        Db::un('SELECT RELEASE_LOCK(?)', [$verrou]);
+    }
+    // Un rendez-vous partagé changé chez Google : la recopie remet Google d'accord avec TimeCool, tout de suite.
+    if ($remettre) {
+        googleAgendaRecopier($compteId);
+    }
+}
+
+/** À l'ouverture de l'appli (GET /sync) : une relecture, au plus une fois par intervalle, une fois la réponse partie. */
+function googleAgendaRelireBientot(int $compteId): void
+{
+    try {
+        $r = Db::un(
+            'SELECT envoyer, erreur, relu_le IS NULL OR relu_le < DATE_SUB(NOW(), INTERVAL ? SECOND) AS du
+               FROM google_agenda WHERE compte_id = ?',
+            [GOOGLE_AGENDA_RELIRE_INTERVALLE, $compteId]
+        );
+    } catch (PDOException $e) {
+        return;   // migration 021 pas encore jouée
+    }
+    if ($r === null || (int) $r['envoyer'] !== 1 || $r['erreur'] !== null || (int) $r['du'] !== 1) {
+        return;
+    }
+    static $prevu = [];
+    if (isset($prevu[$compteId])) {
+        return;
+    }
+    $prevu[$compteId] = true;
+    register_shutdown_function(static function () use ($compteId): void {
+        if (function_exists('fastcgi_finish_request')) {
+            fastcgi_finish_request();
+        }
+        ignore_user_abort(true);
+        @set_time_limit(90);
+        try {
+            googleAgendaRelire($compteId);
+        } catch (Throwable $e) {
+            error_log('google agenda : relecture interrompue, compte ' . $compteId . ' : ' . $e->getMessage());
         }
     });
 }
@@ -5135,6 +5513,9 @@ switch ($route) {
             ];
         }
 
+        // Mission 171a : ce qui a changé chez Google revient (au plus une fois toutes les 2 minutes, après la réponse).
+        googleAgendaRelireBientot((int) $compte['id']);
+
         Rep::ok([
             'elements' => $elements,
             // Version atteinte par ce lot. L appareil la garde et la
@@ -6161,6 +6542,33 @@ switch ($route) {
     // lui-meme. Un secret aurait du vivre dans ce fichier, qui est
     // public.
     // ═══════════════════════════════════════════════════════════
+    // Mission 171a : la relecture de Google Agenda pour tous les comptes reliés (tâche du serveur, toutes les 10 minutes).
+    case 'GET /taches/google-relire':
+        $ip = $_SERVER['REMOTE_ADDR'] ?? '';
+        if (!in_array($ip, ['127.0.0.1', '::1', '82.165.253.73'], true)) {
+            Rep::erreur(404, 'route_inconnue', 'Route inconnue.');
+        }
+        @set_time_limit(300);
+        $relus = 0;
+        $debut = time();
+        try {
+            $comptes = Db::tous('SELECT compte_id FROM google_agenda WHERE envoyer = 1 AND erreur IS NULL ORDER BY relu_le IS NOT NULL, relu_le');
+        } catch (PDOException $e) {
+            $comptes = [];   // migration 021 pas encore jouée
+        }
+        foreach ($comptes as $c) {
+            if (time() - $debut > 240) {
+                break;   // le reste au prochain passage (les plus anciens d'abord)
+            }
+            try {
+                googleAgendaRelire((int) $c['compte_id']);
+                $relus++;
+            } catch (Throwable $e) {
+                error_log('google agenda : relecture interrompue, compte ' . (int) $c['compte_id'] . ' : ' . $e->getMessage());
+            }
+        }
+        Rep::ok(['relus' => $relus, 'comptes' => count($comptes)]);
+
     case 'GET /taches/rappels':
         $ip = $_SERVER['REMOTE_ADDR'] ?? '';
         if (!in_array($ip, ['127.0.0.1', '::1', '82.165.253.73'], true)) {
