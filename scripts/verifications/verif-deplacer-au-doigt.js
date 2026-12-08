@@ -484,7 +484,7 @@ function suite() {
   console.log(''); console.log('-- Dans la page --');
   verifie('vue Semaine : le bloc est branche avec sa colonne et ses 44/60 px par minute', /tcRendreDeplacable\(evt, e, \{ vue: 'week', pxParMin: 44\/60, colWidth: colWidth, di: di \}\);/.test(page));
   verifie('vue Jour : le bloc est branche avec ses 48/60 px par minute', /tcRendreDeplacable\(evt, e, \{ vue: 'day', pxParMin: 48\/60, colWidth: 0, di: 0 \}\);/.test(page));
-  verifie('les hauteurs utilisees sont celles du dessin (semaine 44/60, jour 48/60)', /evt\.style\.top = `\$\{sm\*\(44\/60\)\}px`/.test(page) && /evt\.style\.top = `\$\{sm\*\(48\/60\)\+8\}px`/.test(page));
+  verifie('les hauteurs utilisees sont celles du dessin (semaine 44/60, jour 48/60)', /evt\.style\.top = `\$\{sm\*\(44\/60\)\}px`/.test(page) && /evt\.style\.top = `\$\{sm\*\(48\/60\)\+_haut167\}px`/.test(page));
   verifie('le clic d\'ouverture est conserve sur chaque bloc', (page.match(/evt\.onclick = \(\) => openEventModal\(e\);/g) || []).length === 2);
   verifie('le style : bloc souleve, etiquette, barre Annuler', /\.tc-deplace \{[^}]*box-shadow/.test(page) && /\.tc-deplace-etiquette \{/.test(page) && /\.tc-deplace-barre \{/.test(page) && /\.tc-deplace-barre\.show \{ display:flex; \}/.test(page));
   verifie('la barre Annuler se leve au-dessus du bandeau de mise a jour comme le message habituel', /body\.maj-visible \.tc-deplace-barre \{ bottom:152px; \}/.test(page));

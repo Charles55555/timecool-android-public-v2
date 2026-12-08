@@ -214,6 +214,8 @@ lancer verif-demo175 "$PAGE"
 lancer verif-imprimer166 "$PAGE"
 # Mission 172 (Charles, 06/12) : « Créer mes équipes de travail ».
 lancer verif-equipes172 "$PAGE"
+# Mission 167 (Charles, 06/12) : une tâche en retard reste visible aujourd’hui.
+lancer verif-retard167 "$PAGE"
 # Mission 163 bis (Charles, 07/12) : règles d'or sur le parcours de la carte de visite.
 lancer verif-regles163 "$PAGE"
 # Mission 155 : une création dont la page connaît le jour : sa proposition quand le modèle répond sans carte (« déjà passée »…).

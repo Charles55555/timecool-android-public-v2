@@ -5407,7 +5407,7 @@ function renderWeek() {
         chip.className = 'tc-chip-evt';
         chip.style.cssText = 'font-weight:700; text-align:center; background:' + r.couleur + '; color:#fff;';
         chip.title = r.nom;
-        chip.textContent = r.nom;
+        chip.textContent = (r.enRetard ? r.emoji + ' ' : '') + r.nom;   // mission 167
         col.appendChild(chip);
         return;
       }
@@ -5515,7 +5515,27 @@ function tcBandeauRepere(r) {
     + '; border-left:3px solid ' + r.couleur + ';';
   el.innerHTML = '<span data-notranslate>' + r.emoji + '</span><span>'
     + escapeHTMLSafe(r.nom) + '</span>';
+  // Mission 167 : une tâche en retard s'ouvre d'un toucher (règle d'or 7 : « Ouvrir › » dit la suite).
+  if (r.tache) {
+    el.style.cursor = 'pointer';
+    el.innerHTML += '<span style="margin-left:auto; white-space:nowrap; font-weight:700;">Ouvrir ›</span>';
+    el.onclick = function () { tcOuvrirTache167(r.tache); };
+  }
   return el;
+}
+
+/** Mission 167 : la tâche dans Tâches (là où on la coche, la décale ou la supprime), mise en évidence. */
+function tcOuvrirTache167(id) {
+  if (typeof navigate === 'function') navigate('tasks');
+  setTimeout(function () {
+    const c = document.querySelector('#tasksContent input[onchange="toggleTask(\'' + String(id).replace(/[^\w-]/g, '') + '\')"]');
+    const carte = c ? (c.closest('[style*="border"]') || c.parentNode) : null;
+    if (!carte) return;
+    try { carte.scrollIntoView({ block: 'center' }); } catch (e) {}
+    carte.classList.add('tc-tache-ouverte167');
+    carte.style.boxShadow = '0 0 0 3px #c5221f';
+    setTimeout(function () { carte.style.boxShadow = ''; }, 2500);
+  }, 120);
 }
 
 /**
@@ -5549,6 +5569,20 @@ function tcReperesDuJour(dateStr) {
     if (!t.agenda || t.done || t.dueDate !== dateStr) return;
     l.push({ emoji: '✅', nom: t.title, couleur: '#34A853', fond: '#e8f5e9' });
   });
+  // Mission 167 (Charles, 06/12) : aujourd'hui, une tâche de l'agenda pas encore cochée dont la date est passée revient, en tête
+  // (avant les fêtes et les anniversaires : la semaine n'en montre que deux), tant qu'elle n'est pas cochée.
+  // (La date du jour calculée ici : des suites extraient cette fonction seule, sans fmt.)
+  const _n167 = new Date(), _auj167 = _n167.getFullYear() + '-' + String(_n167.getMonth() + 1).padStart(2, '0') + '-' + String(_n167.getDate()).padStart(2, '0');
+  if (dateStr === _auj167) {
+    const retard = tasksList.filter(function (t) { return t && t.agenda && !t.done && t.dueDate && t.dueDate < dateStr; })
+      .sort(function (a, b) { return a.dueDate < b.dueDate ? -1 : (a.dueDate > b.dueDate ? 1 : 0); });
+    retard.slice().reverse().forEach(function (t) {
+      const p = String(t.dueDate).split('-').map(Number), d = new Date(p[0], p[1] - 1, p[2]);
+      // L'année quand ce n'est pas l'année en cours (examen, chef : « prévue le jeudi 20 novembre 2025 »).
+      const jour = d.toLocaleDateString('fr-FR', d.getFullYear() === _n167.getFullYear() ? { weekday: 'long', day: 'numeric', month: 'long' } : { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+      l.unshift({ emoji: '⚠️', nom: t.title + ' — En retard, prévue le ' + jour, couleur: '#c5221f', fond: '#fce8e6', enRetard: true, dateOrigine: t.dueDate, tache: t.id });
+    });
+  }
   return l;
 }
 
@@ -5596,6 +5630,9 @@ function renderDay() {
     const hm = tcHeureDeLaPosition(agendaStartH + ligne, y - rect.top, rect.height);
     return { date: body._tcJourISO || fmt(viewDate), heure: hm.heure, minute: hm.minute };
   });
+  // Mission 167 : le haut de la grille (la première heure), quel que soit le nombre de bandeaux au-dessus.
+  const _ligne167 = typeof body.querySelector === 'function' ? body.querySelector('.day-hour') : null;
+  const _haut167 = _ligne167 && _ligne167.offsetParent === body ? _ligne167.offsetTop : 8;
   tcEvenementsDuJour(fmt(d), false).forEach(e => {
     const sm = (e.startH-agendaStartH)*60 + e.startM;
     const dm = (e.endH-e.startH)*60 + (e.endM-e.startM);
@@ -5603,7 +5640,7 @@ function renderDay() {
     evt.className = 'day-event';
     tcAppliquerCouleurEvenement(evt, e.cat);
     if (e._dispo133) evt.classList.add('tc-dispo133');   // mission 133
-    evt.style.top = `${sm*(48/60)+8}px`;
+    evt.style.top = `${sm*(48/60)+_haut167}px`;   // mission 167 (avant : +8)
     const hb = tcHauteurBloc('day', dm);
     if (hb.court) evt.classList.add('bloc-court');
     evt.style.height = `${hb.px}px`;
@@ -34823,7 +34860,7 @@ function tcQuestionnaireRecap(r) {
     const e = r._retardRdv, c = r._contacts[0];
     const prenoms = tcQuestionnaireNoms(r._contacts.map(function (x) { return (x && x.lastname === '' && x.name) ? x.name : String((x && x.name) || '').split(' ')[0]; }));
     // Mission 175 : « Ok, tu es en retard de 15 minutes : je préviens Emma, pour « Café avec Emma » à 16h15. Voici le message : »
-    return ['Ok, tu es en retard de ' + r.minutes + ' minute' + (Number(r.minutes) > 1 ? 's' : '') + ' : je préviens ' + prenoms + ', pour « ' + e.title + ' » à ' + tcQuestionnaireHeure(e.startH * 60 + e.startM) + '. Voici le message :',
+    return ['Ok, tu es en retard de ' + r.minutes + ' minute' + (Number(r.minutes) > 1 ? 's' : '') + ' : je préviens ' + prenoms + ', pour « ' + e.title + ' » à ' + tcQuestionnaireHeure(e.startH * 60 + e.startM).replace(/^0(\d)/, '$1') + '. Voici le message :',
       '« ' + tcQuestionnaireMessage(r, c, e, e) + ' »',
       r._contacts.length > 1 ? 'Je leur envoie ?' : 'Je lui envoie ?'].join('\n');
   }
@@ -34838,7 +34875,7 @@ function tcQuestionnaireRecap(r) {
     });
   } else if (r.action === 'retard') {
     (r._retardRdv ? [r._retardRdv] : r._rdvs).forEach(function (e) {
-      lignes.push('• « ' + e.title + ' » (' + tcQuestionnaireQuand(e.date, e) + ') : environ ' + r.minutes + ' minutes de retard, arrivée vers ' + tcQuestionnaireHeure(e.startH * 60 + e.startM + Number(r.minutes)));
+      lignes.push('• « ' + e.title + ' » (' + tcQuestionnaireQuand(e.date, e) + ') : environ ' + r.minutes + ' minutes de retard, arrivée vers ' + tcQuestionnaireHeure(e.startH * 60 + e.startM + Number(r.minutes)).replace(/^0(\d)/, '$1'));   // mission 167
     });
     (r._liste || []).forEach(function (x) { if (x.p) lignes.push('• Je décale « ' + x.ev.title + ' » au ' + tcQuestionnaireQuand(x.p.date, x.p)); });
   } else {
@@ -39200,7 +39237,8 @@ function renderTasks() {
       const y = +t.dueDate.slice(0, 4), mo = +t.dueDate.slice(5, 7), d = +t.dueDate.slice(8, 10);
       const due = new Date(y, mo - 1, d);
       const jours = Math.round((due - minuit) / 86400000);
-      const dStr = due.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'short' });
+      // Mission 167 : l'année quand ce n'est pas l'année en cours (« jeudi 20 nov. 2025 »).
+      const dStr = due.toLocaleDateString('fr-FR', due.getFullYear() === new Date().getFullYear() ? { weekday: 'long', day: 'numeric', month: 'short' } : { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' });
       if (jours < 0) { echeance = '⚠️ En retard — ' + dStr; couleur = '#ea4335'; }
       else if (jours === 0) { echeance = '🔥 Pour aujourd’hui'; couleur = '#ea4335'; }
       else if (jours === 1) { echeance = '📅 Pour demain'; couleur = '#f9ab00'; }

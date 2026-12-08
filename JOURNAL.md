@@ -4721,3 +4721,15 @@ Charles, 06/12 : pour présenter TimeCool aux entreprises, un dirigeant doit pou
   - la messagerie se redessine après une création, un renommage ou une suppression ;
   - le titre « Ajouter des membres à « … » ».
 - Vérifié : verif-equipes172 passe ses 24 vérifications. Deux suites suivent le nouveau vocabulaire : verif-groupe et verif-messagerie-recherche.
+
+## 08/12/2026 — Mission 167 : une tâche en retard reste visible aujourd'hui (session Codeur)
+- Charles, 06/12 : une tâche oubliée ne doit pas disparaître dans le passé.
+- Une tâche de l'agenda, pas encore cochée, dont la date est passée, s'affiche aussi sur aujourd'hui :
+  - dans les vues jour, semaine et mois, et sur la feuille imprimée ;
+  - en tête (la vue semaine ne montre que deux repères), en rouge, avec ⚠️ ;
+  - avec « Payer la facture — En retard, prévue le samedi 5 décembre », la plus ancienne d'abord.
+- Elle reste aussi sur son jour. Cochée, elle disparaît des deux.
+- Une tâche qui n'est pas dans l'agenda n'y entre pas (« Afficher dans mon agenda » décide toujours).
+- Le petit écart vu par la 172 est corrigé : avant 10h, la carte de retard dit « à 1h00 », comme son message (« vers 1h10 »).
+- Examen, décisions du chef : l année quand ce n est pas l année en cours (« jeudi 20 novembre 2025 »), dans le bandeau et sur la carte de Tâches ; toucher le bandeau ouvre la tâche dans Tâches (« Ouvrir › ») ; en semaine, la pastille commence par ⚠️ ; la vue Jour place les rendez-vous depuis la première heure (avant : 8 px fixes, un rendez-vous de 14h tombait vers 11h sous des bandeaux) ; « arrivée vers 1h10 » aussi dans le récapitulatif de plusieurs rendez-vous.
+- Vérifié : verif-retard167 passe ses 15 vérifications dans Chrome (mardi 8/12). 12 sont rouges sur la page d avant. verif-deplacer-au-doigt suit la nouvelle position.
