@@ -218,6 +218,8 @@ lancer verif-equipes172 "$PAGE"
 lancer verif-retard167 "$PAGE"
 # Mission 168 (Charles, 06/12) : « En faire un rendez-vous » sur une tâche.
 lancer verif-rdv168 "$PAGE"
+# Mission 169 (Charles, 06/12) : l’anniversaire sur la fiche du contact.
+lancer verif-anniv169 "$PAGE"
 # Mission 163 bis (Charles, 07/12) : règles d'or sur le parcours de la carte de visite.
 lancer verif-regles163 "$PAGE"
 # Mission 155 : une création dont la page connaît le jour : sa proposition quand le modèle répond sans carte (« déjà passée »…).

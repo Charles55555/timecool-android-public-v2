@@ -4749,3 +4749,21 @@ Charles, 06/12 : pour présenter TimeCool aux entreprises, un dirigeant doit pou
 - Chef : les notes de la tâche suivent dans « Description » ; ce champ, jamais gardé jusqu ici, est enregistré (e.notes), et la fiche du rendez-vous montre « 📝 Note ».
 - « Annuler » dans le formulaire ne change rien. « Nouveau » ordinaire reste comme avant.
 - Vérifié : verif-rdv168, 17 vérifications dans Chrome (mardi 8/12, 10h). 14 sont rouges sur la page d'avant.
+
+## 08/12/2026 — Mission 169 : l'anniversaire sur la fiche du contact (session Codeur)
+- Charles, 06/12 : l'anniversaire d'un contact se voit et se règle sur sa fiche, et vient du carnet du téléphone.
+- Il n'y a qu'une liste, celle de la page Anniversaires.
+  - Un anniversaire est relié à son contact par contactId.
+  - Un anniversaire saisi à la main, sans contactId, est retrouvé par le nom (sans accents ni majuscules). Pas de doublon.
+- La fiche du contact a une ligne « 🎂 14 mai 1985 (41 ans) ✏️ », ou « 🎂 Ajouter son anniversaire ✏️ ».
+  - ✏️ ouvre le formulaire d'anniversaire. Son titre est « Anniversaire de X ». Le prénom et le nom sont déjà écrits.
+- Chef : « 1 an » (et pas « 1 ans ») sur la fiche, la page Anniversaires et l agenda (tcAge169 pour la fiche ; la même règle écrite dans tcReperesDuJour et renderBirthdays, que des suites extraient seules) ; moins d un an : pas d âge.
+- Le message reste 8 s : « 🎂 C'est noté : X, le 2 mars. Il est aussi dans Anniversaires. » Il a un bouton « Annuler » qui remet l'anniversaire comme avant.
+- Import du téléphone (tcContactsRecus) :
+  - la date « anniversaire » du carnet crée l'anniversaire ;
+  - un anniversaire déjà saisi est gardé, et il est seulement relié ;
+  - une année inconnue (0000, 1604) est ignorée, une date impossible est refusée ;
+  - le message ajoute « , N anniversaire(s) ajouté(s) dans Anniversaires ».
+- Android (MainActivity, envoyerContactsALaPage) : une passe sur ContactsContract.Data (Event.TYPE_BIRTHDAY) envoie « anniversaire » avec chaque fiche. La permission READ_CONTACTS ne change pas.
+- Vérifié : verif-anniv169, 18 vérifications dans Chrome (mardi 8/12). 17 sont rouges sur la page d'avant.
+- Pas vérifié : la compilation Android (faite par GitHub à la publication) et un vrai carnet de téléphone.

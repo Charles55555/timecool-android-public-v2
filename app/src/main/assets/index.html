@@ -5559,7 +5559,7 @@ function tcReperesDuJour(dateStr) {
     const age = b.year ? parseInt(dateStr.slice(0, 4), 10) - b.year : null;
     l.push({
       emoji: '🎂',
-      nom: b.name + (age !== null && age > 0 ? ' (' + age + ' ans)' : ''),
+      nom: b.name + (age !== null && age > 0 ? ' (' + (age === 1 ? '1 an' : age + ' ans') + ')' : ''),   // mission 169 : « 1 an » (écrit ici : des suites extraient cette fonction seule)
       couleur: '#EA4335',
       fond: '#fce8e6'
     });
@@ -38016,7 +38016,7 @@ function tcBasculerAnniversaireAgenda(id) {
  * pre-remplit les champs. Retourne { prenom, nom, jour, mois, annee },
  * ou null si annule.
  */
-function ouvrirFormulaireAnniversaire(existant) {
+function ouvrirFormulaireAnniversaire(existant, propose169) {   // mission 169 : propose169 = { prenom, nom, titre }
   return new Promise(function (resolve) {
     const ov = document.createElement('div');
     ov.className = 'tc-mod-ov';
@@ -38095,6 +38095,12 @@ function ouvrirFormulaireAnniversaire(existant) {
       jour.value = String(parseInt(existant.date.slice(8, 10), 10));
       mois.value = String(parseInt(existant.date.slice(5, 7), 10));
       annee.value = existant.year ? String(existant.year) : '';
+    }
+    // Mission 169 : ouvert depuis une fiche contact, le prénom et le nom sont déjà là, le titre nomme la personne.
+    const _propose169 = propose169;
+    if (_propose169) {
+      if (!existant) { prenom.value = _propose169.prenom || ''; nom.value = _propose169.nom || ''; }
+      if (_propose169.titre) titre.textContent = _propose169.titre;
     }
 
     const aide = document.createElement('div');
@@ -38226,7 +38232,7 @@ function renderBirthdays() {
           <div onclick="editBirthday('${b.id}')" style="flex:1; min-width:0; cursor:pointer;">
             <div style="font-size:15px; font-weight:600; color:var(--text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHTMLSafe(b.name)}</div>
             <div style="font-size:12px; color:var(--text-sec); margin-top:2px; text-transform:capitalize;">${dateStr}</div>
-            <div style="font-size:11px; color:${couleur}; font-weight:600; margin-top:3px;">${quand}${age !== null && age > 0 ? `<span style="color:var(--text-sec); font-weight:400;"> · ${age} ans</span>` : ''}</div>
+            <div style="font-size:11px; color:${couleur}; font-weight:600; margin-top:3px;">${quand}${age !== null && age > 0 ? `<span style="color:var(--text-sec); font-weight:400;"> · ${age === 1 ? '1 an' : age + ' ans'}</span>` : ''}</div>
           </div>
           <button onclick="deleteBirthday('${b.id}')" style="padding:6px 4px; background:transparent; border:none; cursor:pointer; font-size:17px;">🗑️</button>
         </div>
@@ -40388,6 +40394,7 @@ function renderContactsListHTML(contacts) {
               ${_contactsRecents ? tcLigneAjouteLe(c) : ''}
               ${tcLigneCoordonnee(c, 'phone')}
               ${tcLigneCoordonnee(c, 'email')}
+              ${typeof tcLigneAnniversaire169 === 'function' ? tcLigneAnniversaire169(c) : ''}
             </div>
             <button onclick="toggleContactMenu(event, '${c.id}')" title="Options" style="padding:6px 8px; background:transparent; border:none; cursor:pointer; color:var(--text-sec); font-size:20px; line-height:1;">\u22EE</button>
             <div class="msg-menu" id="ctMenu_${c.id}" style="right:0; top:36px;">
@@ -45662,7 +45669,12 @@ function tcContactsRecus(json) {
     return;
   }
 
-  let ajoutes = 0, ignores = 0;
+  let ajoutes = 0, ignores = 0, anniv169 = 0;
+  // Mission 169 : la date de naissance du carnet, posée sur le contact (sans doublon, un anniversaire saisi est gardé).
+  const annivDe169 = function (brut, contact) {
+    const d = brut && brut.anniversaire ? tcLireDateAnniversaire169(brut.anniversaire) : null;
+    if (d && contact && tcPoserAnniversaireContact169(contact, d, false).cree) anniv169++;
+  };
   bruts.forEach(function (c, i) {
     const nom = (c.nom || '').trim();
     if (!nom) return;
@@ -45677,6 +45689,7 @@ function tcContactsRecus(json) {
       if (!existant.email && c.email) { existant.email = c.email.trim(); complete = true; }
       if (!existant.phone && c.telephone) { existant.phone = c.telephone.trim(); complete = true; }
       if (complete) { ajoutes++; } else { ignores++; }
+      annivDe169(c, existant);
       return;
     }
     contactsList.push({
@@ -45690,13 +45703,18 @@ function tcContactsRecus(json) {
       createdAt: new Date().toISOString()
     });
     ajoutes++;
+    annivDe169(c, contactsList[contactsList.length - 1]);
   });
 
   saveContacts();
+  if (anniv169) saveBirthdays();
   renderContacts();
 
   if (ajoutes > 0) {
-    showToast('✅ ' + ajoutes + ' contact' + (ajoutes > 1 ? 's' : '') + ' importé' + (ajoutes > 1 ? 's' : ''));
+    showToast('✅ ' + ajoutes + ' contact' + (ajoutes > 1 ? 's' : '') + ' importé' + (ajoutes > 1 ? 's' : '')
+      + (anniv169 ? ', ' + anniv169 + ' anniversaire' + (anniv169 > 1 ? 's' : '') + ' ajouté' + (anniv169 > 1 ? 's' : '') + ' dans Anniversaires' : ''));
+  } else if (anniv169) {
+    showToast('✅ ' + anniv169 + ' anniversaire' + (anniv169 > 1 ? 's' : '') + ' ajouté' + (anniv169 > 1 ? 's' : '') + ' dans Anniversaires');
   } else if (ignores > 0) {
     showToast('ℹ️ Contacts déjà présents, rien à ajouter');
   } else {
@@ -46037,6 +46055,125 @@ function tcLigneCoordonnee(c, champ) {
     + '<button onclick="event.stopPropagation(); tcModifierCoordonnee(\'' + c.id + '\', \'' + champ + '\')"'
     + ' title="Modifier" style="background:none; border:none; cursor:pointer; padding:0 2px;'
     + ' font-size:11px; line-height:1;">\u270f\ufe0f</button></div>';
+}
+
+/* ── Mission 169 (Charles, 06/12) : l'anniversaire sur la fiche du contact ─────────────────────────────────────
+   Une seule liste : celle de la page Anniversaires. Un anniversaire est relié à son contact par contactId ; un
+   anniversaire saisi à la main (sans contactId) est retrouvé par le nom, sans doublon. À l'import du téléphone,
+   la date de naissance du carnet crée l'anniversaire, sauf s'il existe déjà (on garde alors celui saisi). */
+function tcCleNom169(s) {
+  return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+}
+function tcAnniversaireDuContact169(c) {
+  if (!c || typeof birthdays === 'undefined') return null;
+  const lie = birthdays.find(function (b) { return b && b.contactId === c.id; });
+  if (lie) return lie;
+  const cle = tcCleNom169(c.name);
+  if (!cle) return null;
+  return birthdays.find(function (b) { return b && !b.contactId && tcCleNom169(b.name || ((b.prenom || '') + ' ' + (b.nomFamille || ''))) === cle; }) || null;
+}
+/** « 1985-03-12 », « --03-12 », « 19850312 », « 12/03/1985 » → { jour, mois, annee } ; null si la date n'existe pas. */
+function tcLireDateAnniversaire169(s) {
+  const t = String(s || '').trim();
+  let m, a = null, mo, j;
+  if ((m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(t))) { a = +m[1]; mo = +m[2]; j = +m[3]; }
+  else if ((m = /^--(\d{2})-?(\d{2})$/.exec(t))) { mo = +m[1]; j = +m[2]; }
+  else if ((m = /^(\d{4})(\d{2})(\d{2})$/.exec(t))) { a = +m[1]; mo = +m[2]; j = +m[3]; }
+  else if ((m = /^(\d{1,2})[\/.](\d{1,2})[\/.](\d{4})$/.exec(t))) { j = +m[1]; mo = +m[2]; a = +m[3]; }
+  else return null;
+  // Année inconnue : les carnets écrivent 0000, 1604 ou 1900 ; seule une année plausible est gardée.
+  if (a !== null && (a <= 1900 || a > new Date().getFullYear())) a = null;
+  if (!(mo >= 1 && mo <= 12 && j >= 1)) return null;
+  const max = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][mo - 1];
+  if (j > max) return null;
+  if (mo === 2 && j === 29 && a !== null && !((a % 4 === 0 && a % 100 !== 0) || a % 400 === 0)) return null;
+  return { jour: j, mois: mo, annee: a };
+}
+/** Pose l'anniversaire d'un contact. remplacer : faux à l'import (un anniversaire déjà là est gardé, juste relié). */
+function tcPoserAnniversaireContact169(c, d, remplacer) {
+  if (!c || !d) return { cree: false };
+  const b = tcAnniversaireDuContact169(c);
+  if (b) {
+    const avant = { date: b.date, year: b.year, contactId: b.contactId };
+    b.contactId = c.id;
+    if (remplacer) { b.date = tcDateDepuisFormulaire(d); b.year = d.annee || null; }
+    return { cree: false, b: b, avant: avant };
+  }
+  const n = tcContactDecouperNom(c.name);
+  const nouveau = { id: 'bday_' + Date.now() + '_' + Math.floor(Math.random() * 1e6), name: String(c.name || '').trim(), prenom: n.prenom, nomFamille: n.nom,
+    date: tcDateDepuisFormulaire(d), year: d.annee || null, agenda: false, contactId: c.id };
+  birthdays.push(nouveau);
+  return { cree: true, b: nouveau };
+}
+/** « 1 an », « 2 ans » ; moins d'un an : rien (chef). La fiche, la page Anniversaires et l'agenda l'emploient. */
+function tcAge169(age) {
+  return age === null || age === undefined || !(age >= 1) ? '' : (age === 1 ? '1 an' : age + ' ans');
+}
+function tcDateAnniversaireLisible169(b) {
+  const mo = parseInt(b.date.slice(5, 7), 10), j = parseInt(b.date.slice(8, 10), 10);
+  let t = j + ' ' + TC_MOIS_FR[mo - 1];
+  if (b.year) {
+    const n = new Date(); let age = n.getFullYear() - b.year;
+    if (n.getMonth() + 1 < mo || (n.getMonth() + 1 === mo && n.getDate() < j)) age--;
+    t += ' ' + b.year + (tcAge169(age) ? ' (' + tcAge169(age) + ')' : '');
+  }
+  return t;
+}
+/** La ligne de la fiche : la date, ou « Ajouter son anniversaire » ; ✏️ ouvre le formulaire. */
+function tcLigneAnniversaire169(c) {
+  const b = tcAnniversaireDuContact169(c);
+  return '<div class="tc-anniv169" style="display:flex; align-items:center; gap:6px; margin-top:2px;">'
+    + '<span data-notranslate style="font-size:11px; color:' + (b ? 'var(--text-sec)' : '#9aa0a6') + '; font-style:' + (b ? 'normal' : 'italic') + ';">'
+    + '🎂 ' + (b ? escapeHTMLSafe(tcDateAnniversaireLisible169(b)) : 'Ajouter son anniversaire') + '</span>'
+    + '<button onclick="event.stopPropagation(); tcModifierAnniversaireContact169(\'' + c.id + '\')"'
+    + ' title="Modifier" style="background:none; border:none; cursor:pointer; padding:0 2px; font-size:11px; line-height:1;">✏️</button></div>';
+}
+/** ✏️ : le formulaire d'anniversaire, puis le même anniversaire dans la fiche et dans la page Anniversaires. */
+async function tcModifierAnniversaireContact169(id) {
+  const c = contactsList.find(function (x) { return x && x.id === id; });
+  if (!c) return;
+  const b = tcAnniversaireDuContact169(c);
+  const n = tcContactDecouperNom(c.name);
+  const f = await ouvrirFormulaireAnniversaire(b, { prenom: n.prenom, nom: n.nom, titre: 'Anniversaire de ' + String(c.name || '').trim() });
+  if (!f) return;
+  const avant = b ? { name: b.name, prenom: b.prenom, nomFamille: b.nomFamille, date: b.date, year: b.year, contactId: b.contactId } : null;
+  const r = tcPoserAnniversaireContact169(c, f, true);
+  r.b.name = (f.prenom + ' ' + f.nom).trim(); r.b.prenom = f.prenom; r.b.nomFamille = f.nom;
+  saveBirthdays();
+  tcRafraichirAnniversaires169();
+  const quand = parseInt(r.b.date.slice(8, 10), 10) + ' ' + TC_MOIS_FR[parseInt(r.b.date.slice(5, 7), 10) - 1];
+  tcBarreAnnuler169('🎂 C’est noté : ' + r.b.name + ', le ' + quand + '. Il est aussi dans Anniversaires.', function () {
+    if (r.cree) birthdays = birthdays.filter(function (x) { return x.id !== r.b.id; });
+    else if (avant) Object.assign(r.b, avant);
+    if (avant && avant.contactId === undefined) delete r.b.contactId;
+    saveBirthdays();
+    tcRafraichirAnniversaires169();
+    showToast('Annulé : l’anniversaire est revenu comme avant.');
+  });
+}
+function tcRafraichirAnniversaires169() {
+  if (currentPage === 'contacts' && typeof renderContacts === 'function') renderContacts();
+  if (currentPage === 'birthdays' && typeof renderBirthdays === 'function') renderBirthdays();
+  if (currentPage === 'calendar' && typeof render === 'function') render();
+}
+/** Un message de 8 secondes avec « Annuler » (le même bandeau que « Déplacé vers … »). */
+var _tcAnnuler169 = null;
+function tcBarreAnnuler169(texte, annuler) {
+  if (_tcAnnuler169 && _tcAnnuler169.minuteur) clearTimeout(_tcAnnuler169.minuteur);
+  let b = document.getElementById('tcAnnivBarre169');
+  if (!b) { b = document.createElement('div'); b.id = 'tcAnnivBarre169'; b.className = 'tc-deplace-barre'; document.body.appendChild(b); }
+  b.innerHTML = '<span></span><button type="button" onclick="tcAnnulerAnniversaire169()">Annuler</button>';
+  b.firstChild.textContent = texte;
+  b.classList.add('show');
+  _tcAnnuler169 = { annuler: annuler, minuteur: setTimeout(function () { b.classList.remove('show'); _tcAnnuler169 = null; }, 8000) };
+}
+function tcAnnulerAnniversaire169() {
+  const a = _tcAnnuler169; _tcAnnuler169 = null;
+  const b = document.getElementById('tcAnnivBarre169'); if (b) b.classList.remove('show');
+  if (!a) return false;
+  if (a.minuteur) clearTimeout(a.minuteur);
+  a.annuler();
+  return true;
 }
 
 /** La langue dans laquelle l'utilisateur lit TimeCool, aujourd'hui. */

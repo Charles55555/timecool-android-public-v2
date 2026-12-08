@@ -705,6 +705,41 @@ public class MainActivity extends Activity {
              * erreur ni indice.
              */
             java.util.HashMap<String, String> emailsParContact = new java.util.HashMap<>();
+            // Mission 169 : la date de naissance du carnet (« anniversaire »), par contact ; la page la lit et la range.
+            java.util.HashMap<String, String> annivParContact = new java.util.HashMap<>();
+            Cursor ca = null;
+            try {
+                ca = getContentResolver().query(
+                    ContactsContract.Data.CONTENT_URI,
+                    new String[] {
+                        ContactsContract.CommonDataKinds.Event.CONTACT_ID,
+                        ContactsContract.CommonDataKinds.Event.START_DATE
+                    },
+                    ContactsContract.Data.MIMETYPE + " = ? AND " + ContactsContract.CommonDataKinds.Event.TYPE + " = ?",
+                    new String[] {
+                        ContactsContract.CommonDataKinds.Event.CONTENT_ITEM_TYPE,
+                        String.valueOf(ContactsContract.CommonDataKinds.Event.TYPE_BIRTHDAY)
+                    },
+                    null
+                );
+                if (ca != null) {
+                    int iId = ca.getColumnIndex(ContactsContract.CommonDataKinds.Event.CONTACT_ID);
+                    int iDate = ca.getColumnIndex(ContactsContract.CommonDataKinds.Event.START_DATE);
+                    while (ca.moveToNext()) {
+                        String id = iId >= 0 ? ca.getString(iId) : null;
+                        String date = iDate >= 0 ? ca.getString(iDate) : null;
+                        if (id != null && date != null && !date.trim().isEmpty() && !annivParContact.containsKey(id)) {
+                            annivParContact.put(id, date.trim());
+                        }
+                    }
+                }
+            } catch (Exception ignore) {
+                // Pas de dates dans le carnet : les contacts arrivent sans anniversaire.
+            } finally {
+                if (ca != null) {
+                    ca.close();
+                }
+            }
             Cursor ce = null;
             try {
                 ce = getContentResolver().query(
@@ -766,6 +801,9 @@ public class MainActivity extends Activity {
                     o.put("nom", nom.trim());
                     o.put("telephone", tel == null ? "" : tel.trim());
                     o.put("email", email == null ? "" : email);
+                    if (id != null && annivParContact.containsKey(id)) {
+                        o.put("anniversaire", annivParContact.get(id));   // mission 169
+                    }
                     sortie.put(o);
                     if (id != null) {
                         emailsParContact.remove(id);
@@ -784,6 +822,9 @@ public class MainActivity extends Activity {
                 o.put("nom", reste.getValue());
                 o.put("telephone", "");
                 o.put("email", reste.getValue());
+                if (annivParContact.containsKey(reste.getKey())) {
+                    o.put("anniversaire", annivParContact.get(reste.getKey()));   // mission 169
+                }
                 sortie.put(o);
             }
         } catch (Exception e) {
