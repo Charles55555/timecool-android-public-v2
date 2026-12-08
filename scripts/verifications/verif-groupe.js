@@ -123,7 +123,7 @@ titre('Le compteur du bouton');
   ctx._tcGroupSelected = [];
   champ.value = '';
   ctx.tcRendreMembresGroupe();
-  verifie('sans membre, pas de nombre', bouton.textContent === 'Créer le groupe',
+  verifie('sans membre, pas de nombre', bouton.textContent === 'Créer l’équipe',   // mission 172
     bouton.textContent);
   ctx.toggleGroupContact('c1');
   ctx.toggleGroupContact('c3');

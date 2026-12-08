@@ -30,7 +30,7 @@ verifie('la phrase sous le titre : « 🔒 Ici, tu écris seulement à tes conta
 verifie('la case : « Rechercher un contact TimeCool ou une conversation »', entete.indexOf('placeholder="Rechercher un contact TimeCool ou une conversation"') > -1);
 verifie('(chef) « ci‑dessus » ne se coupe pas en fin de ligne (trait d union insécable)', page.indexOf('Cherche un contact TimeCool ci‑dessus pour lui écrire.') > -1 && page.indexOf('Cherche un contact TimeCool ci-dessus') < 0);
 verifie('(chef) le texte gris tient sur écran étroit : marges réduites, 12,5 px sous 420, 11,5 px sous 375, 12 px sous 340 (texte court)', page.indexOf('@media (max-width:420px) { .msg-search { padding:9px 10px; gap:6px; } .msg-search > span { font-size:13px !important; } .msg-search input::placeholder { font-size:12.5px; } }') > -1 && page.indexOf('@media (max-width:375px) { .msg-search input::placeholder { font-size:11.5px; } }') > -1 && page.indexOf('@media (max-width:340px) { .msg-search input::placeholder { font-size:12px; } }') > -1 && page.indexOf('.msg-search input { min-width:0; text-overflow:ellipsis; }') > -1);
-verifie('rien ne se perd : « Nouveau groupe » (conversation à plusieurs) reste dans le menu ⋮', page.indexOf(`<div class="msg-menu-item" onclick="msgAction('newgroup')"><span class="mi-ic">👥</span>Nouveau groupe</div>`) > -1);
+verifie('rien ne se perd : « Nouvelle équipe » (conversation à plusieurs, mission 172) reste dans le menu ⋮', page.indexOf(`<div class="msg-menu-item" onclick="msgAction('newgroup')"><span class="mi-ic">👥</span>Nouvelle équipe</div>`) > -1);
 
 titre('La liste, rejouée');
 const liste = { innerHTML: '' };

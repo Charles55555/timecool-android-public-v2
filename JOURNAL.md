@@ -4701,3 +4701,23 @@ Charles, 06/12 : pour présenter TimeCool aux entreprises, un dirigeant doit pou
   - les PDF rendus aussi par pdftoppm (un autre moteur), blancs ;
   - Java : syntaxe vérifiée avec javac (seuls les paquets Android manquent sur le serveur).
 - À vérifier après publication : l'APK sur un vrai téléphone Android (le pont), et Safari sur iPhone.
+
+## 08/12/2026 — Mission 172 : « Créer mes équipes de travail » (session Codeur)
+- Charles, 06/12 : ranger ses contacts en équipes (Service commercial, Comptabilité…), puis dire à Charly « réunion avec l'équipe Service commercial jeudi à 10h ».
+- Une équipe est un groupe de la messagerie : mêmes données, même conversation, même synchronisation. Rien de nouveau côté serveur, aucune migration.
+- Contacts : un bouton « 👥 Créer mes équipes de travail ». Les cinq écrans de la maquette acceptée :
+  - la liste ;
+  - le nom (un nom vide ou déjà pris est refusé) ;
+  - les membres (2 à 30, avec une recherche ; le bouton reste en bas de l'écran) ;
+  - la fiche : Renommer, Ajouter un membre, Retirer (2 membres au moins), Supprimer l'équipe. Elle donne la phrase pour Charly et le rappel « L'équipe ne change ni les rubriques, ni qui peut prendre rendez-vous. ».
+- Messagerie : « Nouvelle équipe » et « Gérer mes équipes » ouvrent ces écrans, l'ancienne feuille n'est plus appelée.
+- Vocabulaire : « équipe » dans la messagerie et la fiche de Maya. « Groupe sanguin », « Séance de groupe », « RDV de groupe » et « rendez-vous à plusieurs » ne bougent pas.
+- Charly reconnaît le nom d'une équipe, seul ou après « l'équipe ». Les membres qui ont TimeCool sont cités ; les autres sont dits (« Dans l'équipe « … », X et Y n'ont pas TimeCool : je ne vois pas leur agenda. Je cherche avec les autres membres. »). Puis vient le rendez-vous à plusieurs (mission 165). Les accès ne changent pas.
+- Après l’examen (décisions du chef) :
+  - une équipe dont un seul membre a TimeCool : « une seule personne a TimeCool : X. » ; Charly cherche avec cette personne ;
+  - une équipe où personne n’a TimeCool : « … personne n’a TimeCool (X et Y) : je ne vois pas leur agenda. Je crée la réunion dans ton agenda. À toi de les prévenir. », puis la réunion à valider, visible (sans la question « avec qui ») ;
+  - une personne citée à côté de l’équipe s’ajoute aux participants ;
+  - « X ne fait plus partie de l’équipe. » ;
+  - la messagerie se redessine après une création, un renommage ou une suppression ;
+  - le titre « Ajouter des membres à « … » ».
+- Vérifié : verif-equipes172 passe ses 24 vérifications. Deux suites suivent le nouveau vocabulaire : verif-groupe et verif-messagerie-recherche.
