@@ -20388,7 +20388,8 @@ function validateAgendaProposalFromMsg(msg) {
   };
   // Détecter si c'est une modification (message contient "déplace", "modifie", "change", "annule")
   const lastUserMsgs = charlyIA.history.filter(m => m.role === 'user').slice(-3).map(m => m.content.toLowerCase());
-  const isModification = lastUserMsgs.some(t =>
+  // Mission 180 : une carte recalée par la page (« décale à 11h ») dit elle-même si elle modifiait un rendez-vous de l'agenda.
+  const isModification = (msg && typeof msg._modif180 === 'boolean') ? msg._modif180 : lastUserMsgs.some(t =>
     t.includes('déplace') || t.includes('deplace') || t.includes('modifie') ||
     t.includes('change') || t.includes('décale') || t.includes('decale') ||
     t.includes('repousse') || t.includes('avance') || t.includes('annule') ||
@@ -30358,8 +30359,23 @@ function tcDateMinuscule(d) {
   return s.charAt(0).toLowerCase() + s.slice(1);
 }
 
+/** Mission 180 : les mots permis après le verbe dans « décale à 11h », « avance d'une heure », « plutôt demain à 9h30 ». */
+const TC_MOTS_RECALER180 = /^(a|au|vers|pour|de|d|du|plutot|la|le|ca|l|une|un|deux|trois|quatre|demi|quart|et|h|heure|heures|min|mn|minute|minutes|plus|tot|tard|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|demain|apres|matin|soir|midi|semaine|prochaine|prochain|suivante|meme|\d{1,4}|\d{1,2}h|\d{1,2}h\d{1,2})$/;
+/**
+ * Mission 180 : la carte était-elle la modification d'un rendez-vous de l'agenda ? La même règle qu'à la validation, mais sur les
+ * demandes faites AVANT la carte : « décale à 11h » dit après elle recale la carte, il ne fait pas d'elle une modification (sinon,
+ * au « oui », un rendez-vous de l'agenda au titre proche était retiré).
+ */
+function tcCarteEtaitModification180(msg) {
+  const h = (charlyIA && Array.isArray(charlyIA.history)) ? charlyIA.history : [];
+  const i = h.indexOf(msg);
+  return (i > -1 ? h.slice(0, i) : h).filter(function (m) { return m && m.role === 'user'; }).slice(-3)
+    .some(function (m) { return /d[ée]place|modifie|change|d[ée]cale|repousse|avance|annule|supprime|efface/.test(String(m.content || '').toLowerCase()); });
+}
+
 /** La carte en attente change de jour et / ou d'heure (chaque ligne [AGENDA]), la phrase au-dessus suit, et Charly demande de la valider. */
 function tcRecalerCartePendante(msg, infos, date, debut) {
+  if (typeof msg._modif180 !== 'boolean') msg._modif180 = tcCarteEtaitModification180(msg);   // mission 180
   const contenu = String(msg.content || '');
   const bloc = contenu.match(/\[AGENDA\]([\s\S]*?)\[\/AGENDA\]/);
   if (!bloc) return false;
@@ -30406,10 +30422,17 @@ function tcAjusterCartePendante(text, msg) {
     || /^(d[ée]cale|d[ée]place|avance|repousse|reporte|annule)-(la|le)\b/i.test(String(text || '').trim())
     || /^(decale|deplace|avance|repousse|reporte|annule) (la|le)( (a|au|aux|de|d|vers|pour|plutot|en|sur|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|demain|apres demain|la semaine prochaine|semaine prochaine)\b.*)?$/.test(norm)
     || /^(ca|cette carte|cette proposition|la proposition|ce rendez vous|ce rdv) /.test(norm);
+  // Mission 180 (chef) : « décale à 11h », « mets à 11h », « avance d'une heure », « plutôt à 11h » : sans nom ni pronom, la carte qui
+  // attend. Après le verbe, seulement des mots de jour ou d'heure : « décale le dentiste à 11h » (un rendez-vous nommé) va à l'agenda.
+  const mVerbe180 = norm.match(/^(?:(?:et|non|ok|stp|svp|charly|alors|bon) )*(?:decale[rsz]?|deplace[rsz]?|avance[rsz]?|repousse[rsz]?|reporte[rsz]?|recule[rsz]?|bouge[rsz]?|mets|met|mettre|passe[rsz]?|plutot)( .+)?$/);
+  // Examen : la politesse en fin de phrase (« décale à 11h stp », « … merci », « … s'il te plaît ») ne compte pas.
+  const reste180 = mVerbe180 && mVerbe180[1] ? mVerbe180[1].replace(/(?: (?:stp|svp|merci(?: beaucoup| bien)?|s il te plait|s il vous plait|charly))+$/, '').trim() : '';
+  const seulVerbe = !!reste180 && reste180.split(' ').every(function (w) { return TC_MOTS_RECALER180.test(w); })
+    && /\d|\b(demain|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|semaine|une|un|deux|trois|midi)\b/.test(reste180);
   // « Même heure la semaine prochaine » seul : la carte, décalée de sept jours (chef).
   const seul = /^(meme heure[ ,]*)?(la |a la )?semaine (prochaine|d apres|suivante)([ ,]*meme heure)?$/.test(norm);
-  if (!nomme && !pronom && !seul) return false;
-  const bouge = seul || /\b(decale|decaler|deplace|deplacer|avance|avancer|repousse|repousser|reporte|reporter|veut (passer|venir|decaler|deplacer|changer)|prefere|plutot|a la place|meme heure)\b/.test(norm)
+  if (!nomme && !pronom && !seul && !seulVerbe) return false;
+  const bouge = seul || seulVerbe || /\b(decale|decaler|deplace|deplacer|avance|avancer|repousse|repousser|reporte|reporter|veut (passer|venir|decaler|deplacer|changer)|prefere|plutot|a la place|meme heure)\b/.test(norm)
     || /^(ca|cette carte|cette proposition|la proposition|ce rendez vous|ce rdv) (a|au|vers|pour|le|la|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|demain)\b/.test(norm);
   const annule = !bouge && /\b(a annule|annule|ne vient (pas|plus)|vient (pas|plus)|viendra pas|ne viendra pas|se desiste|s est desiste|pose un lapin|ne peut (pas|plus) venir|peut (pas|plus) venir)\b/.test(norm);
   if (annule) {
@@ -30433,11 +30456,17 @@ function tcAjusterCartePendante(text, msg) {
     const n = ({ une: 1, un: 1, deux: 2, trois: 3 })[mDec[1]] || Number(mDec[1]);
     debut = infos.debut + (/^h/.test(mDec[2]) ? n * 60 : n) * (/\b(avance|avancer|plus tot)\b/.test(sans) ? -1 : 1);
   }
+  // Mission 180 : « plutôt 11h » (sans « à ») : l'heure nue.
+  let heureDite180 = !!heureA;
+  if (seulVerbe && !heureA && !mDec) {
+    const hn = sans.match(/\b(\d{1,2}) ?h ?(\d{2})?\b/);
+    if (hn) { debut = Number(hn[1]) * 60 + Number(hn[2] || 0); heureDite180 = true; }
+  }
   if (!date && debut === infos.debut) {
     // « à mercredi même heure » quand la carte est déjà mercredi à cette heure (l'heure du jour était passée, la carte a glissé au
     // lendemain : TESTEURS #431, 03/11) : la carte reste, et Charly le dit.
     const dits = tcJoursCites(String(text || '').replace(/[?!.,;]+/g, ' '), new Date(), false);
-    if (dits.indexOf(infos.date) < 0) return false;
+    if (dits.indexOf(infos.date) < 0 && !(seulVerbe && heureDite180)) return false;
     tcPousserMessageUtilisateur(text);
     charlyIA.history.push({ role: 'assistant', nature: 'question', content: 'D’accord : la proposition est bien ' + tcDateMinuscule(infos.date) + ' à ' + tcHeureCourte(infos.debut) + '. Tu la valides ?' });
     renderCharlyChat();

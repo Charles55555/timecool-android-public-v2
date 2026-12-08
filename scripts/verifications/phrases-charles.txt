@@ -254,3 +254,12 @@ cherche-moi un rendez-vous jeudi |  | texte:jeudi
 Pourquoi samedi ? | Dentiste samedi à 10h | texte:^Parce que tu as demandé samedi .* à 10h\. && texte:Tu la valides, ou tu veux une autre heure && sans:pas bien compris
 Pourquoi 10h ? | Dentiste samedi à 10h | texte:^Parce que tu as demandé 10h\. && texte:Tu la valides, ou tu veux une autre heure
 Pourquoi ce jour-là ? | Dentiste samedi à 10h | texte:^Parce que tu as demandé samedi && texte:Tu la valides, ou tu veux une autre heure
+
+# --- Mission 180 (chef, 08/12) : « décale à 11h » quand une proposition attend : la carte recalée, son type gardé ; un rendez-vous nommé va à l’agenda ---
+Décale à 11h | Dentiste samedi à 10h | texte:^D’accord : la proposition est maintenant samedi .* à 11h\. Tu la valides \? && sans:laissé tomber && sans:pas bien compris
+Décaler à 11h | Dentiste samedi à 10h | texte:^D’accord : la proposition est maintenant samedi .* à 11h\. Tu la valides \? && sans:laissé tomber
+Décale le dentiste à 11h | Coiffeur samedi à 10h | sans:la proposition est maintenant && sans:pas bien compris
+# (examen : la politesse en fin de phrase ne change rien)
+Décale à 11h stp | Dentiste samedi à 10h | texte:^D’accord : la proposition est maintenant samedi .* à 11h\. Tu la valides \? && sans:laissé tomber
+Décale à 11h merci | Dentiste samedi à 10h | texte:^D’accord : la proposition est maintenant samedi .* à 11h\. Tu la valides \? && sans:laissé tomber
+Décale à 11h s’il te plaît | Dentiste samedi à 10h | texte:^D’accord : la proposition est maintenant samedi .* à 11h\. Tu la valides \? && sans:laissé tomber && sans:Je ne trouve pas
