@@ -4821,3 +4821,30 @@ Charles, 06/12 : pour présenter TimeCool aux entreprises, un dirigeant doit pou
 - Migration 021 (rejouable) : google_agenda.sync_token, google_agenda.relu_le et google_agenda.page_token. Sans elle, l'API ne fait rien de nouveau (aucune erreur).
 - L'appli (index.html) ne change pas.
 - Vérifié : verif-google-retour171, 40 vérifications sous PHP. Elles jouent le plan sur 20 cas (dont les rendez-vous partagés), et la boucle complète avec un faux Google et une fausse base : pages, plus de 8 pages sur deux passages, jeton, 410, 500, suppression, partagé remis d'accord, page gardée refusée, cases décochées, migration absente. 37 sont rouges sur l'API d'avant. Aucun appel réel à Google.
+
+## 08/12/2026 — Mission 171b : Charly lit tout le Google Agenda (session Codeur)
+- Chef, 08/12 (étude 171, tes trois choix) :
+  - la case « Laisser Charly lire tout mon Google Agenda » est décochée par défaut ;
+  - on lit l'agenda principal, sur les 30 prochains jours ;
+  - les rendez-vous lus sont en lecture seule, « à modifier dans Google ».
+- API :
+  - googleAgendaLireTout relit à chaque passage toute la fenêtre (aujourd'hui + 30 jours, occurrences comprises, 4 pages au plus) et met TimeCool en miroir : googleAgendaLecturePlan (fonction pure) ;
+  - un rendez-vous lu a l'uid « gg_ » + sha1 de l'id Google, google: true, mode user, perso, cal_default ;
+  - si la fenêtre n'est lue qu'en partie, rien n'est retiré ;
+  - ne viennent jamais : un annulé, ce que TimeCool a envoyé (marque timecool_uid), un lieu de travail, un anniversaire de Google ;
+  - googleAgendaDoitEnvoyer ne renvoie jamais un gg_ vers Google ;
+  - décocher la case ou désynchroniser retire les gg_ de TimeCool (googleAgendaRetirerLecture) ;
+  - cocher relance la lecture tout de suite ;
+  - la relecture à l'ouverture et la tâche de 10 minutes font aussi la lecture large, même pour un compte qui lit sans envoyer.
+- Page :
+  - la case est dans « Synchroniser avec Google Agenda », avec ce qu'elle fait et comment l'arrêter ;
+  - un rendez-vous lu porte le mot « Google » (jour, semaine, mois, bandeaux, titre de la fiche) ;
+  - sa fiche : un seul « Fermer » (celui du haut), ni crayon, ni « Ajouter un lieu », ni documents (chef), avec « Ce rendez-vous vient de Google Agenda : change-le dans Google Agenda. » ;
+  - il ne se glisse pas, et Modifier ou Supprimer sont refusés ;
+  - Charly ne pose jamais la question d'annulation ou de décalage pour lui : seul, il répond tout de suite « Ce rendez-vous vient de Google Agenda : change-le dans Google Agenda. » ; avec d'autres (« annule / décale ma journée »), il le sort de la liste en disant « Je laisse « X » : il vient de Google Agenda. » (chef) ; tcSupprimerRdvs et tcAppliquerDeplacement gardent le filet ;
+  - aucun rappel TimeCool pour lui, ni notification de l'appli, ni e-mail du serveur (chef : Google s'en charge) ;
+  - l'agenda montré au modèle le marque [Google], avec la règle ;
+  - la synchronisation ne le fait jamais remonter (ni changé, ni supprimé) ;
+  - les textes de Charly sur Google Agenda (prompt, réponse « lire mon google agenda ») expliquent la case.
+- verif-google-revue suit la nouvelle vérité : Charly lit Google si la case est cochée, au lieu de « il ne lit pas Google ».
+- Vérifié : verif-google-lecture171b, 42 vérifications : l'API sous PHP (faux Google, fausse base) et la page dans Chrome. 33 sont rouges sur la version d'avant (sur 34).

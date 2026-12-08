@@ -3472,7 +3472,7 @@ Si on te compare à Google Agenda : "Google Agenda stocke tes RDV. Moi, je les c
 Ne dis JAMAIS "je ne peux pas". Redirige toujours positivement.
 Exemple : "Je ne peux pas encore appeler pour toi, mais je peux créer le RDV maintenant — tu veux ?"
 Exemple : "La synchro avec Outlook arrive bientôt : la page ☰ → Synchroniser avec mon ancien agenda le montre déjà. En attendant, je gère ton agenda ici 😊" (ne promets JAMAIS qu'elle marche déjà)
-Google Agenda EXISTE déjà : menu ☰ → Synchroniser avec mon ancien agenda (carte Google). Un seul sens (TimeCool vers Google), seulement ce qui est créé ou modifié après le départ de la synchronisation ; l'ancien agenda s'importe par fichier .ics (menu ☰ → Importer mon ancien agenda). Ne dis JAMAIS que la synchro Google arrive bientôt, et ne promets JAMAIS que tu lis Google Agenda.
+Google Agenda EXISTE déjà : menu ☰ → Synchroniser avec mon ancien agenda (carte Google). TimeCool envoie vers Google ce qui est créé ou modifié après le départ de la synchronisation ; l'ancien agenda s'importe par fichier .ics (menu ☰ → Importer mon ancien agenda). Tu lis Google Agenda SEULEMENT si la case « Laisser Charly lire tout mon Google Agenda » est cochée (même écran) : ses rendez-vous des 30 prochains jours sont alors dans la liste, marqués [Google]. Sans rendez-vous [Google] dans la liste, dis que tu ne vois pas Google Agenda et explique cette case. Ne dis JAMAIS que quelque chose arrive bientôt.
 
 ═══ CAS 12 — IMPORT DE DOCUMENTS (PDF, invitation) ═══
 Si l'utilisateur mentionne un document, invite-le à utiliser le bouton + pour l'importer.
@@ -5607,7 +5607,7 @@ function renderDay() {
     el.className = 'tc-bandeau-evt';
     tcAppliquerCouleurEvenement(el, e.cat);
     const etape = tcEtapeDeLaPeriode(e, fmt(d));
-    el.innerHTML = '<div class="tc-bandeau-titre">' + escapeHTMLSafe(e.title) + '</div>'
+    el.innerHTML = '<div class="tc-bandeau-titre">' + escapeHTMLSafe(e.title) + (typeof tcMarqueExemple === 'function' ? tcMarqueExemple(e) : '') + '</div>'
       + '<div class="tc-bandeau-note">' + (etape || 'Journée entière') + '</div>';
     el.onclick = function () { openEventModal(e); };
     body.appendChild(el);
@@ -5683,9 +5683,20 @@ function tcRdvAvecAutreCompte(e) {
   return !!e && typeof e.id === 'string' && (e.id.indexOf('tc_rdv_') === 0 || e.id.indexOf('tc_grp_') === 0);
 }
 
+/** Mission 171b : un rendez-vous lu dans Google Agenda (lecture seule : il se change dans Google). */
+function tcEstGoogle171b(e) {
+  return !!e && (e.google === true || (typeof e.id === 'string' && e.id.indexOf('gg_') === 0));
+}
+const TC_GOOGLE_SEUL171B = 'Ce rendez-vous vient de Google Agenda : change-le dans Google Agenda.';
+/** Mission 171b : « Je laisse « X » : il vient de Google Agenda. » (une ligne par rendez-vous). */
+function tcJeLaisse171b(liste) {
+  return liste.map(function (e) { return 'Je laisse « ' + e.title + ' » : il vient de Google Agenda.'; }).join('\n');
+}
+
 /** Seuls les rendez-vous à heure du vrai agenda se déplacent : ni journées entières, ni périodes, ni démonstration. */
 function tcRdvDeplacable(e) {
   if (!e || tcEstBandeau(e)) return false;
+  if ((typeof tcEstGoogle171b === 'function' && tcEstGoogle171b(e))) return false;   // mission 171b : il se change dans Google Agenda
   return e.mode === 'user' || (typeof e.id === 'string' && e.id.indexOf('charly_ai_') === 0);
 }
 
@@ -6074,6 +6085,7 @@ async function tcTempsDeTrajet(lieu) {
 
 /** Le crayon d'une ligne de la fiche : il ouvre « Modifier », directement sur ce champ. */
 function tcCrayonFiche(champ) {
+  if (typeof currentEvent !== 'undefined' && (typeof tcEstGoogle171b === 'function' && tcEstGoogle171b(currentEvent))) return '';   // mission 171b
   return '<span onclick="event.stopPropagation(); openEditEventModal(\'' + champ + '\')" aria-label="Modifier" style="cursor:pointer; font-size:15px; padding:2px 6px;">✏️</span>';
 }
 
@@ -6086,6 +6098,7 @@ function tcAvecDuRdv118(e) {
 }
 
 function tcLigneVideFiche(champ) {
+  if (typeof currentEvent !== 'undefined' && (typeof tcEstGoogle171b === 'function' && tcEstGoogle171b(currentEvent))) return '';   // mission 171b
   const lieu = champ === 'lieu';
   const icone = lieu
     ? 'M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z'
@@ -6106,6 +6119,7 @@ function openEventModal(e) {
   currentEvent = e;
   document.getElementById('emTitle').textContent = tcMarqueDecalage(e) + tcIconeType(e) + e.title + (tcMarqueDecalage(e) ? ' (en cours de décalage)' : '')
     + (e && e.exemple && typeof tcDemoTexte === 'function' ? ' · ' + tcDemoTexte(TC_DEMO_V_TEXTES.exemple) : '');
+  if ((typeof tcEstGoogle171b === 'function' && tcEstGoogle171b(e))) document.getElementById('emTitle').textContent += ' · Google';   // mission 171b
   const dateStr = tcPeriodeLisible(e);
   // Une journee entiere n'a pas d'horaire : afficher « 00:00 - 23:59 »
   // serait exact et incomprehensible.
@@ -6136,7 +6150,13 @@ function openEventModal(e) {
     <button onclick="openEditEventModal()" style="flex:1; padding:10px; background:var(--g-blue); color:white; border:none; border-radius:10px; font-size:14px; font-weight:600; cursor:pointer;">✏️ Modifier</button>
     <button onclick="deleteCurrentEvent()" style="flex:1; padding:10px; background:#fce8e6; color:var(--g-red); border:1px solid #f5b8b3; border-radius:10px; font-size:14px; font-weight:600; cursor:pointer;">🗑️ Supprimer</button>
   `;
-  if (mode === 'user') {
+  // Mission 171b : lu dans Google Agenda, il se change là-bas ; la fiche le dit, et n'offre que « Fermer ».
+  if ((typeof tcEstGoogle171b === 'function' && tcEstGoogle171b(e))) {
+    // Un seul « Fermer » : celui du haut de la fenêtre (examen 171b, règle 3).
+    actions.innerHTML = '<div style="flex:1 1 100%; font-size:12.5px; color:var(--text-sec);">' + TC_GOOGLE_SEUL171B + '</div>';
+    actions.style.flexWrap = 'wrap';
+  } else actions.style.flexWrap = '';
+  if (mode === 'user' && !(typeof tcEstGoogle171b === 'function' && tcEstGoogle171b(e))) {
     const btn = document.createElement('button');
     btn.onclick = openPrevenirFromEvent;
     btn.style.cssText = 'width:100%; padding:11px; background:#fff8e1; color:#8a6500; border:1.5px solid #fbbc04; border-radius:10px; font-size:13.5px; font-weight:600; cursor:pointer;';
@@ -6948,6 +6968,7 @@ function tcMajLigneContactRdv() {
 function openEditEventModal(champ) {
   const e = currentEvent;
   if (!e) return;
+  if ((typeof tcEstGoogle171b === 'function' && tcEstGoogle171b(e))) { showToast(TC_GOOGLE_SEUL171B); return; }   // mission 171b
   // Le type affiche : l actuel tel quel (un ancien identifiant est ramene a sa forme actuelle, un inconnu est montre
   // comme « type actuel : … »), « Personnel » si vide ; il n est reecrit que si l utilisateur le change (chef, 12/10).
   const catActuelle = e.cat ? (AGENDA_CATEGORIES.some(c => c.id === tcCatNormalisee(e.cat)) ? tcCatNormalisee(e.cat) : String(e.cat)) : 'perso';
@@ -7042,6 +7063,7 @@ function openEditEventModal(champ) {
 function saveEventEdit() {
   const e = currentEvent;
   if (!e) return;
+  if ((typeof tcEstGoogle171b === 'function' && tcEstGoogle171b(e))) { showToast(TC_GOOGLE_SEUL171B); return; }   // mission 171b
   const newTitle = document.getElementById('editTitle').value.trim();
   const newDate = document.getElementById('editDate').value;
   const champFin = document.getElementById('editDateFin');
@@ -7111,6 +7133,7 @@ function saveEventEdit() {
 async function deleteCurrentEvent() {
   const e = currentEvent;
   if (!e) return;
+  if ((typeof tcEstGoogle171b === 'function' && tcEstGoogle171b(e))) { showToast(TC_GOOGLE_SEUL171B); return; }   // mission 171b
   if (!await tcConfirm('Supprimer ce rendez-vous ?')) return;
   events = events.filter(ev => ev !== e);
   closeEventModal();
@@ -14828,6 +14851,7 @@ function tcLigneDocumentHTML(d, depuisPage) {
 /** La ligne « 📎 Documents (N) » de la fiche : la liste, et « Joindre un document ». */
 function tcLigneDocumentsFiche(e) {
   if (!e || !e.id) return '';
+  if ((typeof tcEstGoogle171b === 'function' && tcEstGoogle171b(e))) return '';   // mission 171b : lecture seule complète
   const docs = tcDocumentsDuRdv(e.id);
   const connecte = typeof TC_BACKEND !== 'undefined' && TC_BACKEND.estConnecte && TC_BACKEND.estConnecte();
   return '<div class="event-detail-row"><svg viewBox="0 0 24 24"><path d="M16.5 6v11.5a4 4 0 0 1-8 0V5a2.5 2.5 0 0 1 5 0v10.5a1 1 0 0 1-2 0V6H10v9.5a2.5 2.5 0 0 0 5 0V5a4 4 0 0 0-8 0v12.5a5.5 5.5 0 0 0 11 0V6h-1.5z"/></svg><div style="flex:1; min-width:0;">'
@@ -15956,6 +15980,8 @@ function tcEstExemple(x) {
 
 /** Le mot « Exemple », à côté d'un rendez-vous ou d'un contact inventé (rien pour les autres). */
 function tcMarqueExemple(x) {
+  // Mission 171b : un rendez-vous lu dans Google Agenda porte le mot « Google ».
+  if (typeof tcEstGoogle171b === 'function' && tcEstGoogle171b(x)) return '<span class="tc-exemple tc-google171b" data-notranslate>Google</span>';
   if (!x || !x.exemple) return '';
   return '<span class="tc-exemple" data-notranslate>' + escapeHTML(typeof tcDemoTexte === 'function' ? tcDemoTexte(TC_DEMO_V_TEXTES.exemple) : TC_DEMO_V_TEXTES.exemple) + '</span>';
 }
@@ -22063,6 +22089,13 @@ async function tcGererSuppressionRdv(text) {
   }
 
   candidats = candidats.slice().sort(tcComparerEvenements);
+  // Mission 171b : un rendez-vous de Google ne s'annule pas ici, et Charly ne le demande jamais.
+  const _google171b = candidats.filter(function (e) { return typeof tcEstGoogle171b === 'function' && tcEstGoogle171b(e); });
+  if (_google171b.length) {
+    candidats = candidats.filter(function (e) { return !(typeof tcEstGoogle171b === 'function' && tcEstGoogle171b(e)); });
+    if (!candidats.length) { charlyIA.history.push({ role: 'assistant', content: TC_GOOGLE_SEUL171B, nature: 'reponse' }); tcDefinirStatutCharly('🔒 Votre Assistant Intelligent', false); renderCharlyChat(); return; }
+    charlyIA.history.push({ role: 'assistant', content: tcJeLaisse171b(_google171b), nature: 'reponse' });
+  }
 
   let reply;
   if (!candidats.length) {
@@ -22314,6 +22347,13 @@ async function tcMarcheArriere(text) {
 
 function tcSupprimerRdvs(cible, options) {
   const o = options || {};
+  // Mission 171b : un rendez-vous lu dans Google Agenda ne se supprime pas ici ; Charly le dit.
+  const _g171b = (cible || []).filter(function (e) { return typeof tcEstGoogle171b === 'function' && tcEstGoogle171b(e); });
+  if (_g171b.length) {
+    cible = cible.filter(function (e) { return !(typeof tcEstGoogle171b === 'function' && tcEstGoogle171b(e)); });
+    charlyIA.history.push({ role: 'system_info', content: '« ' + _g171b.map(function (e) { return e.title; }).join(' », « ') + ' » vien' + (_g171b.length > 1 ? 'nent' : 't') + ' de Google Agenda : je n’y touche pas. Pour ' + (_g171b.length > 1 ? 'les' : 'le') + ' supprimer : dans Google Agenda.' });
+    if (!cible.length) { _tcSuppressionEnAttente = null; renderCharlyChat(); return; }
+  }
   tcMemoriserSuppression(cible);
   const ids = new Set(cible.map(e => e.id));
   let n = 0;
@@ -22514,6 +22554,13 @@ function _tcLigneRdv(ev) {
  */
 function tcAppliquerDeplacement(liste, options) {
   const o = options || {};
+  // Mission 171b : un rendez-vous lu dans Google Agenda ne se déplace pas ici ; Charly le dit.
+  const _g171b = (liste || []).filter(function (x) { return x && (typeof tcEstGoogle171b === 'function' && tcEstGoogle171b(x.ev)); });
+  if (_g171b.length) {
+    liste = liste.filter(function (x) { return !(x && (typeof tcEstGoogle171b === 'function' && tcEstGoogle171b(x.ev))); });
+    charlyIA.history.push({ role: 'system_info', content: '« ' + _g171b.map(function (x) { return x.ev.title; }).join(' », « ') + ' » vien' + (_g171b.length > 1 ? 'nent' : 't') + ' de Google Agenda : je n’y touche pas. Pour ' + (_g171b.length > 1 ? 'les' : 'le') + ' déplacer : dans Google Agenda.' });
+    if (!liste.length) { renderCharlyChat(); return; }
+  }
   _tcMarcheArriere = { type: 'deplacement', rdvs: liste.map(function (x) {
     return { id: x.ev.id, title: x.ev.title, date: x.ev.date, dateFin: x.ev.dateFin, startH: x.ev.startH, startM: x.ev.startM, endH: x.ev.endH, endM: x.ev.endM };
   }) };
@@ -22813,7 +22860,7 @@ function tcAgendaSnapshotPourIA(now) {
   for (let i = 0; i <= 14; i++) {
     const d = plus(i), k = tcISO(d);
     const contenu = evs.filter(e => tcEvenementCouvre(e, k))
-      .map(e => horaire(e) + ' ' + e.title + (tcEvenementFin(e) !== e.date ? ' (du ' + e.date + ' au ' + tcEvenementFin(e) + ')' : '')).join(' ; ');
+      .map(e => horaire(e) + ' ' + e.title + ((typeof tcEstGoogle171b === 'function' && tcEstGoogle171b(e)) ? ' [Google]' : '') + (tcEvenementFin(e) !== e.date ? ' (du ' + e.date + ' au ' + tcEvenementFin(e) + ')' : '')).join(' ; ');
     lignesJours.push('• ' + jours[d.getDay()] + ' ' + String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0')
       + ' (' + k + (i === 0 ? ', aujourd’hui' : (i === 1 ? ', demain' : '')) + ') : ' + (contenu || 'rien, journée libre'));
   }
@@ -22840,6 +22887,8 @@ répondre à une consultation d'agenda, ou identifier quel rendez-vous modifier 
 Un conflit n'existe que si les heures se croisent LE MÊME JOUR, sur la MÊME ligne « • » ci-dessus :
 un rendez-vous d'un autre jour n'est JAMAIS un conflit, ne le cite jamais comme tel. Pour déplacer ou
 annuler, ne désigne qu'un rendez-vous présent sur la ligne du jour dit ; s'il y en a plusieurs, demande lequel.
+Un rendez-vous marqué [Google] vient de Google Agenda : il compte pour les créneaux et les conflits, mais ne propose
+JAMAIS de le déplacer ou de l'annuler ; dis qu'il se change dans Google Agenda.
 Ne dis JAMAIS qu'un rendez-vous existe s'il n'apparaît pas ci-dessus, et ne dis JAMAIS qu'un
 créneau est pris si la ligne du jour ne montre rien à cette heure — dans ce cas
 l'utilisateur est libre, ne l'invente jamais.
@@ -23764,7 +23813,7 @@ async function charlySendMessage() {
     { keys: ['apple calendar','agenda apple','calendrier apple','icloud','caldav'],
       reply: 'Pas encore, mais ça arrive bientôt ! 🔜 Par contre je peux déjà créer tes RDV, déplacer tes rendez-vous, gérer tes rappels et organiser ta semaine et bien plus encore...' },
     { keys: ['lire mon google agenda','lis mon google agenda','lire google agenda','récupérer mon google agenda','recuperer mon google agenda','voir mon google agenda','importer google agenda','importer mon google agenda'],
-      reply: 'Pas encore : pour l’instant TimeCool envoie tes rendez-vous vers Google Agenda, il ne lit pas Google. Pour reprendre ton ancien agenda, importe-le : menu ☰ → Importer mon ancien agenda 😊' },
+      reply: 'Oui : menu ☰ → Synchroniser avec mon ancien agenda → coche « Laisser Charly lire tout mon Google Agenda ». Tes rendez-vous Google des 30 prochains jours arrivent dans ton agenda, marqués « Google », et je les vois 😊' },
     { keys: ['google calendar','google agenda','agenda google','calendrier google','calendrier de google','importer agenda','importer mes rdv','synchroniser avec mon ancien agenda','synchroniser mon ancien agenda'],
       reply: 'Oui ! 😊 Ouvre le menu ☰ → Synchroniser avec mon ancien agenda → « Synchroniser mon agenda TimeCool avec mon agenda Google » : ce que tu crées ou modifies dans TimeCool apparaît aussi dans Google (un seul sens). Pour reprendre ton ancien agenda, importe-le d’abord : menu ☰ → Importer mon ancien agenda.' },
     { keys: ['envoyer email','envoyer un email','envoyer mail','envoyer un mail','email pour moi','mail pour moi','envoie un mail','envoie un email','envoyer des emails','envoyer des mails','email','e-mail'],
@@ -29055,6 +29104,7 @@ async function tcGererInfoAnnulation(text, objet) {
     const quand = jours.length ? tcFormaterDateHumaine(jours[0]) : ((tcPeriodeAgenda(text) || tcPeriodeJourNomme(text) || {}).label || 'ce jour-là');
     if ((jours.length || quand !== 'ce jour-là') && autres.length) {
       const ev = autres[0];
+      if ((typeof tcEstGoogle171b === 'function' && tcEstGoogle171b(ev))) { charlyIA.history.push({ role: 'assistant', content: TC_GOOGLE_SEUL171B, nature: 'reponse' }); renderCharlyChat(); return; }   // mission 171b
       _tcSuppressionEnAttente = [ev];
       // L'objet sans ses mots de moment (« dentiste lundi » → « dentiste », « golf du 26 » → « golf »).
       const objetCourt = objet.split(/\s+/).filter(function (w) { const b = tcSansAccents(w); return b && !/^\d/.test(b) && TC_CLASSE_MOTS_DE_MOMENT.indexOf(b) < 0 && !/^(du|de|le|la|les|prochain|prochaine|dernier|derniere|ce|cette)$/.test(b); }).join(' ') || objet;
@@ -29190,6 +29240,7 @@ async function tcGererSuppressionSansCible(text, sansBulle) {
     const avec = liste.filter(function (e) { return e.contact === contact.id || (e.title && tcSansAccents(e.title).indexOf(tcSansAccents(contact.name.split(' ')[0])) > -1); });
     if (avec.length) liste = avec;
   }
+  liste = liste.filter(function (e) { return !(typeof tcEstGoogle171b === 'function' && tcEstGoogle171b(e)); });   // mission 171b : jamais un rendez-vous de Google
   liste = liste.slice(0, 3);
   if (!liste.length) {
     charlyIA.history.push({ role: 'assistant', content: 'Je ne vois aucun rendez-vous à venir dans ton agenda : rien à annuler.', nature: 'reponse' });
@@ -29358,7 +29409,7 @@ function tcRemplacerAideFigee(reply, text) {
   // « le client de 14h » : seulement les rendez-vous de 14h ; aucun : Charly le dit et demande (mission 65).
   const parHeure = (text && typeof tcAideFigeeParHeureM65 === 'function') ? tcAideFigeeParHeureM65(text) : null;
   if (parHeure) return parHeure;
-  const liste = tcProchainsRdv(3);
+  const liste = tcProchainsRdv(3).filter(function (e) { return !(typeof tcEstGoogle171b === 'function' && tcEstGoogle171b(e)); });   // mission 171b
   if (!liste.length) return 'Je ne vois aucun rendez-vous à venir dans ton agenda : rien à annuler.';
   if (liste.length === 1) {
     _tcSuppressionEnAttente = liste;
@@ -29415,6 +29466,7 @@ async function tcGererOrdinalListe(text, o) {
     return;
   }
   const ev = liste[idx];
+  if ((typeof tcEstGoogle171b === 'function' && tcEstGoogle171b(ev))) { charlyIA.history.push({ role: 'assistant', content: TC_GOOGLE_SEUL171B, nature: 'reponse' }); renderCharlyChat(); return; }   // mission 171b
   if (/^(annule|supprime|efface|retire)$/.test(o.verbe)) {
     _tcSuppressionEnAttente = [ev];
     charlyIA.history.push({ role: 'assistant', nature: 'question', content: 'Tu veux annuler ce rendez-vous ?\n• ' + ev.title + ' : ' + tcFormaterDateHumaine(ev.date) + ' ' + tcFormaterHeure(ev) + '\nRéponds « oui » ou « non ».' });
@@ -29830,7 +29882,7 @@ function tcCorrigerCibleSuppression(text) {
   const mots = tcMotsDeRdv(pend.title);
   const evMode = (typeof mode !== 'undefined' && mode === 'pro') ? 'pro' : 'user';
   const trouves = (Array.isArray(events) ? events : []).filter(function (e) {
-    return e && e.mode === evMode && e.date === cible && e.title && mots.length && tcTitreContient(e.title, mots);
+    return e && e.mode === evMode && e.date === cible && e.title && mots.length && tcTitreContient(e.title, mots) && !(typeof tcEstGoogle171b === 'function' && tcEstGoogle171b(e));   // 171b
   }).sort(tcComparerEvenements);
   tcPousserMessageUtilisateur(text);
   if (trouves.length) {
@@ -32701,6 +32753,13 @@ function tcRdvNommesExactement(sujet) {
 
 /** La relecture « Tu veux que je décale « X » ? Avant… Après… Réponds « oui » ou « non ». », et le déplacement mis en attente. */
 function tcRelireDeplacement(liste) {
+  // Mission 171b : jamais de question pour un rendez-vous de Google ; les autres seulement, et on le dit.
+  const _g171b = (liste || []).filter(function (x) { return x && (typeof tcEstGoogle171b === 'function' && tcEstGoogle171b(x.ev)); });
+  if (_g171b.length) {
+    liste = liste.filter(function (x) { return !(x && (typeof tcEstGoogle171b === 'function' && tcEstGoogle171b(x.ev))); });
+    if (!liste.length) { charlyIA.history.push({ role: 'assistant', content: TC_GOOGLE_SEUL171B, nature: 'reponse' }); return; }
+    charlyIA.history.push({ role: 'assistant', content: tcJeLaisse171b(_g171b.map(function (x) { return x.ev; })), nature: 'reponse' });
+  }
   const hh = function (h, m) { return Number(h) + 'h' + (Number(m) ? String(m).padStart(2, '0') : ''); };
   const quand = function (date, x) { return tcFormaterDateHumaine(date) + ', ' + hh(x.startH, x.startM) + ' à ' + hh(x.endH, x.endM); };
   _tcDeplacementEnAttente = { liste: liste, contacts: [], anciens: [], confirmer: true };
@@ -33125,6 +33184,13 @@ function tcRelirePlaces130(liste) {
 
 /** La question « Vers quand ? » (une seule), la période en attente de sa réponse. */
 function tcDemanderVersQuand130(touches, libelle) {
+  // Mission 171b : les rendez-vous de Google restent où ils sont ; on le dit.
+  const _g171b = touches.filter(function (e) { return typeof tcEstGoogle171b === 'function' && tcEstGoogle171b(e); });
+  if (_g171b.length) {
+    touches = touches.filter(function (e) { return !(typeof tcEstGoogle171b === 'function' && tcEstGoogle171b(e)); });
+    if (!touches.length) { charlyIA.history.push({ role: 'assistant', content: TC_GOOGLE_SEUL171B, nature: 'reponse' }); return; }
+    charlyIA.history.push({ role: 'assistant', content: tcJeLaisse171b(_g171b), nature: 'reponse' });
+  }
   _tcDeplacementPeriode = { p130: true, touches: touches, essais: 2 };
   const un = touches.length === 1;
   charlyIA.history.push({ role: 'assistant', nature: 'question', content: libelle.charAt(0).toUpperCase() + libelle.slice(1) + ', tu as ' + touches.length + ' rendez-vous :\n'
@@ -33601,6 +33667,9 @@ function tcAbsentALHeureM65(text) {
   const r = tcRdvALHeureCiteeM65(brut, false);
   if (!r) return false;
   tcPousserMessageUtilisateur(text);
+  // Mission 171b : un rendez-vous de Google ne s'annule pas ici.
+  if (Array.isArray(r.liste) && r.liste.length && r.liste.every(function (e) { return typeof tcEstGoogle171b === 'function' && tcEstGoogle171b(e); })) { charlyIA.history.push({ role: 'assistant', content: TC_GOOGLE_SEUL171B, nature: 'reponse' }); renderCharlyChat(); return true; }
+  if (Array.isArray(r.liste)) r.liste = r.liste.filter(function (e) { return !(typeof tcEstGoogle171b === 'function' && tcEstGoogle171b(e)); });
   if (!r.liste.length) {
     charlyIA.history.push({ role: 'assistant', nature: 'question', content: tcPasDeRdvALHeureM65(r, false) });
   } else if (r.liste.length === 1) {
@@ -33617,6 +33686,9 @@ function tcAbsentALHeureM65(text) {
 
 /** « Tu veux annuler ce rendez-vous ? » (un) ou « Lequel ? » (plusieurs), avec l'attente qui va avec. */
 function tcLequelM65(liste) {
+  // Mission 171b : un rendez-vous de Google ne s'annule pas ici.
+  if (liste.length && liste.every(function (e) { return typeof tcEstGoogle171b === 'function' && tcEstGoogle171b(e); })) return TC_GOOGLE_SEUL171B;
+  liste = liste.filter(function (e) { return !(typeof tcEstGoogle171b === 'function' && tcEstGoogle171b(e)); });
   if (liste.length === 1) {
     _tcSuppressionEnAttente = [liste[0]];
     return 'Tu veux annuler ce rendez-vous ?\n• ' + liste[0].title + ' : ' + tcFormaterDateHumaine(liste[0].date) + ' ' + tcFormaterHeure(liste[0]) + '\nRéponds « oui » ou « non ».';
@@ -41701,7 +41773,38 @@ async function tcGoogleAgendaAfficher() {
         '<span style="position:absolute; inset:0; background:' + (envoyer ? 'var(--g-blue)' : '#ccc') + '; border-radius:24px; transition:.2s;"></span>' +
         '<span style="position:absolute; height:18px; width:18px; left:' + (envoyer ? '23px' : '3px') + '; top:3px; background:#fff; border-radius:50%; transition:.2s; box-shadow:0 1px 3px rgba(0,0,0,.3);"></span>' +
       '</label>' +
+    '</div>' +
+    // Mission 171b : la lecture large (décochée par défaut).
+    '<div style="padding:14px 16px; border-top:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; gap:12px;">' +
+      '<div style="flex:1;">' +
+        '<div style="font-size:14px; font-weight:500;">Laisser Charly lire tout mon Google Agenda</div>' +
+        '<div style="font-size:11px; color:var(--text-sec); margin-top:2px;">' + (etat.lire_tout === true
+          ? 'Vos rendez-vous Google des 30 prochains jours sont dans votre agenda TimeCool, marqués « Google ». Charly en tient compte. Pour les changer : dans Google Agenda.'
+          : 'Décoché : Charly ne voit pas votre Google Agenda. Cochez pour voir vos rendez-vous Google des 30 prochains jours dans TimeCool.') + '</div>' +
+      '</div>' +
+      '<label style="position:relative; display:inline-block; width:44px; height:24px; flex-shrink:0;">' +
+        '<input type="checkbox" id="tcGoogleAgendaLire" ' + (etat.lire_tout === true ? 'checked' : '') + ' onchange="tcGoogleAgendaReglerLecture(this); tcMajVisuelInterrupteur(this)" style="opacity:0; width:0; height:0;">' +
+        '<span style="position:absolute; inset:0; background:' + (etat.lire_tout === true ? 'var(--g-blue)' : '#ccc') + '; border-radius:24px; transition:.2s;"></span>' +
+        '<span style="position:absolute; height:18px; width:18px; left:' + (etat.lire_tout === true ? '23px' : '3px') + '; top:3px; background:#fff; border-radius:50%; transition:.2s; box-shadow:0 1px 3px rgba(0,0,0,.3);"></span>' +
+      '</label>' +
     '</div>';
+}
+
+/** Mission 171b : la case « Laisser Charly lire tout mon Google Agenda », enregistrée sur le serveur, qui fait la lecture. */
+async function tcGoogleAgendaReglerLecture(caseLire) {
+  const voulu = caseLire.checked;
+  try {
+    await tcAppel('POST', '/google/agenda/reglages', { lire_tout: voulu });
+    showToast(voulu ? '✅ C’est fait : vos rendez-vous Google des 30 prochains jours arrivent dans votre agenda, marqués « Google ». Pour arrêter : décochez la case.'
+      : 'C’est fait : Charly ne lit plus votre Google Agenda, ses rendez-vous ont quitté TimeCool. Pour reprendre : cochez la case.');
+    tcGoogleAgendaAfficher();
+    // Le serveur lit Google juste après sa réponse : une synchronisation un peu plus tard les apporte.
+    if (typeof tcSyncTour === 'function') setTimeout(function () { tcSyncTour(); }, 4000);
+  } catch (e) {
+    caseLire.checked = !voulu;
+    tcMajVisuelInterrupteur(caseLire);
+    showToast('⚠️ ' + (e.message || 'Réglage non enregistré'));
+  }
 }
 
 /** La case « Envoyer » : enregistrée sur le serveur, qui fait la recopie. */
@@ -44172,6 +44275,7 @@ async function tcSyncPousser() {
       const emp = tcSyncEmpreinte(o);
       presentes[cle] = emp;
       _tcSyncVusIci[cle] = true;
+      if (type === 'rdv' && typeof tcEstGoogle171b === 'function' && tcEstGoogle171b(o)) return;   // mission 171b : il descend de Google, il ne remonte pas
       if (connues[cle] !== emp) aEnvoyer.push({ type: type, uid: uid, contenu: o });
     });
   });
@@ -44203,6 +44307,8 @@ async function tcSyncPousser() {
     if (TC_SYNC_TYPES[type] && TC_SYNC_TYPES[type].lectureSeule) return;
     // Ce que la famille ignore (demonstration) n a jamais ete envoye : rien a supprimer la-bas.
     if (TC_SYNC_TYPES[type] && TC_SYNC_TYPES[type].ignorer && TC_SYNC_TYPES[type].ignorer(cle.slice(i + 1))) return;
+    // Mission 171b : un rendez-vous de Google ne se supprime que dans Google Agenda.
+    if (type === 'rdv' && cle.slice(i + 1).indexOf('gg_') === 0) return;
     // Jamais eu dans cet onglet : un autre onglet l a cree, ce n est pas une suppression.
     if (!_tcSyncVusIci[cle]) return;
     const v = vues[type];
@@ -48670,7 +48776,7 @@ async function scheduleAllReminders() {
   const today = tcISO(new Date());
   const _demain154 = new Date(); _demain154.setDate(_demain154.getDate() + 1);
   const tomorrow = tcISO(_demain154);
-  const upcomingEvents = events.filter(e => e.date === today || e.date === tomorrow);
+  const upcomingEvents = events.filter(e => (e.date === today || e.date === tomorrow) && !(typeof tcEstGoogle171b === 'function' && tcEstGoogle171b(e)));   // 171b : Google s'en charge
   for (const ev of upcomingEvents) {
     await scheduleNativeNotification(ev);
   }

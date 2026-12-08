@@ -2538,6 +2538,9 @@ function rappelsEnvoyer(): array
             if (!is_array($rdv) || empty($rdv['date'])) {
                 continue;
             }
+            if (!empty($rdv['google']) || strncmp((string) $ligne['uid'], 'gg_', 3) === 0) {
+                continue;   // mission 171b : lu dans Google Agenda, Google envoie déjà ses rappels
+            }
 
             $delai = isset($rdv['rappel']) && is_int($rdv['rappel']) ? $rdv['rappel'] : $defaut;
             if ($delai <= 0) {
@@ -3237,6 +3240,10 @@ function googleAgendaAcces(int $compteId): ?string
  */
 function googleAgendaDoitEnvoyer(array $rdv, string $uid, ?string $googleId, ?string $majLe, ?string $depuis): bool
 {
+    // Mission 171b : lu dans Google Agenda (gg_…, google: true) : il en vient, il n'y retourne jamais.
+    if (strncmp($uid, 'gg_', 3) === 0 || !empty($rdv['google'])) {
+        return false;
+    }
     if ($googleId !== null) {
         return true;
     }
@@ -3794,14 +3801,14 @@ function googleAgendaRelireBientot(int $compteId): void
 {
     try {
         $r = Db::un(
-            'SELECT envoyer, erreur, relu_le IS NULL OR relu_le < DATE_SUB(NOW(), INTERVAL ? SECOND) AS du
+            'SELECT envoyer, lire_tout, erreur, relu_le IS NULL OR relu_le < DATE_SUB(NOW(), INTERVAL ? SECOND) AS du
                FROM google_agenda WHERE compte_id = ?',
             [GOOGLE_AGENDA_RELIRE_INTERVALLE, $compteId]
         );
     } catch (PDOException $e) {
         return;   // migration 021 pas encore jouée
     }
-    if ($r === null || (int) $r['envoyer'] !== 1 || $r['erreur'] !== null || (int) $r['du'] !== 1) {
+    if ($r === null || ((int) $r['envoyer'] !== 1 && (int) $r['lire_tout'] !== 1) || $r['erreur'] !== null || (int) $r['du'] !== 1) {
         return;
     }
     static $prevu = [];
@@ -3817,10 +3824,200 @@ function googleAgendaRelireBientot(int $compteId): void
         @set_time_limit(90);
         try {
             googleAgendaRelire($compteId);
+            googleAgendaLireTout($compteId);   // mission 171b
         } catch (Throwable $e) {
             error_log('google agenda : relecture interrompue, compte ' . $compteId . ' : ' . $e->getMessage());
         }
     });
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   MISSION 171b (chef, 08/12) : CHARLY LIT TOUT LE GOOGLE AGENDA
+
+   Seulement si la case « Laisser Charly lire tout mon Google Agenda »
+   est cochée (lire_tout, décochée par défaut). L'agenda principal,
+   les 30 prochains jours (à partir d'aujourd'hui) : chaque passage
+   relit cette fenêtre en entier (occurrences des événements répétés
+   comprises) et met TimeCool en miroir. Un rendez-vous lu porte
+   l'uid « gg_… » et google: true : il est en lecture seule dans
+   TimeCool, ne repart jamais vers Google, et disparaît de TimeCool
+   s'il disparaît de Google. Ce que TimeCool a envoyé (la marque
+   timecool_uid) n'est jamais relu ici. Décocher la case ou
+   désynchroniser retire ces rendez-vous de TimeCool.
+   ═══════════════════════════════════════════════════════════════ */
+
+/** Jours lus devant soi. */
+const GOOGLE_AGENDA_LIRE_JOURS = 30;
+
+/** Pages lues au plus (250 événements par page) ; au-delà, rien n'est retiré (dans le doute, on garde). */
+const GOOGLE_AGENDA_LIRE_PAGES = 4;
+
+/** L'uid TimeCool d'un événement lu dans Google. */
+function googleAgendaUidLu(string $googleId): string
+{
+    return 'gg_' . substr(sha1($googleId), 0, 40);
+}
+
+/**
+ * Le rendez-vous TimeCool d'un événement lu dans Google (fonction pure), ou null s'il ne doit pas venir :
+ * annulé, envoyé par TimeCool (marque), lieu de travail, anniversaire de contact, ou sans date lisible.
+ */
+function googleAgendaRdvLu(array $item, string $fuseau): ?array
+{
+    $id = $item['id'] ?? null;
+    if (!is_string($id) || $id === '' || ($item['status'] ?? '') === 'cancelled') {
+        return null;
+    }
+    if (isset($item['extendedProperties']['private']['timecool_uid'])) {
+        return null;   // envoyé par TimeCool : il y est déjà
+    }
+    if (in_array($item['eventType'] ?? 'default', ['workingLocation', 'birthday'], true)) {
+        return null;
+    }
+    $uid = googleAgendaUidLu($id);
+    $rdv = googleAgendaRdvDepuisGoogle(['id' => $uid, 'title' => '', 'mode' => 'user', 'cat' => 'perso',
+        'calendarId' => 'cal_default', 'google' => true, 'googleId' => $id], $item, $fuseau);
+    if ($rdv === null) {
+        return null;
+    }
+    if (trim((string) ($rdv['title'] ?? '')) === '') {
+        $rdv['title'] = 'Rendez-vous Google';
+    }
+    return $rdv;
+}
+
+/**
+ * Le plan du miroir (fonction pure) : ce qui est écrit, ce qui est retiré.
+ *
+ * @param array  $items     événements de la fenêtre (events.list, singleEvents)
+ * @param array  $existants uid gg_… => contenu décodé (non supprimés)
+ * @param string $debut     premier jour de la fenêtre (AAAA-MM-JJ)
+ * @param string $fin       dernier jour de la fenêtre (AAAA-MM-JJ)
+ * @param bool   $complet   toute la fenêtre a été lue : on peut retirer ce qui manque
+ * @return array ['ecrire' => [uid => rdv], 'retirer' => [uid, …]]
+ */
+function googleAgendaLecturePlan(array $items, array $existants, string $fuseau, string $debut, string $fin, bool $complet): array
+{
+    $vus = [];
+    $ecrire = [];
+    foreach ($items as $item) {
+        $rdv = is_array($item) ? googleAgendaRdvLu($item, $fuseau) : null;
+        if ($rdv === null) {
+            continue;
+        }
+        $uid = $rdv['id'];
+        $vus[$uid] = true;
+        $avant = $existants[$uid] ?? null;
+        if ($avant === null || json_encode($avant, JSON_UNESCAPED_UNICODE) !== json_encode($rdv, JSON_UNESCAPED_UNICODE)) {
+            $ecrire[$uid] = $rdv;
+        }
+    }
+    $retirer = [];
+    if ($complet) {
+        foreach ($existants as $uid => $rdv) {
+            $date = is_array($rdv) ? (string) ($rdv['date'] ?? '') : '';
+            $finRdv = is_array($rdv) && is_string($rdv['dateFin'] ?? null) ? $rdv['dateFin'] : $date;
+            // Seulement ce qui touche la fenêtre lue : le passé reste tel qu'il était.
+            if (!isset($vus[$uid]) && $finRdv >= $debut && $date <= $fin) {
+                $retirer[] = (string) $uid;
+            }
+        }
+    }
+    return ['ecrire' => $ecrire, 'retirer' => $retirer];
+}
+
+/** Retire de TimeCool tous les rendez-vous lus dans Google (case décochée, ou désynchronisation). */
+function googleAgendaRetirerLecture(int $compteId): void
+{
+    $lus = Db::tous(
+        "SELECT uid FROM elements WHERE compte_id = ? AND type = 'rdv' AND supprime = 0 AND uid LIKE 'gg\\_%'",
+        [$compteId]
+    );
+    $ecritures = [];
+    foreach ($lus as $r) {
+        $ecritures[] = ['compte_id' => $compteId, 'type' => 'rdv', 'uid' => (string) $r['uid'], 'contenu' => null];
+    }
+    if ($ecritures !== []) {
+        elementsPoser($ecritures);
+    }
+}
+
+/** Un passage de lecture large pour un compte (case cochée), ou le retrait (case décochée). */
+function googleAgendaLireTout(int $compteId): void
+{
+    $l = googleAgendaLiaison($compteId);
+    if ($l === null || $l['erreur'] !== null || !array_key_exists('relu_le', $l)) {
+        return;
+    }
+    if ((int) $l['lire_tout'] !== 1) {
+        googleAgendaRetirerLecture($compteId);
+        return;
+    }
+    $verrou = 'google_agenda_' . $compteId;
+    if ((int) (Db::un('SELECT GET_LOCK(?, 20) AS ok', [$verrou])['ok'] ?? 0) !== 1) {
+        return;
+    }
+    try {
+        Db::req('UPDATE google_agenda SET relu_le = NOW() WHERE compte_id = ?', [$compteId]);
+        $acces = googleAgendaAcces($compteId);
+        if ($acces === null) {
+            return;
+        }
+        $compte = Db::un('SELECT fuseau FROM comptes WHERE id = ?', [$compteId]);
+        $fuseau = is_string($compte['fuseau'] ?? null) && $compte['fuseau'] !== '' ? $compte['fuseau'] : 'Europe/Paris';
+        $zone = new DateTimeZone($fuseau);
+        $jour = new DateTime('today', $zone);
+        $debut = $jour->format('Y-m-d');
+        $finFenetre = (clone $jour)->modify('+' . GOOGLE_AGENDA_LIRE_JOURS . ' days');
+        $fin = (clone $finFenetre)->modify('-1 day')->format('Y-m-d');
+
+        $items = [];
+        $page = null;
+        $complet = false;
+        for ($n = 0; $n < GOOGLE_AGENDA_LIRE_PAGES; $n++) {
+            $q = ['timeMin' => $jour->format(DATE_RFC3339), 'timeMax' => $finFenetre->format(DATE_RFC3339),
+                'singleEvents' => 'true', 'orderBy' => 'startTime', 'maxResults' => 250];
+            if ($page !== null) {
+                $q['pageToken'] = $page;
+            }
+            [$code, $d] = googleAppel('GET', GOOGLE_AGENDA_EVENEMENTS . '?' . http_build_query($q), ['jeton' => $acces]);
+            if ($code !== 200) {
+                error_log('google agenda : lecture large refusee (' . $code . ') compte ' . $compteId);
+                return;   // rien ne change : dans le doute, on garde
+            }
+            foreach ((array) ($d['items'] ?? []) as $it) {
+                if (is_array($it)) {
+                    $items[] = $it;
+                }
+            }
+            if (!is_string($d['nextPageToken'] ?? null)) {
+                $complet = true;
+                break;
+            }
+            $page = $d['nextPageToken'];
+        }
+
+        $existants = [];
+        foreach (Db::tous(
+            "SELECT uid, contenu FROM elements WHERE compte_id = ? AND type = 'rdv' AND supprime = 0 AND uid LIKE 'gg\\_%'",
+            [$compteId]
+        ) as $r) {
+            $existants[(string) $r['uid']] = json_decode((string) $r['contenu'], true);
+        }
+        $plan = googleAgendaLecturePlan($items, $existants, $fuseau, $debut, $fin, $complet);
+        $ecritures = [];
+        foreach ($plan['ecrire'] as $uid => $rdv) {
+            $ecritures[] = ['compte_id' => $compteId, 'type' => 'rdv', 'uid' => $uid, 'contenu' => $rdv];
+        }
+        foreach ($plan['retirer'] as $uid) {
+            $ecritures[] = ['compte_id' => $compteId, 'type' => 'rdv', 'uid' => $uid, 'contenu' => null];
+        }
+        if ($ecritures !== []) {
+            elementsPoser($ecritures);
+        }
+    } finally {
+        Db::un('SELECT RELEASE_LOCK(?)', [$verrou]);
+    }
 }
 
 
@@ -6552,7 +6749,7 @@ switch ($route) {
         $relus = 0;
         $debut = time();
         try {
-            $comptes = Db::tous('SELECT compte_id FROM google_agenda WHERE envoyer = 1 AND erreur IS NULL ORDER BY relu_le IS NOT NULL, relu_le');
+            $comptes = Db::tous('SELECT compte_id FROM google_agenda WHERE (envoyer = 1 OR lire_tout = 1) AND erreur IS NULL ORDER BY relu_le IS NOT NULL, relu_le');
         } catch (PDOException $e) {
             $comptes = [];   // migration 021 pas encore jouée
         }
@@ -6562,6 +6759,7 @@ switch ($route) {
             }
             try {
                 googleAgendaRelire((int) $c['compte_id']);
+                googleAgendaLireTout((int) $c['compte_id']);   // mission 171b
                 $relus++;
             } catch (Throwable $e) {
                 error_log('google agenda : relecture interrompue, compte ' . (int) $c['compte_id'] . ' : ' . $e->getMessage());
@@ -7443,6 +7641,19 @@ switch ($route) {
         $valeurs[] = $compte['id'];
         Db::req('UPDATE google_agenda SET ' . implode(', ', $champs) . ' WHERE compte_id = ?', $valeurs);
         googleAgendaRecopierPlusTard((int) $compte['id']);
+        // Mission 171b : « Laisser Charly lire tout mon Google Agenda ».
+        if (array_key_exists('lire_tout', $corps)) {
+            if ($corps['lire_tout']) {
+                try {
+                    Db::req('UPDATE google_agenda SET relu_le = NULL WHERE compte_id = ?', [$compte['id']]);
+                } catch (PDOException $e) {
+                    // migration 021 pas encore jouée : la lecture attendra
+                }
+                googleAgendaRelireBientot((int) $compte['id']);
+            } else {
+                googleAgendaRetirerLecture((int) $compte['id']);
+            }
+        }
         Rep::ok();
 
     // Délier : on prévient Google, puis on oublie. Même si Google ne
@@ -7459,6 +7670,7 @@ switch ($route) {
             // arrête la recopie, n'efface rien chez Google. Leurs liens sont GARDÉS : si l'on
             // resynchronise, ils restent suivis (modifiés ou supprimés chez Google avec
             // TimeCool) au lieu de rester orphelins — ou d'être recréés en double.
+            googleAgendaRetirerLecture((int) $compte['id']);   // mission 171b
             Db::req('DELETE FROM google_agenda WHERE compte_id = ?', [$compte['id']]);
         }
         Rep::ok();

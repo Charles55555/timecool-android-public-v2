@@ -58,21 +58,21 @@ verifie('Apple / Outlook (pas encore) et « lire mon Google Agenda » (pas encor
 const clesGoogle = (liste.slice(iGoogle, liste.indexOf(']', iGoogle)).match(/'([^']+)'/g) || []).map((x) => x.slice(1, -1));
 verifie('les clés de l entrée Google parlent toutes de Google, d import ou de « mon ancien agenda » ; plus « synchro » seul', clesGoogle.length > 0 && clesGoogle.every((k) => /google|importer|ancien agenda/.test(k)) && !clesGoogle.some((k) => k === 'synchro' || k === 'synchroniser' || k === 'synchronisation'), clesGoogle.join(' | '));
 verifie('la réponse Google dit « un seul sens » et renvoie à « Importer mon ancien agenda »', /un seul sens/.test(liste.slice(iGoogle, iGoogle + 600)) && /Importer mon ancien agenda/.test(liste.slice(iGoogle, iGoogle + 600)));
-verifie('« lire mon Google Agenda » : TimeCool ne lit pas Google, il envoie', /il ne lit pas Google/.test(liste.slice(iLire, iLire + 700)));
+verifie('« lire mon Google Agenda » : Charly explique la case « Laisser Charly lire tout mon Google Agenda » (mission 171b)', /coche « Laisser Charly lire tout mon Google Agenda »/.test(liste.slice(iLire, iLire + 700)));
 // Mise en scène : quelle entrée répond ?
 vm.runInContext('function tcContientMot(texte, expression) { if (!texte || !expression) return false; const lettre = /[a-z0-9à-ÿœæ]/i; let i = texte.indexOf(expression); while (i !== -1) { const avant = i > 0 ? texte[i - 1] : ""; const apres = texte[i + expression.length] || ""; if (!lettre.test(avant) && !lettre.test(apres)) return true; i = texte.indexOf(expression, i + 1); } return false; }', ctx);
 const mTab = page.match(/const _unavailable = \[[\s\S]*?\n  \];/);
 if (mTab) vm.runInContext(mTab[0], ctx);
 const repond = (t) => vm.runInContext('(function () { const u = _unavailable.find(u => u.keys.some(k => tcContientMot(' + JSON.stringify(t.toLowerCase()) + ', k))); return u ? u.reply.slice(0, 12) : null; })()', ctx);
 verifie('« peux-tu te synchroniser avec Outlook ? » → Pas encore', /^Pas encore/.test(repond('peux-tu te synchroniser avec Outlook ?') || ''), repond('peux-tu te synchroniser avec Outlook ?'));
-verifie('« peux-tu lire mon Google Agenda ? » → Pas encore (il ne lit pas Google)', /^Pas encore/.test(repond('peux-tu lire mon google agenda ?') || ''), repond('peux-tu lire mon google agenda ?'));
+verifie('« peux-tu lire mon Google Agenda ? » → Oui, avec la case (mission 171b)', (repond('peux-tu lire mon google agenda ?') || '').indexOf('Oui : menu') === 0,repond('peux-tu lire mon google agenda ?'));
 verifie('« synchronise avec google agenda » → Oui !', /^Oui !/.test(repond('synchronise avec google agenda') || ''), repond('synchronise avec google agenda'));
 verifie('« synchroniser mes appareils » → ne répond plus Google', !/^Oui !/.test(repond('synchroniser mes appareils') || ''), repond('synchroniser mes appareils'));
 
 titre('3b. Le prompt de Charly ne dit plus que la synchro Google arrive');
 const prompt = page.slice(page.indexOf('const TC_DEFAULT_SYSTEM_PROMPT'), page.indexOf('const TC_DEFAULT_SYSTEM_PROMPT') + 40000);
 verifie('plus de « synchro Google Calendar arrive bientôt »', !/synchro Google Calendar arrive/.test(prompt));
-verifie('il sait que Google Agenda existe, dans un seul sens, et qu il ne lit pas Google', /Google Agenda EXISTE déjà/.test(prompt) && /Un seul sens/.test(prompt) && /ne promets JAMAIS que tu lis Google Agenda/.test(prompt));
+verifie('il sait que Google Agenda existe, et qu il ne le lit que si la case est cochée (mission 171b)', /Google Agenda EXISTE déjà/.test(prompt) && /Tu lis Google Agenda SEULEMENT si la case « Laisser Charly lire tout mon Google Agenda » est cochée/.test(prompt) && /Ne dis JAMAIS que quelque chose arrive bientôt/.test(prompt));
 
 titre('4. « Envoyer » remis en marche : l écran relit la date de départ');
 const regler = fonction(page, 'tcGoogleAgendaReglerEnvoi') || '';
