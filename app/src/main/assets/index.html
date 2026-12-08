@@ -1309,7 +1309,7 @@ if (window.pdfjsLib) {
 <div class="page" id="page-pros">
   <div class="page-header">
     <div class="page-title" id="prosTitle">Mes Professionnels</div>
-    <div class="page-subtitle" id="prosSubtitle">Vos professionnels de confiance</div>
+    <div class="page-subtitle" id="prosSubtitle">Tes professionnels de confiance</div>
   </div>
   <div class="search-bar" id="searchBar">
     <input type="text" class="search-input" id="prosSearchInput" placeholder="🔍 Rechercher un métier (ex: dermatologue)" onkeydown="if(event.key==='Enter') doSearch();">
@@ -4114,7 +4114,8 @@ const FEATURE_BY_PAGE = { importagenda:'IMPORT_AGENDA', assistant:'CHARLY_IA', m
 function isMenuItemVisible(id) {
   // "pros" recouvre deux pages différentes selon le mode :
   // côté Particulier c'est le carnet de confiance, côté Pro c'est "Mes clients" (inclus dans le Mode Pro).
-  if (id === 'pros') return mode === 'user' ? FEATURES.CARNET_PROS : FEATURES.MODE_PRO;
+  // Mission 182 : un compte qui a ses professionnels (tc_mes_pros182) voit la page, même interrupteur éteint.
+  if (id === 'pros') return mode === 'user' ? (FEATURES.CARNET_PROS || (typeof tcMesPros182 === 'function' && tcMesPros182().length > 0)) : FEATURES.MODE_PRO;
   const f = FEATURE_BY_PAGE[id];
   return !f || FEATURES[f];
 }
@@ -7332,7 +7333,7 @@ function infoRow(label, value, sensitive=false) {
 function renderPros() {
   const isUser = mode==='user';
   document.getElementById('prosTitle').textContent = isUser?'Mes Professionnels':'Mes Clients';
-  document.getElementById('prosSubtitle').textContent = isUser?'Vos professionnels de confiance':'🔒 Confidentialité garantie';
+  document.getElementById('prosSubtitle').textContent = isUser?'Tes professionnels de confiance':'🔒 Confidentialité garantie';
   document.getElementById('searchBar').classList.toggle('hidden', !isUser);
   const list = document.getElementById('prosList');
   if (isUser) {
@@ -11576,8 +11577,151 @@ function confirmGroupSlot(slot) {
   showToast('✅ RDV synchronisé dans les 4 agendas : ' + slot);
 }
 
+/* ── Mission 182 (chef, 08/12 ; vidéo des investisseurs) : « Mes Professionnels » ─────────────────────────────────────────
+   1. Les trois créneaux de « Prendre RDV » partent du moment où l'on touche : dans les 7 jours qui suivent, du lundi au
+      vendredi sauf les jours fériés (le créneau passe au jour ouvré suivant), de 10h à 13h ou de 14h à 19h, jamais avant l'heure qu'il est, trois jours différents, libres
+      dans l'agenda.
+   2. Un professionnel qui a des types de rendez-vous : « Quel rendez-vous veux-tu prendre ? » d'abord ; l'écran des créneaux
+      redit le type choisi, et le rendez-vous le porte dans son titre.
+   3. Les professionnels rangés dans les données du compte (réglage « tc_mes_pros182 », synchronisé comme les autres
+      réglages), en tête de la page, avant les exemples. Aucune donnée de personne réelle dans le code.
+   Le rendez-vous est ajouté à l'agenda (et gardé), avec le cabinet et l'adresse ; la barre dit ce qui est fait et
+   « Annuler » le retire. */
+const TC_MES_PROS_CLE182 = 'tc_mes_pros182';
+/** Les professionnels du compte : [{ civilite, nom, metier, cabinet, adresse, types: [] }], nettoyés. */
+function tcMesPros182() {
+  let l = [];
+  try { l = JSON.parse(localStorage.getItem(TC_MES_PROS_CLE182) || '[]'); } catch (e) { l = []; }
+  if (!Array.isArray(l)) return [];
+  return l.filter(function (p) { return p && typeof p === 'object' && String(p.nom || '').trim(); }).slice(0, 50).map(function (p) {
+    return {
+      civilite: String(p.civilite || '').trim(), nom: String(p.nom).trim(), metier: String(p.metier || '').trim(),
+      cabinet: String(p.cabinet || '').trim(), adresse: String(p.adresse || '').trim(),
+      types: (Array.isArray(p.types) ? p.types : []).map(function (t) { return String(t || '').trim(); }).filter(Boolean).slice(0, 12)
+    };
+  });
+}
+function tcNomPro182(p) { return (p.civilite ? p.civilite + ' ' : '') + p.nom; }
+function tcSantePro182(p) { return /dent|m[ée]decin|docteur|kin[ée]|infirm|sage-femme|orthodont|ophtalm|dermato|p[ée]diatre|psych|ost[ée]o|podo|pharma/i.test(p.metier + ' ' + p.civilite); }
+function tcIconePro182(p) { return /dent|orthodont/i.test(p.metier) ? '🦷' : (tcSantePro182(p) ? '🩺' : '📅'); }
+
+/* Les débuts possibles (en minutes), une heure de rendez-vous : 10h à 12h, puis 14h à 18h, toutes les demi-heures. */
+const TC_DEBUTS_PRO182 = [600, 630, 660, 690, 720, 840, 870, 900, 930, 960, 990, 1020, 1050, 1080];
+/* Le moment préféré du 1er, du 2e et du 3e créneau : trois moments différents (matin, début et fin d'après-midi). */
+const TC_PREFERES_PRO182 = [600, 870, 1020];
+/** Les trois créneaux à partir de `maintenant` : [{ date: 'AAAA-MM-JJ', debut: minutes, label: 'Mardi 9 décembre — 10h00' }]. */
+function tcCreneauxPro182(maintenant, agenda) {
+  const now = maintenant instanceof Date ? maintenant : new Date();
+  const limite = new Date(now.getTime() + 7 * 24 * 3600 * 1000);
+  const evs = (Array.isArray(agenda) ? agenda : []).filter(function (e) { return e && !e.allDay && e.mode === 'user'; });
+  const res = [];
+  // Un cabinet est fermé un jour férié (Noël, 1er janvier…) : pas de créneau ce jour-là.
+  const feries = {};
+  if (typeof tcFeriesFrancais === 'function') [now.getFullYear(), now.getFullYear() + 1].forEach(function (an) { tcFeriesFrancais(an).forEach(function (f) { feries[f.date] = true; }); });
+  for (let j = 0; j <= 7 && res.length < 3; j++) {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + j);
+    if (d.getDay() === 0 || d.getDay() === 6) continue;
+    const iso = tcISO(d);
+    if (feries[iso]) continue;
+    const pris = evs.filter(function (e) { return e.date === iso; });
+    const pref = TC_PREFERES_PRO182[res.length];
+    // Le moment préféré d'abord, puis les suivants de la journée, puis ceux d'avant.
+    const ordre = TC_DEBUTS_PRO182.filter(function (m) { return m >= pref; }).concat(TC_DEBUTS_PRO182.filter(function (m) { return m < pref; }));
+    for (let k = 0; k < ordre.length; k++) {
+      const m = ordre[k];
+      const debut = new Date(d.getFullYear(), d.getMonth(), d.getDate(), Math.floor(m / 60), m % 60);
+      if (debut.getTime() <= now.getTime() || debut.getTime() > limite.getTime()) continue;
+      if (debut.getHours() * 60 + debut.getMinutes() !== m) continue;   // une heure qui n'existe pas (changement d'heure)
+      const libre = pris.every(function (e) { return !(e.startH * 60 + (e.startM || 0) < m + 60 && e.endH * 60 + (e.endM || 0) > m); });
+      if (!libre) continue;
+      res.push({ date: iso, debut: m, label: tcFormaterDateHumaine(iso) + ' — ' + Math.floor(m / 60) + 'h' + String(m % 60).padStart(2, '0') });
+      break;
+    }
+  }
+  return res;
+}
+
+let _tcPro182 = null;   // { pro, type, creneaux } : le parcours en cours (les boutons ne portent qu'un numéro)
+const TC_BOUTON_PRO182 = 'width:100%; padding:12px; background:#fff; border:2px solid var(--g-blue); color:var(--g-blue); border-radius:10px; font-weight:600; cursor:pointer; margin-bottom:8px;';
+/** « Prendre RDV » : le type d'abord s'il y en a, sinon les créneaux. pro = { nom, types, cabinet, adresse, icone, cat, exemple }. */
+function tcPrendreRdv182(pro) {
+  _tcPro182 = { pro: pro, type: '', creneaux: [] };
+  if (!pro.types || !pro.types.length) {
+    showToast('🧠 L\'IA TimeCool cherche un créneau...');
+    setTimeout(function () { tcMontrerCreneaux182(); }, 800);
+    return;
+  }
+  if (typeof tcBoutonHautFiche177 === 'function') tcBoutonHautFiche177('Fermer');   // mission 177
+  document.getElementById('emTitle').textContent = 'Prendre RDV — ' + pro.nom;
+  document.getElementById('emBody').innerHTML = '<div style="padding:4px 0 8px;"><div style="font-size:15px; font-weight:600; margin-bottom:12px;">Quel rendez-vous veux-tu prendre ?</div>'
+    + pro.types.map(function (t, i) { return '<button type="button" class="tc-type182" style="' + TC_BOUTON_PRO182 + '" onclick="tcChoisirType182(' + i + ')">' + escapeHTML(t) + '</button>'; }).join('')
+    + '</div>';
+  document.getElementById('emActions').innerHTML = '';   // mission 177 : « Fermer » est en haut
+  document.getElementById('eventModal').classList.add('open');
+}
+function tcChoisirType182(i) {
+  if (!_tcPro182 || !_tcPro182.pro.types[i]) return;
+  _tcPro182.type = _tcPro182.pro.types[i];
+  tcMontrerCreneaux182();
+}
+const TC_NOMBRES_PRO182 = ['Aucun créneau libre', 'Un créneau libre', 'Deux créneaux libres', 'Trois créneaux libres'];
+function tcMontrerCreneaux182() {
+  const s = _tcPro182; if (!s) return;
+  s.creneaux = tcCreneauxPro182(new Date(), events);
+  if (typeof tcBoutonHautFiche177 === 'function') tcBoutonHautFiche177('Fermer');   // mission 177
+  document.getElementById('emTitle').textContent = 'Prendre RDV — ' + s.pro.nom;
+  document.getElementById('emBody').innerHTML = (s.type ? '<div class="tc-rappel182" style="display:inline-block; padding:6px 12px; margin:0 0 12px; background:#e8f0fe; color:var(--g-blue); border-radius:14px; font-size:13px; font-weight:600;">' + escapeHTML(s.type) + '</div>' : '')
+    + '<div style="padding:8px 0;"><div class="tc-titre-creneaux182" style="font-size:12px; color:var(--text-sec); margin-bottom:10px;">'
+    + TC_NOMBRES_PRO182[s.creneaux.length] + ' dans ton agenda, du lundi au vendredi, dans les 7 prochains jours' + (s.creneaux.length ? ' :' : '.') + '</div>'
+    + s.creneaux.map(function (c, i) { return '<button type="button" class="tc-creneau182" style="' + TC_BOUTON_PRO182 + '" onclick="tcChoisirCreneau182(' + i + ')">📅 ' + escapeHTML(c.label) + '</button>'; }).join('')
+    + '</div><div style="margin-top:10px; padding:10px; background:#e8f0fe; border-radius:8px; font-size:11px; color:var(--g-blue); text-align:center;">🔒 Le pro ne voit jamais ton agenda — seulement tes créneaux libres</div>';
+  document.getElementById('emActions').innerHTML = '';   // mission 177 : « Fermer » est en haut
+  document.getElementById('eventModal').classList.add('open');
+}
+function tcChoisirCreneau182(i) {
+  const s = _tcPro182; const c = s && s.creneaux[i]; if (!c) return;
+  const p = s.pro;
+  closeEventModal();
+  const id = 'appt_' + Date.now();
+  const fin = c.debut + 60;
+  const ev = { date: c.date, startH: Math.floor(c.debut / 60), startM: c.debut % 60, endH: Math.floor(fin / 60), endM: fin % 60,
+    title: s.type ? p.icone + ' ' + s.type + ' — ' + p.nom : '🦷 ' + p.nom, cat: p.cat, mode: 'user', id: id };
+  const lieu = [p.cabinet, p.adresse].filter(Boolean).join(', ');
+  if (lieu) ev.lieu = lieu;
+  events.push(ev);
+  try { saveEventsToStorage(); } catch (e) {}
+  _tcPro182 = null;
+  const quand = c.label.replace(' — ', ' à ').replace(/h00$/, 'h');
+  if (typeof tcVoirDansAgenda === 'function') tcVoirDansAgenda([id]); else if (currentPage === 'calendar') render();
+  tcBarreAnnuler169('✅ Ajouté à ton agenda : ' + (s.type ? s.type + ' avec ' : '') + p.nom + ', ' + quand.charAt(0).toLowerCase() + quand.slice(1) + '.', function () {
+    const k = events.findIndex(function (e) { return e && e.id === id; });
+    if (k > -1) events.splice(k, 1);
+    try { saveEventsToStorage(); } catch (e) {}
+    if (currentPage === 'calendar') render();
+    showToast('Rendez-vous retiré de ton agenda.');
+  });
+}
+function tcPrendreRdvCompte182(i) {
+  const p = tcMesPros182()[i]; if (!p) return;
+  tcPrendreRdv182({ nom: tcNomPro182(p), types: p.types, cabinet: p.cabinet, adresse: p.adresse, icone: tcIconePro182(p), cat: tcSantePro182(p) ? 'sante' : 'perso' });
+}
+/** La fiche d'un professionnel du compte, en tête de la page. */
+function tcCartePro182(p, i) {
+  const ligne = function (txt, cls) { return txt ? '<div class="card-sub ' + cls + '" style="margin-top:2px;">' + escapeHTML(txt) + '</div>' : ''; };
+  return '<div class="card tc-pro182" style="cursor:default; align-items:flex-start;">'
+    + '<div class="card-avatar" style="background:var(--g-blue);">' + tcIconePro182(p) + '</div>'
+    + '<div class="card-body"><div class="card-title" data-notranslate>' + escapeHTML(tcNomPro182(p)) + '</div>'
+    + ligne(p.metier, 'tc-metier182') + ligne(p.cabinet ? '🏥 ' + p.cabinet : '', 'tc-cabinet182') + ligne(p.adresse ? '📍 ' + p.adresse : '', 'tc-adresse182')
+    + (p.types.length ? '<div class="card-sub tc-types182" style="margin-top:6px;">Rendez-vous possibles :<br>' + p.types.map(function (t) { return '• ' + escapeHTML(t); }).join('<br>') + '</div>' : '')
+    + '</div>'
+    + '<button style="padding:8px 14px; background:var(--g-blue); color:white; border:none; border-radius:18px; font-size:12px; font-weight:500; cursor:pointer; white-space:nowrap;" onclick="tcPrendreRdvCompte182(' + i + ')">📅 Prendre RDV</button>'
+    + '</div>';
+}
+
 // ═══ "PRENDRE RDV" on pros list ═══
 function takeAppointment(proName) {
+  // Mission 182 : les créneaux partent du moment où l'on touche (plus de dates d'avril) ; le rendez-vous est gardé.
+  if (typeof tcPrendreRdv182 === 'function') return tcPrendreRdv182({ nom: proName, types: [], cabinet: '', adresse: '', icone: '🦷', cat: 'red' });
   const modal = document.getElementById('createModal');
   document.getElementById('newEvtTitle').value = '🦷 ' + proName;
   document.getElementById('newEvtType').value = 'sante';
@@ -11620,14 +11764,14 @@ function confirmAppt(proName, label, date, h, m) {
 function renderPros() {
   const isUser = mode==='user';
   document.getElementById('prosTitle').textContent = isUser?'Mes Professionnels':'Mes Clients';
-  document.getElementById('prosSubtitle').textContent = isUser?'Vos professionnels de confiance':'🔒 Confidentialité garantie';
+  document.getElementById('prosSubtitle').textContent = isUser?'Tes professionnels de confiance':'🔒 Confidentialité garantie';
   document.getElementById('searchBar').classList.toggle('hidden', !isUser);
   const list = document.getElementById('prosList');
   if (isUser) {
-    list.innerHTML = `
+    list.innerHTML = `${(typeof tcMesPros182 === 'function' && tcMesPros182().length) ? '<div class="tc-mes-pros182">' + tcMesPros182().map(tcCartePro182).join('') + '</div>' : ''}
       <div style="padding:14px; background:linear-gradient(135deg,#fff4e0,#e8f5e9); border-radius:12px; margin-bottom:14px; cursor:pointer;" onclick="openGroupRdv()">
         <div style="font-size:14px; font-weight:600; color:#c17900;">🎯 RDV de groupe multi-agendas</div>
-        <div style="font-size:11px; color:var(--text-sec); margin-top:4px;">Synchronisez plusieurs agendas en 1 clic grâce à l'IA TimeCool</div>
+        <div style="font-size:11px; color:var(--text-sec); margin-top:4px;">Synchronise plusieurs agendas en 1 clic grâce à l'IA TimeCool</div>
       </div>
       ${userPros.map(p => `
         <div class="card" style="cursor:default;">
@@ -22480,7 +22624,10 @@ function tcReponsePourquoi179(text, prop) {
   // 2. Ce moment-là dans l'agenda : libre, ou ce qu'il croise (nommé).
   const croise = tcCroisements179(infos.date, infos.debut, infos.fin);
   // Chef : « Ce moment croise « Réunion équipe », de 14h à 15h. » ; plusieurs : les deux premiers nommés, puis « et N autres ».
-  const nommes = croise.slice(0, 2).join(' et ') + (croise.length > 2 ? ' et ' + (croise.length - 2) + (croise.length - 2 > 1 ? ' autres' : ' autre') : '');
+  // Chef (08/12) : « « Réunion équipe », de 10h à 11h, « Salon », toute la journée, et 1 autre. »
+  const nommes = croise.length > 2
+    ? croise.slice(0, 2).join(', ') + ', et ' + (croise.length - 2) + (croise.length - 2 > 1 ? ' autres' : ' autre')
+    : croise.join(' et ');
   const agenda = croise.length ? 'Ce moment croise ' + nommes + '.' : 'Ce moment est libre dans ton agenda.';
   // 3. « Mes disponibilités », dans une phrase à part (chef : « Il est dans tes heures habituelles, de 9h à 18h. »).
   const pl = typeof tcPlagesDuJour === 'function' ? tcPlagesDuJour(d) : { plages: [], defaut: true };
@@ -44080,6 +44227,8 @@ const TC_SYNC_TYPES = {
       const langueAvant = (typeof tcLangueAvantConnexion === 'function') ? tcLangueAvantConnexion() : '';
       if (langueAvant) voulus.timecool_language = langueAvant;
       let themeAvant = null;
+      let prosAvant182 = null;   // mission 182
+      try { prosAvant182 = localStorage.getItem('tc_mes_pros182'); } catch (e) {}
       try { themeAvant = localStorage.getItem('tc_theme'); } catch (e) {}
 
       // Un réglage effacé ailleurs doit l'être ici : la liste reçue dit
@@ -44096,6 +44245,10 @@ const TC_SYNC_TYPES = {
       Object.keys(voulus).forEach(function (k) {
         try { localStorage.setItem(k, voulus[k]); } catch (e) {}
       });
+      // Mission 182 : les professionnels du compte arrivent ou changent : le menu et la page se refont.
+      if ((voulus.tc_mes_pros182 === undefined ? null : voulus.tc_mes_pros182) !== prosAvant182) {
+        try { if (typeof renderMenu === 'function') renderMenu(); if (typeof currentPage !== 'undefined' && currentPage === 'pros' && typeof renderPros === 'function') renderPros(); } catch (e) {}
+      }
 
       /*
        * Des modules entiers ne lisent leurs réglages qu'au démarrage.

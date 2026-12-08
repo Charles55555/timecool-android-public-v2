@@ -100,7 +100,7 @@ const DIRE = (p) => " const avant = window.__modele; document.getElementById('ch
   const E = 'Parce que tu as demandé 14h. Ce moment croise « Réunion équipe », de 14h à 15h. Il est dans tes heures habituelles, de 9h à 18h.\n' + SUITE;
   verifie('« pourquoi 14h ? » (scénario de l’examen) : le rendez-vous croisé nommé avec ses heures, les disponibilités à part', j((R.e0 || {}).apres) === j([E]) && R.e0.modele === 0, j(R.e0));
   verifie('« pourquoi mercredi ? » : pareil, avec le jour demandé', ((R.e1 || {}).apres || [])[0] === 'Parce que tu as demandé mercredi 9 décembre à 14h. Ce moment croise « Réunion équipe », de 14h à 15h. Il est dans tes heures habituelles, de 9h à 18h.\n' + SUITE, j(R.e1));
-  verifie('trois rendez-vous croisés : les deux premiers nommés, puis « et 1 autre »', ((R.e2 || {}).apres || [])[0] && /Ce moment croise « [^»]+ », [^.]+ et « [^»]+ », [^.]+ et 1 autre\./.test(R.e2.apres[0]) && !/un autre rendez-vous/.test(R.e2.apres[0]), j(R.e2));
+  verifie('trois rendez-vous croisés : les deux premiers nommés, séparés par une virgule, puis « , et 1 autre » (chef, 08/12)', ((R.e2 || {}).apres || [])[0] && R.e2.apres[0].indexOf('Ce moment croise « Réunion équipe », de 14h à 15h, « Appel Paul », de 14h30 à 15h, et 1 autre.') > -1 && !/un autre rendez-vous/.test(R.e2.apres[0]), j(R.e2));
   const d0 = R.d0 || {};
   verifie('« pourquoi pas jeudi à 14h » : pas une question sur la carte, elle suit son chemin d’avant', d0.pourquoi === false, j(d0));
   console.log('');

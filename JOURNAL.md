@@ -4883,3 +4883,14 @@ Charles, 06/12 : pour présenter TimeCool aux entreprises, un dirigeant doit pou
 - « pourquoi pas jeudi à 14h » n'est pas une question sur la proposition : elle suit son chemin d'avant.
 - phrases-charles : trois phrases ajoutées (pourquoi samedi, pourquoi 10h, pourquoi ce jour-là), rejouées avec leurs variantes.
 - Vérifié : verif-pourquoi179, 13 vérifications dans Chrome (modèle compté : jamais appelé). 7 sont rouges sur la page d'avant.
+
+## 08/12/2026 — Mission 182 : « Mes Professionnels » pour la vidéo des investisseurs (session Codeur)
+- Chef, 08/12 (ok de Charles), prioritaire. Avant : « Prendre RDV » proposait trois dates d'avril 2026, passées ; le rendez-vous n'était pas gardé.
+- Créneaux (tcCreneauxPro182) : trois, à partir du moment où l'on touche, dans les 7 jours qui suivent, du lundi au vendredi sauf les jours fériés français (fixes et mobiles : le créneau passe au jour ouvré suivant), de 10h à 13h ou de 14h à 19h (une heure), jamais avant l'heure qu'il est, trois jours différents, à trois moments (10h, 14h30, 17h de préférence), jamais sur un rendez-vous de l'agenda. Pour tous les professionnels de la page.
+- Type : un professionnel qui a des types montre d'abord « Quel rendez-vous veux-tu prendre ? » (un bouton par type) ; l'écran des créneaux redit le type en premier ; le titre du rendez-vous le porte (« 🦷 Détartrage — Dr … »). Sans types : directement les créneaux, comme avant.
+- Professionnels du compte : réglage synchronisé `tc_mes_pros182` (JSON : civilite, nom, metier, cabinet, adresse, types), en tête de la page, avant la bannière et les exemples. Aucune donnée de personne réelle dans le code. Le menu « Mes professionnels » se montre dès que le compte en a (interrupteur CARNET_PROS inchangé pour les autres), et se refait à la réception du réglage.
+- Le rendez-vous est ajouté et gardé (saveEventsToStorage), avec le cabinet et l'adresse en lieu, catégorie Santé pour un métier de santé ; l'agenda s'ouvre sur lui ; barre de 8 s « ✅ Ajouté à ton agenda : … » avec « Annuler ».
+- En-tête des créneaux : « Trois créneaux libres dans ton agenda, du lundi au vendredi, dans les 7 prochains jours : » ; plus d’encadré « Recherche de créneaux compatibles… » au-dessus des créneaux déjà là.
+- Chef : tout le parcours tutoie (« Tes professionnels de confiance », « Synchronise plusieurs agendas… », « ton agenda », « tes créneaux libres »).
+- 179, chef : trois rendez-vous croisés : « « Réunion équipe », de 10h à 11h, « Salon », toute la journée, et 1 autre. ».
+- Vérifié : verif-batterie-dates182-pros (inscrite juste après la batterie de dates) : 17 607 « maintenant » (une année toutes les 30 minutes, les jours difficiles, le 22 et le 31 décembre, le lundi de Pâques), puis le parcours dans Chrome ; 25 vérifications, 13 rouges sur la page d'avant.
