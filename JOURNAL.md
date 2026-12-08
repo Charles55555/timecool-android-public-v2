@@ -4733,3 +4733,19 @@ Charles, 06/12 : pour présenter TimeCool aux entreprises, un dirigeant doit pou
 - Le petit écart vu par la 172 est corrigé : avant 10h, la carte de retard dit « à 1h00 », comme son message (« vers 1h10 »).
 - Examen, décisions du chef : l année quand ce n est pas l année en cours (« jeudi 20 novembre 2025 »), dans le bandeau et sur la carte de Tâches ; toucher le bandeau ouvre la tâche dans Tâches (« Ouvrir › ») ; en semaine, la pastille commence par ⚠️ ; la vue Jour place les rendez-vous depuis la première heure (avant : 8 px fixes, un rendez-vous de 14h tombait vers 11h sous des bandeaux) ; « arrivée vers 1h10 » aussi dans le récapitulatif de plusieurs rendez-vous.
 - Vérifié : verif-retard167 passe ses 15 vérifications dans Chrome (mardi 8/12). 12 sont rouges sur la page d avant. verif-deplacer-au-doigt suit la nouvelle position.
+
+## 08/12/2026 — Mission 168 : « En faire un rendez-vous » sur une tâche (session Codeur)
+- Charles, 06/12 : une tâche peut devenir un rendez-vous.
+- Le bouton « 🗓️ En faire un rendez-vous › » est sur chaque tâche pas encore cochée, avec ou sans date.
+- Il ouvre « Nouveau rendez-vous » :
+  - le titre de la tâche est déjà écrit ;
+  - la date est celle de la tâche, ou aujourd'hui si elle n'en a pas ou si elle est passée ;
+  - l'heure proposée est 9h un autre jour, l'heure ronde qui vient aujourd'hui.
+  - Une ligne redit : « Tu fais de la tâche « X » un rendez-vous… La tâche sera cochée. »
+- Enregistré :
+  - le rendez-vous est dans l'agenda et la tâche est cochée ;
+  - un bandeau reste 8 secondes : « ✅ C’est fait : « X » est un rendez-vous jeudi 10 décembre à 15h. La tâche est cochée. » (la tâche nommée par son nom d’origine si le titre a changé), avec « Annuler » ;
+  - « Annuler » supprime le rendez-vous, décoche la tâche et dit « Annulé : la tâche est revenue, le rendez-vous est supprimé. »
+- Chef : les notes de la tâche suivent dans « Description » ; ce champ, jamais gardé jusqu ici, est enregistré (e.notes), et la fiche du rendez-vous montre « 📝 Note ».
+- « Annuler » dans le formulaire ne change rien. « Nouveau » ordinaire reste comme avant.
+- Vérifié : verif-rdv168, 17 vérifications dans Chrome (mardi 8/12, 10h). 14 sont rouges sur la page d'avant.

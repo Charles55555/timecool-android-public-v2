@@ -1814,10 +1814,11 @@ if (window.pdfjsLib) {
     <div class="modal-handle"></div>
     <div class="modal-header">
       <button class="modal-close" onclick="closeCreateModal()">Annuler</button>
-      <div class="modal-title">Nouveau</div>
+      <div class="modal-title" id="tcTitreNouveau168">Nouveau</div>
       <button class="modal-close" style="background:var(--g-blue); color:white;" onclick="saveNewEvent()">Enregistrer</button>
     </div>
     <div class="modal-body">
+      <div id="tcDepuisTache168" style="display:none; margin:6px 0 4px; padding:10px 12px; border-radius:10px; background:#e8f0fe; color:#174ea6; font-size:12.5px; line-height:1.4;"></div>
       <div style="padding:10px 0; border-bottom:1px solid #eee;">
         <div class="info-label">Titre</div>
         <input type="text" id="newEvtTitle" placeholder="Ajouter un titre" style="width:100%; border:none; outline:none; font-size:16px; padding:6px 0; color:var(--text); background:transparent;">
@@ -6124,6 +6125,7 @@ function openEventModal(e) {
     </div></div>` : tcLigneVideFiche('lieu')}
     ${tcAvecDuRdv118(e).length ? `<div class="event-detail-row"><svg viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg><div style="flex:1;"><div class="event-detail-label" style="display:flex; justify-content:space-between; align-items:center;">Avec${tcCrayonFiche('contact')}</div><div class="event-detail-value" data-notranslate>${escapeHTML(tcAvecDuRdv118(e).map(function (c) { return c.name || ''; }).filter(Boolean).join(', '))}</div></div></div>` : tcLigneVideFiche('contact')}
     ${typeof tcLigneVisioFiche === 'function' ? tcLigneVisioFiche(e) : ''}
+    ${e.notes ? `<div class="event-detail-row tc-note168"><span data-notranslate style="width:20px; text-align:center; font-size:16px;">📝</span><div style="flex:1;"><div class="event-detail-label">Note</div><div class="event-detail-value" style="white-space:pre-wrap;">${escapeHTMLSafe(e.notes)}</div></div></div>` : ''}
     ${typeof tcLigneDocumentsFiche === 'function' ? tcLigneDocumentsFiche(e) : ''}
     <div class="event-detail-row"><svg viewBox="0 0 24 24"><path d="M12 1 3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z"/></svg><div><div class="event-detail-label">Confidentialité</div><div class="event-detail-value" style="color:var(--g-green);">✓ Sur votre appareil</div></div></div>
   `;
@@ -10052,6 +10054,10 @@ function updateProfileSelector() {
 
 // ═══ CREATE EVENT MODAL ═══
 function openCreateModal(prerempli) {
+  // Mission 168 : une ouverture ordinaire ne vient d'aucune tâche.
+  _tcTache168 = null;
+  const _t168 = document.getElementById('tcTitreNouveau168'); if (_t168) _t168.textContent = 'Nouveau';
+  const _d168 = document.getElementById('tcDepuisTache168'); if (_d168) { _d168.style.display = 'none'; _d168.textContent = ''; }
   document.getElementById('newEvtTitle').value = '';
   document.getElementById('newEvtDesc').value = '';
   // « Personnel » par defaut a chaque ouverture, pas seulement la premiere (examen de la mission 21).
@@ -10222,13 +10228,86 @@ function saveNewEvent() {
     date, startH:sh, startM:sm, endH:eh, endM:em,
     title, cat:type, calendarId, mode, id:'new_'+Date.now()
   }, allDay ? { allDay: true } : {}, periode,
+  (function () { const n = ((document.getElementById('newEvtDesc') || {}).value || '').trim(); return n ? { notes: n } : {}; })(),   // mission 168
   tcTypeRdvValide((document.getElementById('newEvtTypeRdv') || {}).value) ? { type: document.getElementById('newEvtTypeRdv').value } : {}));
   saveEventsToStorage();
   // Le Journal d activite garde aussi ce que l on fait a la main (mission 39).
   tcJournaliserRdvManuel('cree', events[events.length - 1]);
   closeCreateModal();
-  showToast('✅ Événement créé');
+  const _fait168 = tcTacheDevenueRdv168(events[events.length - 1]);   // mission 168
+  if (_fait168) tcMontrerTacheRdv168(_fait168); else showToast('✅ Événement créé');
   if (currentPage==='calendar') render();
+  if (_fait168 && currentPage === 'tasks' && typeof renderTasks === 'function') renderTasks();
+}
+
+/* ── Mission 168 (Charles, 06/12) : « En faire un rendez-vous » ──────────────────────────────────────────────────
+   Sur une tâche pas encore cochée, ce bouton ouvre « Nouveau » avec le titre de la tâche et sa date (aujourd'hui si elle
+   n'en a pas ou si elle est passée). Le rendez-vous enregistré, la tâche est cochée : elle est devenue un rendez-vous.
+   Annuler ne change rien. */
+var _tcTache168 = null;   // var : openCreateModal (plus haut) la remet à zéro
+function tcTacheEnRdv168(id) {
+  const t = (typeof tasksList !== 'undefined' ? tasksList : []).find(function (x) { return x && x.id === id; });
+  if (!t) return;
+  const n = new Date(), auj = fmt(n);
+  const jour = t.dueDate && t.dueDate >= auj ? t.dueDate : auj;
+  openCreateModal({ date: jour, heure: jour === auj ? Math.min(n.getHours() + 1, 23) : 9, minute: 0 });
+  _tcTache168 = t.id;
+  document.getElementById('newEvtTitle').value = t.title;
+  document.getElementById('newEvtDesc').value = t.notes || '';   // chef : les notes de la tâche suivent
+  const titre = document.getElementById('tcTitreNouveau168'); if (titre) titre.textContent = 'Nouveau rendez-vous';
+  const l = document.getElementById('tcDepuisTache168');
+  if (l) { l.textContent = '📅 Tu fais de la tâche « ' + t.title + ' » un rendez-vous. Choisis le jour et l’heure, puis touche « Enregistrer ». La tâche sera cochée.'; l.style.display = 'block'; }
+}
+function tcTacheDevenueRdv168(e) {
+  const id = _tcTache168; _tcTache168 = null;
+  const t = id ? tasksList.find(function (x) { return x && x.id === id; }) : null;
+  if (!t || !e) return null;
+  const etaitCochee = !!t.done;
+  if (!t.done) { t.done = true; t.completedAt = new Date().toISOString(); saveTasks(); }
+  const p = String(e.date).split('-').map(Number), d = new Date(p[0], p[1] - 1, p[2]);
+  const quand = d.toLocaleDateString('fr-FR', d.getFullYear() === new Date().getFullYear() ? { weekday: 'long', day: 'numeric', month: 'long' } : { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+    + (e.allDay ? '' : ' à ' + e.startH + 'h' + (e.startM ? String(e.startM).padStart(2, '0') : ''));
+  // Chef : deux phrases courtes ; la tâche nommée par son nom d'origine si le titre a changé.
+  const texte = '✅ C’est fait : « ' + e.title + ' » est un rendez-vous ' + quand + '. '
+    + (e.title === t.title ? 'La tâche est cochée.' : 'La tâche « ' + t.title + ' » est cochée.');
+  return { texte: texte, rdv: e.id, tache: t.id, etaitCochee: etaitCochee };
+}
+
+/** Le message de fin, 8 secondes, avec « Annuler » (le même bandeau que « Déplacé vers … »). */
+var _tcDernier168 = null;
+function tcMontrerTacheRdv168(f) {
+  if (_tcDernier168 && _tcDernier168.minuteur) clearTimeout(_tcDernier168.minuteur);
+  let b = document.getElementById('tcTacheRdvBarre168');
+  if (!b) { b = document.createElement('div'); b.id = 'tcTacheRdvBarre168'; b.className = 'tc-deplace-barre'; document.body.appendChild(b); }
+  b.innerHTML = '<span></span><button type="button" onclick="tcAnnulerTacheRdv168()">Annuler</button>';
+  b.firstChild.textContent = f.texte;
+  b.classList.add('show');
+  _tcDernier168 = Object.assign({}, f, { minuteur: setTimeout(tcCacherTacheRdv168, 8000) });
+}
+function tcCacherTacheRdv168() {
+  const b = document.getElementById('tcTacheRdvBarre168');
+  if (b) b.classList.remove('show');
+  if (_tcDernier168) _tcDernier168.minuteur = null;
+}
+/** « Annuler » : le rendez-vous est supprimé, la tâche revient. */
+function tcAnnulerTacheRdv168() {
+  const f = _tcDernier168; _tcDernier168 = null;
+  if (f && f.minuteur) clearTimeout(f.minuteur);
+  tcCacherTacheRdv168();
+  if (!f) return false;
+  const i = events.findIndex(function (x) { return x && x.id === f.rdv; });
+  if (i >= 0) {
+    const e = events[i];
+    events.splice(i, 1);
+    saveEventsToStorage();
+    if (typeof tcJournaliserRdvManuel === 'function') tcJournaliserRdvManuel('supprime', e);
+  }
+  const t = tasksList.find(function (x) { return x && x.id === f.tache; });
+  if (t && !f.etaitCochee) { t.done = false; t.completedAt = null; saveTasks(); }
+  if (currentPage === 'calendar') render();
+  if (currentPage === 'tasks' && typeof renderTasks === 'function') renderTasks();
+  showToast('Annulé : la tâche est revenue, le rendez-vous est supprimé.');
+  return true;
 }
 
 // ═══ CHARLY IA — PARCOURS GUIDÉ ═══
@@ -39261,6 +39340,13 @@ function renderTasks() {
             <span data-notranslate style="font-size:14px;">📅</span>
             <span style="flex:1; font-size:12.5px; color:var(--text-sec);">Afficher dans mon agenda</span>
             <span style="font-size:12px; font-weight:600; color:${t.agenda ? '#34a853' : '#9aa0a6'};">${t.agenda ? '✓ Dans l’agenda' : '+ Ajouter'}</span>
+          </div>
+        ` : ''}
+        ${!t.done ? `
+          <div class="tc-en-rdv168" onclick="tcTacheEnRdv168('${t.id}')" style="display:flex; align-items:center; gap:8px; padding:10px 14px; border-top:1px solid var(--border); cursor:pointer; background:var(--bg-soft);">
+            <span data-notranslate style="font-size:14px;">🗓️</span>
+            <span style="flex:1; font-size:12.5px; color:var(--g-blue); font-weight:600;">En faire un rendez-vous</span>
+            <span style="font-size:14px; color:var(--g-blue);">›</span>
           </div>
         ` : ''}
       </div>
