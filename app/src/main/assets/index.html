@@ -20858,15 +20858,24 @@ function tcSimple170(s) {
 }
 /** La date dite en fin de texte : { date: 'AAAA-MM-JJ' | null, invalide: 'le 31 novembre' | null, reste }. */
 function tcDateFin170(texte) {
-  const brut = String(texte || '').normalize('NFC').trim();
-  const s = tcSimple170(brut);
+  let brut = String(texte || '').normalize('NFC').trim();
+  let s = tcSimple170(brut);
+  // Mission 170 bis (chef) : une heure après la date (« demain 10h », « vendredi à 9h30 ») ne l'empêche plus d'être lue.
+  const h170 = /\s+(?:a |vers |des )?\d{1,2}\s?h(?:\s?\d{2})?\s*[.!]*$|\s+(?:a |vers |des )?\d{1,2}:\d{2}\s*[.!]*$/.exec(s);
+  // L'heure reste dans le titre (« Appeler Paul à 9h30 »), seul le jour devient la date (chef).
+  let heure170 = '';
+  if (h170 && new RegExp('(?:^|\\s)(' + TC_DATE_RE170 + ')\\s*$').test(s.slice(0, h170.index))) {
+    heure170 = brut.slice(h170.index).trim().replace(/[.!]+$/, '');
+    if (!/^(?:à|a|vers|dès|des)\s/i.test(heure170)) heure170 = 'à ' + heure170;
+    brut = brut.slice(0, h170.index); s = s.slice(0, h170.index);
+  }
   const m = new RegExp('(?:^|\\s)(' + TC_DATE_RE170 + ')\\s*[.!]*$').exec(s);
   if (!m) return { date: null, invalide: null, reste: brut };
   const debut = m.index + m[0].indexOf(m[1]);
-  const reste = brut.slice(0, debut).replace(/[\s,;:.\-–—]+$/, '').trim();
+  const reste = (brut.slice(0, debut).replace(/[\s,;:.\-–—]+$/, '').trim() + (heure170 ? ' ' + heure170 : '')).trim();
   // La même lecture que les rappels (« rappelle-moi mardi de… ») : une seule règle pour les deux (chef).
   const d = typeof tcDateDemandee === 'function' ? tcDateDemandee(m[1], new Date()) : null;
-  if (!d) return { date: null, invalide: null, reste: brut };
+  if (!d) return { date: null, invalide: null, reste: String(texte || '').normalize('NFC').trim() };
   if (d.invalide || !d.date) return { date: null, invalide: brut.slice(debut, debut + m[1].length), reste: reste };
   return { date: tcISO(d.date), invalide: null, reste: reste };
 }

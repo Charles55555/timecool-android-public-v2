@@ -4794,3 +4794,10 @@ Charles, 06/12 : pour présenter TimeCool aux entreprises, un dirigeant doit pou
 - « Qu'ai-je à faire aujourd'hui ? » (avec « à faire » ou « tâches ») : la même réponse d'agenda, puis en dernier « Tes tâches pour aujourd'hui (N) ». Sans « à faire », rien ne change.
 - Les rappels ne changent pas : « rappelle-moi de… » reste un rendez-vous « Rappel : … ».
 - Vérifié : verif-taches170, 47 vérifications dans Chrome (mardi 8/12, 10h, modèle compté : jamais appelé).
+
+## 08/12/2026 — Mission 170 bis : les dates des tâches (session Codeur)
+- Chef, 08/12, à la suite des remarques de l'examen de la 170.
+- « … le notaire demain 10h », « … vendredi à 9h30 », « … demain 18:00 » : une heure placée après la date ne l'empêche plus d'être lue. La tâche prend la date ; l'heure reste dans le titre (chef) : « Appeler Paul à 9h30 », « … le notaire à 10h ».
+- Une heure sans date devant reste dans le titre : « acheter du pain 10h », « réserver un restaurant 20h samedi ».
+- « payer la facture du 15 » ne change pas : « du 15 » sans mois n'est pas une date, le titre reste entier, sans date.
+- Vérifié : verif-taches170bis, 9 vérifications dans Chrome (mardi 8/12, 10h, modèle compté : jamais appelé). 4 sont rouges sur la page d'avant.

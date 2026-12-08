@@ -222,6 +222,8 @@ lancer verif-rdv168 "$PAGE"
 lancer verif-anniv169 "$PAGE"
 # Mission 170 (Charles, 06/12) : Charly gère les tâches.
 lancer verif-taches170 "$PAGE"
+# Mission 170 bis (chef, 08/12) : les dates des tâches.
+lancer verif-taches170bis "$PAGE"
 # Mission 163 bis (Charles, 07/12) : règles d'or sur le parcours de la carte de visite.
 lancer verif-regles163 "$PAGE"
 # Mission 155 : une création dont la page connaît le jour : sa proposition quand le modèle répond sans carte (« déjà passée »…).
