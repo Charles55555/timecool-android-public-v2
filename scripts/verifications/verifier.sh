@@ -232,6 +232,8 @@ lancer verif-google-lecture171b "$PAGE" "$API"
 lancer verif-fermer177 "$PAGE"
 # Mission 178 (chef, 08/12) : pas de « Réponds « oui » ou « non » » quand les boutons sont là.
 lancer verif-reponds178 "$PAGE"
+# Mission 179 (chef, 08/12) : « pourquoi samedi ? » sur une proposition.
+lancer verif-pourquoi179 "$PAGE"
 # Mission 163 bis (Charles, 07/12) : règles d'or sur le parcours de la carte de visite.
 lancer verif-regles163 "$PAGE"
 # Mission 155 : une création dont la page connaît le jour : sa proposition quand le modèle répond sans carte (« déjà passée »…).

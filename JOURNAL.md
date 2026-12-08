@@ -4870,3 +4870,16 @@ Charles, 06/12 : pour présenter TimeCool aux entreprises, un dirigeant doit pou
 - Répondre au clavier marche toujours.
 - Remarque de l'examen 177 (chef) : en modification d'un rendez-vous, la ligne « Prévenir — retard, annulation, décalage » ne s'affiche pas ; elle revient sur la fiche.
 - Vérifié : verif-reponds178, 9 vérifications dans Chrome. 5 sont rouges sur la page d'avant.
+
+## 08/12/2026 — Mission 179 : « pourquoi samedi ? » sur une proposition (session Codeur)
+- Chef, 08/12. Avant, la question gardait la proposition mais personne n'y répondait : le modèle inventait une raison.
+- Maintenant, quand une proposition attend, « pourquoi samedi ? », « pourquoi 10h ? », « pourquoi cette heure ? » ou « pourquoi ce jour-là ? » reçoivent une réponse de Charly lui-même (tcPourquoiCarte179, tcReponsePourquoi179), sans le modèle.
+- Les mêmes questions marchent aussi avec « et », « mais » ou « stp » devant.
+- La réponse, en phrases courtes et vraies (textes du chef), tirées de ce qu'il voit :
+  - ce que la demande disait : « Parce que tu as demandé samedi 12 décembre à 10h. », sinon « Je te l'ai proposé jeudi 10 décembre à 15h. » ;
+  - l'agenda à ce moment-là : « Ce moment est libre dans ton agenda. », ou le rendez-vous croisé nommé avec ses heures : « Ce moment croise « Réunion équipe », de 14h à 15h. » (les deux premiers, puis « et N autres ») ;
+  - Mes disponibilités, dans une phrase à part : « Il est dans tes heures habituelles, de 9h à 18h. », « Il est dans tes disponibilités, de 14h à 18h. » ou « Il est en dehors de tes disponibilités. ».
+- Puis : « Tu la valides, ou tu veux une autre heure ? ». La proposition reste, et « oui » la valide.
+- « pourquoi pas jeudi à 14h » n'est pas une question sur la proposition : elle suit son chemin d'avant.
+- phrases-charles : trois phrases ajoutées (pourquoi samedi, pourquoi 10h, pourquoi ce jour-là), rejouées avec leurs variantes.
+- Vérifié : verif-pourquoi179, 13 vérifications dans Chrome (modèle compté : jamais appelé). 7 sont rouges sur la page d'avant.

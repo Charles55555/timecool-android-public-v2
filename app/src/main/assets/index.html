@@ -22428,6 +22428,69 @@ function tcQuestionSurLaCarte163(text, carte) {
   return reste.split(' ').every(function (w) { return permis.indexOf(w) > -1; });
 }
 
+/* ── Mission 179 (chef, 08/12) : « pourquoi samedi ? », « pourquoi 10h ? » sur une proposition qui attend ──────────────
+   Charly répond au pourquoi en phrases courtes et vraies, tirées de ce qu'il voit : ce que la demande disait, ce qui est
+   pris ce moment-là (nommé, avec son heure), « Mes disponibilités ». La proposition reste au-dessus, on peut toujours la
+   valider. Jamais de raison inventée : un fait qu'il ne voit pas n'est pas dit. */
+function tcPourquoiCarte179(text, prop) {
+  // « et pourquoi samedi ? », « stp pourquoi 10h ? », « mais pourquoi ? » : le petit mot devant ne change rien.
+  const t = tcSansAccents(String(text || '').toLowerCase()).trim().replace(/^(?:(?:et|mais|stp|svp|charly|ok|euh)[\s,]+)+/, '');
+  if (!prop || !/^pourquoi\b/.test(t) || typeof tcQuestionSurLaCarte163 !== 'function') return false;
+  return tcQuestionSurLaCarte163(t, prop.content || '');
+}
+function tcHeure179(min) {
+  return Math.floor(min / 60) + 'h' + (min % 60 ? String(min % 60).padStart(2, '0') : '');
+}
+/** Les rendez-vous de l'agenda qui croisent ce moment-là, nommés : « « Réunion équipe » (14h-15h) ». */
+function tcCroisements179(date, debut, fin) {
+  return (Array.isArray(events) ? events : []).filter(function (e) {
+    if (!e || e.mode !== mode || !(typeof tcEvenementCouvre === 'function' ? tcEvenementCouvre(e, date) : e.date === date)) return false;
+    if (e.allDay) return true;
+    return e.startH * 60 + e.startM < fin && e.endH * 60 + e.endM > debut;
+  }).map(function (e) {
+    return '« ' + e.title + ' », ' + (e.allDay ? 'toute la journée' : 'de ' + tcHeure179(e.startH * 60 + e.startM) + ' à ' + tcHeure179(e.endH * 60 + e.endM));
+  });
+}
+/** La réponse au pourquoi, puis la suite. */
+function tcReponsePourquoi179(text, prop) {
+  const SUITE = '\nTu la valides, ou tu veux une autre heure ?';   // chef
+  const infos = typeof tcCarteInfos === 'function' ? tcCarteInfos(prop) : null;
+  if (!infos) return 'Je l’ai proposé d’après ta demande.' + SUITE;
+  const t = tcSansAccents(String(text || '').toLowerCase());
+  const p = infos.date.split('-').map(Number), d = new Date(p[0], p[1] - 1, p[2]);
+  const jour = tcDateMinuscule(infos.date), heure = tcHeure179(infos.debut);
+  // Sur quoi porte la question : l'heure (« pourquoi 10h ? », « pourquoi cette heure ? ») ou le jour (le reste).
+  const surHeure = /(\d{1,2}\s?h|\bheure\b|\bmoment\b|\bcreneau\b)/.test(t) && !/\b(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|jour)\b/.test(t);
+  // 1. Ce que la demande disait (le jour, l'heure).
+  const demande = typeof tcDemandePrecedente === 'function' ? tcDemandePrecedente(prop) : '';
+  let jourDemande = false, heureDemandee = false;
+  try {
+    const dd = demande && typeof tcDateDemandee === 'function' ? tcDateDemandee(demande, new Date()) : null;
+    jourDemande = !!(dd && !dd.invalide && dd.date && tcISO(dd.date) === infos.date);
+  } catch (e) {}
+  try {
+    const hh = demande && typeof tcHeureDansTexte === 'function' ? tcHeureDansTexte(demande.toLowerCase()) : null;
+    heureDemandee = !!(hh && hh.h * 60 + (hh.m || 0) === infos.debut);
+  } catch (e) {}
+  let tete;
+  if (surHeure) tete = heureDemandee ? 'Parce que tu as demandé ' + heure + '.' : 'Je te l’ai proposé ' + jour + ' à ' + heure + '.';
+  else if (jourDemande && heureDemandee) tete = 'Parce que tu as demandé ' + jour + ' à ' + heure + '.';
+  else if (jourDemande) tete = 'Parce que tu as demandé ' + jour + '.';
+  else tete = 'Je te l’ai proposé ' + jour + ' à ' + heure + '.';
+  // 2. Ce moment-là dans l'agenda : libre, ou ce qu'il croise (nommé).
+  const croise = tcCroisements179(infos.date, infos.debut, infos.fin);
+  // Chef : « Ce moment croise « Réunion équipe », de 14h à 15h. » ; plusieurs : les deux premiers nommés, puis « et N autres ».
+  const nommes = croise.slice(0, 2).join(' et ') + (croise.length > 2 ? ' et ' + (croise.length - 2) + (croise.length - 2 > 1 ? ' autres' : ' autre') : '');
+  const agenda = croise.length ? 'Ce moment croise ' + nommes + '.' : 'Ce moment est libre dans ton agenda.';
+  // 3. « Mes disponibilités », dans une phrase à part (chef : « Il est dans tes heures habituelles, de 9h à 18h. »).
+  const pl = typeof tcPlagesDuJour === 'function' ? tcPlagesDuJour(d) : { plages: [], defaut: true };
+  const dans = (pl.plages || []).filter(function (x) { return x.debut <= infos.debut && x.fin >= infos.fin; })[0];
+  const dispo = dans
+    ? (pl.defaut ? 'Il est dans tes heures habituelles, de ' : 'Il est dans tes disponibilités, de ') + tcHeure179(dans.debut) + ' à ' + tcHeure179(dans.fin) + '.'
+    : ((pl.plages || []).length ? 'Il est en dehors de tes disponibilités.' : '');
+  return tete + ' ' + agenda + (dispo ? ' ' + dispo : '') + SUITE;
+}
+
 function tcEstUneNouvelleDemande(text) {
   return tcSansAccents(text).trim().split(/\s+/).length >= 3;
 }
@@ -23484,6 +23547,13 @@ async function charlySendMessage() {
       // « ajoute quand même » sur une carte : la carte telle qu'elle est affichée s'ajoute, même déjà dans l'agenda à l'identique (chef, mission 56).
       if (proposition && !conflit && typeof tcDetecterAjoutQuandMeme === 'function' && tcDetecterAjoutQuandMeme(text)) {
         await tcAjouterCartePendante(text, proposition);
+        return;
+      }
+      // Mission 179 : « pourquoi samedi ? », « pourquoi 10h ? » : la réponse vraie, sans le modèle ; la proposition reste.
+      if (proposition && !conflit && typeof tcPourquoiCarte179 === 'function' && tcPourquoiCarte179(text, proposition)) {
+        tcPousserMessageUtilisateur(text);
+        charlyIA.history.push({ role: 'assistant', nature: 'reponse', content: tcReponsePourquoi179(text, proposition), _pourquoi179: true });
+        renderCharlyChat();
         return;
       }
       // « non c'était pour Hugo » sur une proposition pas encore créée : la carte est refaite avec Hugo (mission 53).

@@ -249,3 +249,8 @@ J'aimerais faire une réservation (restaurant ou hôtel). Pose-moi les questions
 J'aimerais calculer un trajet. Demande-moi les adresses de départ et d'arrivée et l'heure du rendez-vous. |  | modele && sans:libre dans les && sans:Proposition d
 je vais chercher Paul puis rendez-vous chez le médecin |  | modele && sans:libre dans les
 cherche-moi un rendez-vous jeudi |  | texte:jeudi
+
+# --- Mission 179 (chef, 08/12) : « pourquoi samedi ? » sur une proposition : la raison vraie, la proposition reste ---
+Pourquoi samedi ? | Dentiste samedi à 10h | texte:^Parce que tu as demandé samedi .* à 10h\. && texte:Tu la valides, ou tu veux une autre heure && sans:pas bien compris
+Pourquoi 10h ? | Dentiste samedi à 10h | texte:^Parce que tu as demandé 10h\. && texte:Tu la valides, ou tu veux une autre heure
+Pourquoi ce jour-là ? | Dentiste samedi à 10h | texte:^Parce que tu as demandé samedi && texte:Tu la valides, ou tu veux une autre heure
