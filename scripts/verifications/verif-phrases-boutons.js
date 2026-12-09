@@ -17,12 +17,12 @@ const N = '\u00a0';
 titre('Les sept phrases des boutons, mot pour mot (Charles, 15/11)');
 const BOUTONS = {
   rdv: ['Créer un nouveau rdv', 'Pour créer un nouveau rendez-vous, écris-moi ou dis-moi ci-dessous, par exemple' + N + ': Dentiste demain à 15h.'],
-  impprevu: ['Gérer un imprévu', 'Pour gérer un imprévu, écris-moi ou dis-moi ci-dessous, par exemple' + N + ': Décale mon dentiste de demain à vendredi.'],
-  retard: ['Prévenir d\'un retard','Pour prévenir d’un retard, écris-moi ou dis-moi ci-dessous, par exemple' + N + ': Préviens Paul que j’aurai 10 minutes de retard.'],
-  groupe: ['Rendez-vous à plusieurs', 'Pour un rendez-vous à plusieurs, écris-moi ou dis-moi ci-dessous, par exemple' + N + ': Dîner avec Paul et Marie samedi soir.'],
-  malade: ['Je suis malade, décale tout', 'Si tu es malade, écris-moi ou dis-moi ci-dessous, par exemple' + N + ': Je suis malade, décale mes rendez-vous d’aujourd’hui ou de demain.'],
+  impprevu: ['J\'ai un imprévu, aide-moi à m\'organiser', 'Pour gérer un imprévu, écris-moi ou dis-moi ci-dessous, par exemple' + N + ': Décale mon dentiste de demain à vendredi.'],
+  retard: ['Préviens que je vais être en retard','Pour prévenir d’un retard, écris-moi ou dis-moi ci-dessous, par exemple' + N + ': Préviens Paul que j’aurai 10 minutes de retard.'],
+  groupe: ['Tu peux me trouver le créneau libre commun avec mes amis', 'Pour un rendez-vous à plusieurs, écris-moi ou dis-moi ci-dessous, par exemple' + N + ': Dîner avec Paul et Marie samedi soir.'],
+  malade: ['Je suis malade, décale ma journée de demain', 'Si tu es malade, écris-moi ou dis-moi ci-dessous, par exemple' + N + ': Je suis malade, décale mes rendez-vous d’aujourd’hui ou de demain.'],
   libre: ['Quand suis-je libre', 'Pour savoir quand tu es libre, écris-moi ou dis-moi ci-dessous, par exemple' + N + ': Quand suis-je libre mardi, jeudi ou cette semaine' + N + '?'],
-  contact: ['Retrouver un contact', 'Pour retrouver un contact, écris-moi ou dis-moi ci-dessous, par exemple' + N + ': Retrouve Paul.'],
+  contact: ['Retrouve-moi un contact', 'Pour retrouver un contact, écris-moi ou dis-moi ci-dessous, par exemple' + N + ': Retrouve Paul.'],
 };
 const bloc = (page.match(/const TC_PHRASES_BOUTONS = \{[\s\S]*?\n\};/) || [''])[0];
 Object.keys(BOUTONS).forEach((k) => {

@@ -3,6 +3,7 @@
 // Mission 115 (Charles, 17/11 19h) : comme WhatsApp, la bulle de Charly à la taille de son texte ; la colonne vaut aussi en vrai.
 // Mission 160 (06/12) : sur PC, le menu de gauche reste affiché (colonne d'icônes) ; les mesures se font donc depuis le bord
 // gauche de la zone de conversation, et non plus depuis le bord de la fenêtre. Ce qui est vérifié ne change pas.
+// Mission 185 (09/12) : la colonne se compare barre de défilement comprise (l'accueil plus court ne défile plus).
 // Usage : node verif-colonne-conversation.js <index.html>
 const fs = require('fs');
 const path = require('path');
@@ -36,7 +37,7 @@ if (!exe) {
         var user = Array.prototype.filter.call(b.querySelectorAll('div'), function (x) { return x.style && x.style.background === 'var(--g-blue)'; }).map(function (x) { return x.getBoundingClientRect(); });
         var boutons = Array.prototype.filter.call(b.querySelectorAll('button'), function (x) { return /Par téléphone|En personne|En visio/.test(x.innerText); }).map(function (x) { return Math.round(x.getBoundingClientRect().top); });
         return { classe: b.classList.contains('tc-conv-colonne'), largeur: Math.round(r.width), gauche: Math.round(Math.min.apply(null, tous.map(function (x) { return x.left; })) - r.left),
-          droite: Math.round(Math.max.apply(null, tous.map(function (x) { return x.right; })) - r.left), userDroite: user.length ? Math.round(user[user.length - 1].right - r.left) : null, boutons: boutons };
+          droite: Math.round(Math.max.apply(null, tous.map(function (x) { return x.right; })) - r.left), userDroite: user.length ? Math.round(user[user.length - 1].right - r.left) : null, boutons: boutons, barre: b.offsetWidth - b.clientWidth };
       };
       try {
         document.querySelectorAll('#onboardingScreen,[id^=ob],#permissionsScreen,#welcomeSplash').forEach(function (e) { e.style.display = 'none'; });
@@ -119,7 +120,7 @@ if (!exe) {
   }
   const T = jouer('390,844');
   // Chrome sans tête ne descend pas sous 500 px de large : c'est la largeur « téléphone » de cette suite (moins de 700).
-  verifie('téléphone (moins de 700 px) : rien ne change (12 px de chaque côté), démonstration comme hors démonstration', T.demo && T.demo.largeur < 700 && T.demo.gauche === 12 && T.demo.droite >= T.demo.largeur - 30 && T.vrai && T.vrai.gauche === 12 && T.vrai.droite === T.demo.droite, JSON.stringify(T));
+  verifie('téléphone (moins de 700 px) : rien ne change (12 px de chaque côté), démonstration comme hors démonstration', T.demo && T.demo.largeur < 700 && T.demo.gauche === 12 && T.demo.droite >= T.demo.largeur - 30 && T.vrai && T.vrai.gauche === 12 && T.vrai.droite + T.vrai.barre === T.demo.droite + T.demo.barre, JSON.stringify(T));
   bulles(T, 'téléphone — ', 0.85);
 }
 

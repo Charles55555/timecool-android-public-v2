@@ -242,6 +242,10 @@ lancer verif-decaler-carte180 "$PAGE"
 lancer verif-pro-charly183 "$PAGE"
 # Mission 181 (chef, 08/12) : « Julien et Morel » quand un contact s’appelle Julien Morel ; #444 : un rappel n’est jamais une annulation.
 lancer verif-noms-contact181 "$PAGE"
+# Mission 184 (chef, 09/12) : les textes de la fenêtre « Plus » de Charly IA (onze lignes, six anciens gestes, cinq phrases).
+lancer verif-plus184 "$PAGE"
+# Mission 185 (chef, 09/12) : « Voir la démonstration » ouvre une petite fenêtre ; l'invitation quitte l'accueil de Charly IA.
+lancer verif-demo-fenetre185 "$PAGE"
 # Mission 163 bis (Charles, 07/12) : règles d'or sur le parcours de la carte de visite.
 lancer verif-regles163 "$PAGE"
 # Mission 155 : une création dont la page connaît le jour : sa proposition quand le modèle répond sans carte (« déjà passée »…).

@@ -232,7 +232,7 @@ const DUREE_PLUSIEURS = 'Combien de temps ? À plusieurs, c’est 1 h, 2 h ou 3 
   stockage['timecool_rdv_plusieurs'] = PROPOSITION();
   trace.reponseEtat = { statut: 'refusee', membres: [{ reference: 'REF1', prenom: 'Marc', nom: 'Dupont', statut: 'absent' }, { reference: 'REF3', prenom: 'Paul', nom: 'Martin', statut: 'attente' }] };
   await ctx.tcPlusieursVerifier(true);
-  verifie('Marc absent (la convocation est close) : rien n est inscrit, Charly le dit, la proposition est retirée', trace.confirmations.length === 0 && dc() === 'Pour « Travail » (mardi 20 octobre, 16h à 17h), Marc Dupont ne peut pas venir : je n’inscris rien. Relance « Rendez-vous à plusieurs » pour un autre créneau.' && attente().length === 0, dc());
+  verifie('Marc absent (la convocation est close) : rien n est inscrit, Charly le dit, la proposition est retirée', trace.confirmations.length === 0 && dc() === 'Pour « Travail » (mardi 20 octobre, 16h à 17h), Marc Dupont ne peut pas venir : je n’inscris rien. Pour un autre créneau, touche « 👥 Tu peux me trouver le créneau libre commun avec mes amis\u00a0? ».' && attente().length === 0, dc());
   stockage['timecool_rdv_plusieurs'] = JSON.stringify([{ id: 78, titre: 'Travail', cat: 'travail', date: iso(0), debut: 585, fin: 645, heure: 9, references: ['REF1', 'REF3'], noms: ['Marc Dupont', 'Paul Martin'], quand: 'jeudi 15 octobre, 09h45 à 10h45', envoye: 0 }]);
   trace.reponseEtat = { statut: 'attente', membres: [{ reference: 'REF1', prenom: 'Marc', nom: 'Dupont', statut: 'present' }, { reference: 'REF3', prenom: 'Paul', nom: 'Martin', statut: 'attente' }] };
   relance();

@@ -66,7 +66,7 @@ const DER = ' const der = function () { return charlyIA.history[charlyIA.history
       + " charlyIA.history.length = 0; await tcPrevenirRetard('je suis en retard de 10 minutes', null); const vide = der().content;"
       + " return { vide: vide, avec: tcIntroMalade175({ periodeCle: 'demain', excuses: true }, 2, true), sans: tcIntroMalade175({ periodeCle: 'demain', excuses: false }, 2, true), seul: tcIntroMalade175({ periodeCle: 'aujourdhui' }, 1, false) };");
     // 2. « Voir la démonstration » : la démonstration tout de suite ; ce que Charly a créé, puis les exemples ; pas de bandeau ici.
-    R.ouverture = await js(DER + " charlyIA.history.length = 0; renderCharlyChat(); document.getElementById('tcDemoEntete173').click();" + ATT(3500)
+    R.ouverture = await js(DER + " charlyIA.history.length = 0; renderCharlyChat(); document.getElementById('tcDemoEntete173').click(); (document.getElementById('tcFenetreDemo185Lancer') || { click: function () {} }).click(); " + ATT(3500)
       + " const b = document.getElementById('tcDemoBandeau');"
       + " return { demo: !!(_tcDemo && _tcDemo.valerie), textes: charlyIA.history.map(function (m) { return m.content; }), accord: charlyIA.history.some(function (m) { return m._demo && m._demo.accord; }),"
       + "  boutonsAccord: Array.from(document.querySelectorAll('#charlyChatBody button')).filter(function (x) { return /C’est parti|Pas maintenant/.test(x.textContent); }).length,"

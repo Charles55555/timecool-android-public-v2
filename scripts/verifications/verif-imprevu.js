@@ -208,7 +208,7 @@ const memoire = () => vm.runInContext('_tcMarcheArriere', ctx);
   ctx._dispoData = {};
   verifie('la marche arrière lit « prevenus » quand il est là, et garde tout le monde sinon', /Array\.isArray\(m\.prevenus\) && m\.prevenus\.indexOf\(c\.name\) < 0/.test(fonction(page, 'tcMarcheArriere') || '') && /tcQuestionnaireNoms\(contacts\)/.test(fonction(page, 'tcMarcheArriere') || ''));
   verifie('pas de tiret long dans le bloc, pas d assertion arrière dans la page (Safari)', bloc.indexOf('—') < 0 && page.indexOf('(?<') < 0);
-  verifie('le bouton de l écran Charly est inchangé', /charlyQuickAction\('impprevu'\)[^>]*>⚡ Gérer un imprévu<\/button>/.test(page));
+  verifie('le bouton de l écran Charly est inchangé', /charlyQuickAction\('impprevu'\)[^>]*>⚡ J'ai un imprévu, aide-moi à m'organiser\.<\/button>/.test(page));
 
   titre('8. Examinateur : « Quand suis-je libre samedi ? » sur un jour fermé dit la vérité, jamais « aucun créneau libre »');
   const SAMEDI = { debut: new Date(2026, 9, 17), fin: null, label: 'samedi' };

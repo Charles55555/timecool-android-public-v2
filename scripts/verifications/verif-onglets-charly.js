@@ -41,7 +41,7 @@ verifie('quatre onglets exactement', libelles.length === 4, libelles.length + ' 
 verifie('1. ➕ Créer un nouveau rdv', libelles[0] && libelles[0][0] === 'rdv' && libelles[0][1] === '➕ Créer un nouveau rdv', libelles[0] && libelles[0][1]);
 verifie('2. 🕐 Quand suis-je libre ?', libelles[1] && libelles[1][0] === 'libre' && libelles[1][1] === '🕐 Quand suis-je libre ?', libelles[1] && libelles[1][1]);
 verifie('3. 📸 Photo → rendez-vous', libelles[2] && libelles[2][0] === 'photo' && libelles[2][1] === '📸 Photo → rendez-vous', libelles[2] && libelles[2][1]);
-verifie('4. 📅 Créer mon agenda', libelles[3] && libelles[3][0] === 'agenda' && /Créer mon agenda/.test(libelles[3][1]), libelles[3] && libelles[3][1]);
+verifie('4. 📅 Aide-moi à créer mon agenda. (mission 184)', libelles[3] && libelles[3][0] === 'agenda' && libelles[3][1] === '📅 Aide-moi à créer mon agenda.', libelles[3] && libelles[3][1]);
 verifie('« Calculer trajet » n\'est plus un onglet', !/charlyQuickAction\('trajet'\)/.test(page));
 verifie('« Réserver » n\'est plus un onglet', !/charlyQuickAction\('reserver'\)/.test(page));
 verifie("« Prendre RDV » n est plus dans la barre d onglets", !/Prendre RDV/.test(zone));

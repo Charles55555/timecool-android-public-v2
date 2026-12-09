@@ -21,9 +21,13 @@ if (!exe) {
 }
 
 // Mission 158 (Charles, 06/12) : l'ordre des pastilles change, et seulement lui (libellés inchangés).
-const ORDRE = ['rdv', 'libre', 'photo', 'agenda', 'retard', 'impprevu', 'malade', 'groupe', 'contact'];
-const LIBELLES = ['➕ Créer un nouveau rdv', '🕐 Quand suis-je libre ?', '📸 Photo → rendez-vous', '📅 Créer mon agenda', '⏰ Prévenir d\'un retard',
-  '⚡ Gérer un imprévu', '🤒 Je suis malade, décale tout', '👥 Rendez-vous à plusieurs', '👤 Retrouver un contact'];
+// Mission 184 (Charles, 09/12) : six libellés changent, cinq phrases s'ajoutent (sans clé : tcPhrasePlus184).
+const ORDRE = ['rdv', 'libre', 'photo', 'agenda', '', 'retard', 'impprevu', 'malade', '', 'groupe', '', 'contact', '', ''];
+const LIBELLES = ['➕ Créer un nouveau rdv', '🕐 Quand suis-je libre ?', '📸 Photo → rendez-vous', '📅 Aide-moi à créer mon agenda.', '🏢 Aide-moi à créer une réunion.',
+  '⏰ Préviens que je vais être en retard.', '⚡ J\'ai un imprévu, aide-moi à m\'organiser.', '🤒 Je suis malade, décale ma journée de demain.', '✅ Confirme mes rendez-vous de demain.',
+  '👥 Tu peux me trouver le créneau libre commun avec mes amis ?', '🤝 Trouve un créneau libre commun avec mon équipe.', '👤 Retrouve-moi un contact.',
+  '🚗 Combien de temps pour aller à mon prochain rendez-vous ?', '🧭 Tu peux me guider ?'];
+const NP = LIBELLES.length;
 
 /** Dans la page. */
 async function dansLaPage() {
@@ -40,7 +44,7 @@ async function dansLaPage() {
     const l1 = document.getElementById('charlyQuickActions');
     const l2 = document.getElementById('charlyQuickActions2');
     const plus = document.getElementById('charlyPlus151');
-    const cle = (b) => (String(b.getAttribute('onclick') || '').match(/charlyQuickAction\('(\w+)'\)/) || [])[1] || '';
+    const cle = (b) => (String(b.getAttribute('onclick') || '').match(/charlyQuickAction\('(\w+)'\)/) || [])[1] || '';   // mission 184 : '' pour une phrase
     const vu = (b) => getComputedStyle(b).display !== 'none' && b.getBoundingClientRect().width > 0;
     const pastilles = () => Array.prototype.filter.call(document.querySelectorAll('#charlyQuickActions button, #charlyQuickActions2 button'), (b) => b !== plus);
     const etat = () => {
@@ -151,18 +155,19 @@ for (const largeur of [360, 768, 1280, 1920]) {
   const T = jouer(largeur);
   if (T.erreur || T.exception || !T.ligne) { verifie('Chrome a joué le parcours', false, T.erreur || T.exception || j(T).slice(0, 700)); continue; }
   const L = T.ligne;
-  verifie('les 9 pastilles, dans l’ordre d’avant, libellés inchangés', j(L.ordre) === j(ORDRE) && j(L.libelles) === j(LIBELLES), j(L.libelles));
+  verifie('les ' + NP + ' pastilles, dans l’ordre de Charles (mission 184)', j(L.ordre) === j(ORDRE) && j(L.libelles) === j(LIBELLES), j(L.libelles));
   verifie('une seule ligne, sans barre de défilement, aucune pastille coupée', L.uneLigne && !L.defile && L.entieres, j(L));
   verifie('ce qui est montré : les premières, dans l’ordre, au moins une', L.prefixe && L.vues.length >= 1, j(L.vues));
   verifie('la pastille suivante ne tiendrait pas (on montre toutes celles qui tiennent)', L.suivante === null || L.suivante.tiendrait === false, j(L.suivante));
-  verifie('« ⋯ Plus » en bout de ligne seulement s’il en reste', L.plusVu === (L.vues.length < 9) && (!L.plusVu || L.plusAuBout), j([L.plusVu, L.plusAuBout, L.vues.length]));
+  verifie('« ⋯ Plus » en bout de ligne seulement s’il en reste', L.plusVu === (L.vues.length < NP) && (!L.plusVu || L.plusAuBout), j([L.plusVu, L.plusAuBout, L.vues.length]));
   verifie('la 2e ligne d’avant n’existe plus à l’écran', L.deuxiemeLigne === false);
   verifie('la phrase d’aide reste', L.aide === 'Touche l\'option qui correspond à ton besoin : Charly te guide.', L.aide);
-  if (largeur === 1920) verifie('sur un grand écran, tout tient : pas de « ⋯ Plus »', L.vues.length === 9 && !L.plusVu, j(L.vues));
+  // Mission 184 : 14 pastilles, des phrases longues : même un grand écran garde « ⋯ Plus » ; il montre au moins les 4 premières.
+  if (largeur === 1920) verifie('sur un grand écran, au moins les 4 premières sur la ligne', L.vues.length >= 4, j(L.vues));
   if (largeur === 360) verifie('téléphone : « ⋯ Plus » est là', L.plusVu && L.mot === '⋯ Plus', L.mot);
   if (T.panneau) {
     verifie('« ⋯ Plus » ouvre un panneau centré, comme les autres panneaux, titré « Plus »', T.panneau.ouvert && /tc-mod-ov/.test(T.panneau.classe) && T.panneau.centre && T.panneau.titre === 'Plus', j(T.panneau));
-    verifie('il liste toutes les autres pastilles, dans l’ordre, avec leur icône et leur libellé', T.panneau.lignes.length > 0 && j(T.panneau.lignes) === j(T.panneau.attendu) && j(T.panneau.lignes) === j(LIBELLES.slice(9 - T.panneau.lignes.length)), j(T.panneau.lignes));
+    verifie('il liste toutes les autres pastilles, dans l’ordre, avec leur icône et leur libellé', T.panneau.lignes.length > 0 && j(T.panneau.lignes) === j(T.panneau.attendu) && j(T.panneau.lignes) === j(LIBELLES.slice(NP - T.panneau.lignes.length)), j(T.panneau.lignes));
     verifie('toucher une ligne ferme le panneau et fait exactement ce que fait la pastille', T.viaPanneau.ferme && T.viaPanneau.histo.length > 0 && j(T.viaPanneau.histo) === j(T.direct), j([T.viaPanneau, T.direct]));
     verifie('la croix et le fond ferment le panneau sans rien lancer', T.croix.ferme && T.croix.histo === 0 && T.fond.ferme && T.fond.histo === 0, j([T.croix, T.fond]));
     verifie('après le panneau, la ligne est la même', j(T.ligneApres.vues) === j(L.vues) && T.ligneApres.uneLigne && !T.ligneApres.defile, j(T.ligneApres));

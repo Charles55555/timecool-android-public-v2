@@ -1,6 +1,7 @@
 // Mission 158 (Charles, 06/12) : les boutons en haut de Charly IA dans le nouvel ordre, et rien d'autre ne change.
 // 1. Créer un nouveau rdv  2. Quand suis-je libre ?  3. Photo → rendez-vous  4. Créer mon agenda  5. Prévenir d'un retard
 // 6. Gérer un imprévu  7. Je suis malade, décale tout  8. Rendez-vous à plusieurs  9. Retrouver un contact
+// Mission 184 (Charles, 09/12) : six libellés changent (même geste) ; les cinq nouvelles lignes sont vues par verif-plus184.
 // Une seule rangée dans la page (démo, téléphone, PC, toutes les langues) ; la mission 151 la montre dans l'ordre du code,
 // 1re ligne puis 2e ligne (verif-pastilles-une-ligne le joue dans Chrome). Ici : le code, mot pour mot.
 // Usage : node verif-ordre-boutons158.js <index.html>
@@ -14,12 +15,12 @@ const ATTENDU = [
   ['rdv', '➕ Créer un nouveau rdv', '#e6f4ea', 'var(--g-green)', '#b9e1c4'],
   ['libre', '🕐 Quand suis-je libre ?', '#e6f4ea', 'var(--g-green)', '#b9e1c4'],
   ['photo', '📸 Photo → rendez-vous', '#fff4e0', '#8a6500', '#fbd784'],
-  ['agenda', '📅 Créer mon agenda', '#e8f0fe', 'var(--g-blue)', '#c8d7ee'],
-  ['retard', '⏰ Prévenir d\'un retard', '#fff4e0', '#8a6500', '#fbd784'],
-  ['impprevu', '⚡ Gérer un imprévu', '#fce8e6', 'var(--g-red)', '#f5b8b3'],
-  ['malade', '🤒 Je suis malade, décale tout', '#fce8e6', 'var(--g-red)', '#f5b8b3'],
-  ['groupe', '👥 Rendez-vous à plusieurs', '#e8f0fe', 'var(--g-blue)', '#c8d7ee'],
-  ['contact', '👤 Retrouver un contact', '#e8f0fe', 'var(--g-blue)', '#c8d7ee']
+  ['agenda', '📅 Aide-moi à créer mon agenda.', '#e8f0fe', 'var(--g-blue)', '#c8d7ee'],
+  ['retard', '⏰ Préviens que je vais être en retard.', '#fff4e0', '#8a6500', '#fbd784'],
+  ['impprevu', '⚡ J\'ai un imprévu, aide-moi à m\'organiser.', '#fce8e6', 'var(--g-red)', '#f5b8b3'],
+  ['malade', '🤒 Je suis malade, décale ma journée de demain.', '#fce8e6', 'var(--g-red)', '#f5b8b3'],
+  ['groupe', '👥 Tu peux me trouver le créneau libre commun avec mes amis\u00a0?', '#e8f0fe', 'var(--g-blue)', '#c8d7ee'],
+  ['contact', '👤 Retrouve-moi un contact.', '#e8f0fe', 'var(--g-blue)', '#c8d7ee']
 ];
 const l1 = (page.match(/<div id="charlyQuickActions" [^>]*>[\s\S]*?\n  <\/div>/) || [''])[0];
 const l2 = (page.match(/<div id="charlyQuickActions2" [^>]*>[\s\S]*?\n  <\/div>/) || [''])[0];

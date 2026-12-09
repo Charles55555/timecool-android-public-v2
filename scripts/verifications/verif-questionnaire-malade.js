@@ -204,7 +204,7 @@ const quand = (d, h) => ctx.tcQuestionnaireQuand(d, h);
   ctx.tcAppliquerDeplacement([{ ev: ctx.events.find((e) => e.id === 'g'), p: { date: iso(3), startH: 9, startM: 0, endH: 10, endM: 0 } }]);
   verifie('sans option, tcAppliquerDeplacement dit « C’est fait » et montre son toast comme avant', /C\\?'est fait, rendez-vous déplacé/.test(dc()) && trace.toasts.length === 1, dc());
   verifie('pas de tiret long dans le bloc, pas d assertion arrière dans la page (Safari)', bloc.indexOf('—') < 0 && page.indexOf('(?<') < 0);
-  verifie('le bouton de l écran Charly est inchangé (texte et place)', /charlyQuickAction\('malade'\)[^>]*>🤒 Je suis malade, décale tout<\/button>/.test(page));
+  verifie('le bouton de l écran Charly est inchangé (texte et place)', /charlyQuickAction\('malade'\)[^>]*>🤒 Je suis malade, décale ma journée de demain\.<\/button>/.test(page));
 
   titre('9. Examinateur : deux contacts par SMS ou email (un bouton par message, rien d ouvert en boucle) ; un contact avec deux rendez-vous');
   reinit([ev('e', 'Réunion', 1, 9, 0, 10, 0, { contact: 'c2' }), ev('f2', 'Kiné', 1, 11, 0, 12, 0, { contact: 'c3' }), ev('g', 'Banque', 2, 10, 0, 11, 0)]);

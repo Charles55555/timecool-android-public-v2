@@ -49,7 +49,7 @@ async function dansLaPage(D) {
     navigate('assistant'); await attendre(400);
     R.avant = { contacts: contactsList.map((c) => c.id), dispo: localStorage.getItem('timecool_disponibilites'), validation: localStorage.getItem('tc_rdv_validation') };
     // 1. Mission 175 : plus de question d'accord : deux touchers rapides ouvrent la démonstration, une seule fois.
-    document.getElementById('tcDemoEntete173').click(); document.getElementById('tcDemoEntete173').click(); await attendre(1500);
+    document.getElementById('tcDemoEntete173').click(); document.getElementById('tcDemoEntete173').click(); (document.getElementById('tcFenetreDemo185Lancer') || { click: function () {} }).click(); await attendre(1500);   // mission 185 : la petite fenêtre, puis « Lancer »
     R.ouverture = { demo: tcDemoActive(), textes: charlyIA.history.map((m) => String(m.content || '')), listes: charlyIA.history.map((m) => !!(m._demo && m._demo.phrases)), choix: choix() };
     // 2. Dedans.
     loadDispo();

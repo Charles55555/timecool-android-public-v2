@@ -59,7 +59,7 @@ verifie('plusieurs : la liste et « Lequel ? », une carte par contact', plusieu
 const absent = dire('Dr Zorglub tu peux me le retrouver dans mes contacts');
 verifie('aucun : « Je n’ai trouvé personne qui s’appelle Dr Zorglub dans tes contacts. »', absent.pris && absent.c === 'Je n’ai trouvé personne qui s’appelle Dr Zorglub dans tes contacts.' && !absent.der._ficheAttente, absent.c);
 const html = ctx.tcRendreFiches(absent.der);
-verifie('aucun : le bouton « 👤 Retrouver un contact », aucun « Ajouter »', /charlyQuickAction\('contact'\)/.test(html) && /👤 Retrouver un contact/.test(html) && !/Ajouter/.test(html), html);
+verifie('aucun : le bouton « 👤 Retrouve-moi un contact. », aucun « Ajouter »', /charlyQuickAction\('contact'\)/.test(html) && /👤 Retrouve-moi un contact\./.test(html) && !/Ajouter/.test(html), html);
 const minus = dire('zorglub tu peux le retrouver dans mes contacts');
 verifie('aucun, en minuscules : « Zorglub »', minus.c === 'Je n’ai trouvé personne qui s’appelle Zorglub dans tes contacts.', minus.c);
 const proche = dire('Hugo Sellam tu peux me le retrouver dans mes contacts');

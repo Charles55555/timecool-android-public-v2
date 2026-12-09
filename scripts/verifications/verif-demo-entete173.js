@@ -4,6 +4,8 @@
 // Téléphone : le bouton sur sa propre ligne, sous « Charly IA », pleine largeur ; PC : tout sur une ligne.
 // Pendant la démo : un seul « Stopper la démo » sur la page de Charly (le bandeau dit seulement « Démonstration ») ; sur les
 // autres pages, le bandeau garde son bouton. Charly Pro IA ne change pas. Les textes passent par la traduction (16 langues).
+// Mission 185 (Charles, 09/12) : le bouton du haut ouvre d'abord une petite fenêtre ; « Lancer la démonstration » fait ce qu'il
+// faisait. L'accueil perd l'invitation et « Clique ci-dessus… ».
 // Usage : node verif-demo-entete173.js <index.html>   (TC_CHROME)
 const fs = require('fs'), path = require('path'), os = require('os'), http = require('http'), net = require('net');
 const { spawn } = require('child_process');
@@ -23,7 +25,7 @@ const TEXTES = {
   confirmerTitre: 'Supprimer tous les exemples' + NB + '?',
   confirmerRappel: 'Tes vrais contacts et tes vrais rendez-vous ne bougent pas.',
   confirmerOui: 'Oui', confirmerNon: 'Non',
-  accueilVoir: 'Clique ci-dessus sur le bouton «' + NB + 'Voir la démonstration' + NB + '».',
+  lancer185: 'Lancer la démonstration', fermer185: 'Fermer',   // mission 185 (accueilVoir n'existe plus)
   accueilExemples: 'Tu as gardé les exemples de la démonstration. Pour les enlever, clique ci-dessus sur le bouton «' + NB + 'Supprimer les exemples' + NB + '».',
 };
 Object.keys(TEXTES).forEach((k) => verifie('texte ' + k + ' : « ' + TEXTES[k] + ' »', page.indexOf('  ' + k + ": '" + TEXTES[k] + "',") > -1));
@@ -33,6 +35,7 @@ verifie('les messages « C’est gardé » disent « touche « Supprimer les exe
 verifie('l accueil garde son texte (l invitation et la phrase d exemple)', page.indexOf("const TC_CHARLY_ACCUEIL_DEMO = [\n  'Tu veux voir tout ce dont je suis capable" + NB + "?',\n  'Je te montre avec un agenda d’exemple et des contacts d’exemple.',\n  'Voir la démonstration'\n];") > -1);
 verifie('le bouton de Paramètres reste (tcExemplesCadreHTML → tcSupprimerExemples)', /function tcExemplesCadreHTML\(\)[\s\S]{0,900}onclick="tcSupprimerExemples\(\)"/.test(page));
 verifie('les nouveaux textes sont dans TC_DEMO_V_TEXTES : traduits d avance avec ceux de la démonstration (tcDemoTraduire)', /const TC_DEMO_V_TEXTES = \{[\s\S]{0,4000}accueilExemples:/.test(page) && /Object\.keys\(TC_DEMO_V_TEXTES\)\.forEach/.test(page));
+verifie('mission 185 : plus de « Clique ci-dessus sur le bouton « Voir la démonstration ». » dans la page', page.indexOf('accueilVoir') < 0 && page.indexOf('Clique ci-dessus sur le bouton «' + NB + 'Voir la démonstration') < 0);
 verifie('aucun regard en arrière dans les expressions (vieux Safari)', page.indexOf('(?<') < 0);
 
 // ─── B. Dans Chrome ─────────────────────────────────────────────────────────────────────────
@@ -93,7 +96,7 @@ const ETAT = "const b = document.getElementById('tcDemoEntete173'), hd = documen
     await ouvrir(390, 844, true);
     R.voir = await etat();
     // Mission 175 : plus de question d'accord : le bouton du haut ouvre la démonstration tout de suite.
-    await js("document.getElementById('tcDemoEntete173').click(); " + attendre(3500));
+    await js("document.getElementById('tcDemoEntete173').click(); " + attendre(300) + " " + "(document.getElementById('tcFenetreDemo185Lancer') || { click: function () {} }).click(); " + attendre(3500));   // mission 185
     R.accord = await etat();
     R.demo = R.accord;
     await js("navigate('calendar'); " + attendre(600));
@@ -128,13 +131,13 @@ const ETAT = "const b = document.getElementById('tcDemoEntete173'), hd = documen
     R.toucher = await js("const vrai = translateText; TC_TRANSLATE_CACHE = {}; currentLanguage = 'de';"
       + " translateText = function (t, l) { return new Promise(function (r) { setTimeout(function () { TC_TRANSLATE_CACHE[l + ':' + t] = t; r(t); }, 1500); }); };"
       + " const cree = function () { return charlyIA.history.filter(function (m) { return m && m.content === TC_DEMO_V_TEXTES.cree; }).length; };"
-      + " const b = document.getElementById('tcDemoEntete173'); b.click(); " + attendre(200)
+      + " const b = document.getElementById('tcDemoEntete173'); b.click(); " + attendre(100) + " " + "(document.getElementById('tcFenetreDemo185Lancer') || { click: function () {} }).click(); " + attendre(100)
       + " const pendant = { disabled: b.disabled, texte: b.textContent }; b.click(); " + attendre(200) + " b.click(); " + attendre(6000)
       + " const n = cree(), demo = tcDemoActive(), nMessages = charlyIA.history.length;"
       + " const apres = { disabled: b.disabled, texte: b.textContent };"
       + " tcQuitterDemo({ sansRetour: true }); " + attendre(500)
       + " currentLanguage = 'fr'; translateText = vrai; charlyIA.history.length = 0; renderCharlyChat(); " + attendre(300)
-      + " const b2 = document.getElementById('tcDemoEntete173'); b2.click(); b2.click(); " + attendre(3000)
+      + " const b2 = document.getElementById('tcDemoEntete173'); b2.click(); b2.click(); " + "(document.getElementById('tcFenetreDemo185Lancer') || { click: function () {} }).click(); " + attendre(3000)
       + " const nFr = cree(), demoFr = tcDemoActive(), nMessagesFr = charlyIA.history.length;"
       + " tcQuitterDemo({ sansRetour: true }); " + attendre(500) + " charlyIA.history.length = 0; renderCharlyChat(); " + attendre(300)
       + " return { pendant: pendant, n: n, demo: demo, nMessages: nMessages, apres: apres, nFr: nFr, demoFr: demoFr, nMessagesFr: nMessagesFr, apresQuitter: tcDemoActive() };");
@@ -157,8 +160,8 @@ const ETAT = "const b = document.getElementById('tcDemoEntete173'), hd = documen
   const v = R.voir || {};
   verifie('téléphone, aucun exemple : en haut « Voir la démonstration »', v.texte === 'Voir la démonstration', j(v));
   verifie('téléphone : le bouton a sa propre ligne, sous « Charly IA », en pleine largeur ; le titre se lit en entier ; rien ne déborde', v.sousTitre && v.pleine && v.titreVisible && v.resetDedans && !v.deborde, j(v));
-  verifie('l accueil n a plus de bouton bleu ; il garde son texte et dit « Clique ci-dessus sur le bouton « Voir la démonstration ». »', v.boutonAccueil === false && v.ligne === TEXTES.accueilVoir
-    && /Tu veux voir tout ce dont je suis capable/.test(v.accueil || '') && /Je te montre avec un agenda d’exemple et des contacts d’exemple\./.test(v.accueil || '') && /Crée-moi un nouveau rendez-vous demain à 15h chez mon dentiste/.test(v.accueil || ''), j(v));
+  verifie('mission 185 : l accueil n a ni bouton bleu, ni l invitation, ni « Clique ci-dessus… » ; il garde le bonjour, « Je suis Charly… » et l exemple du dentiste', v.boutonAccueil === false && v.ligne === null
+    && !/Tu veux voir tout ce dont/.test(v.accueil || '') && !/Je te montre avec un agenda/.test(v.accueil || '') && !/Clique ci-dessus/.test(v.accueil || '') && /^⚡Bon(jour|soir) Camille/.test(v.accueil || '') && /Je suis Charly, ton assistant TimeCool\./.test(v.accueil || '') && /Crée-moi un nouveau rendez-vous demain à 15h chez mon dentiste/.test(v.accueil || ''), j(v));
   const a = R.accord || {};
   verifie('mission 175 : le bouton du haut ouvre la démonstration tout de suite (plus de question d accord) : exactement deux messages, « J’ai créé : … » puis les exemples', a.demo === true && a.messages.length === 2 && a.messages[0] === CREE && a.messages[1] === INTRO, j(a.messages));
   const d = R.demo || {};
@@ -184,7 +187,7 @@ const ETAT = "const b = document.getElementById('tcDemoEntete173'), hd = documen
   const o = R.oui || {};
   verifie('« Oui » : la même suppression que Paramètres (contacts, rendez-vous et horaires d exemple), plus aucun exemple', !o.dialogue && o.exemples === 0, j(o));
   verifie('« Oui » : les vrais contacts et les vrais rendez-vous ne bougent pas', o.vraiRdv === true && o.vraiContact === true, j([o.vraiRdv, o.vraiContact]));
-  verifie('après la suppression : en haut, de nouveau « Voir la démonstration », et Charly dit comment la revoir (la phrase de l accueil, ou mission 176 : « … touche « Voir la démonstration » en haut. » en dernier)', o.texte === 'Voir la démonstration' && (o.ligne === TEXTES.accueilVoir || (typeof o.dernier176 === 'string' && /^C’est fait\u00A0: tous les exemples sont supprimés\..*«\u00A0Voir la démonstration\u00A0» en haut\.$/.test(o.dernier176))), j(o));
+  verifie('après la suppression : en haut, de nouveau « Voir la démonstration », et Charly dit comment la revoir (la phrase de l accueil, ou mission 176 : « … touche « Voir la démonstration » en haut. » en dernier)', o.texte === 'Voir la démonstration' && (o.ligne === null && (typeof o.dernier176 === 'string' && /^C’est fait\u00A0: tous les exemples sont supprimés\..*«\u00A0Voir la démonstration\u00A0» en haut\.$/.test(o.dernier176))), j(o));
   const p = R.petit || {};
   verifie('petit téléphone (320) : le libellé entier, sur sa ligne ; titre, avatar et ⟳ dans l écran ; rien ne déborde', p.texte === 'Voir la démonstration' && p.sousTitre && p.pleine && p.titreVisible && p.resetDedans && !p.deborde, j(p));
   const pc = R.pc || {};
@@ -192,7 +195,7 @@ const ETAT = "const b = document.getElementById('tcDemoEntete173'), hd = documen
   const pr = R.pro || {};
   verifie('Charly Pro IA ne change pas : pas de bouton en haut, l accueil garde son bouton « Voir la démonstration »', pr.entete === false && pr.boutonAccueil === true && pr.ligne === false, j(pr));
   const l = R.langue || {};
-  verifie('une autre langue : le bouton du haut, la phrase de l accueil et la confirmation passent par la traduction', l.entete === '[en] Voir la démonstration' && l.ligne === '[en] ' + TEXTES.accueilVoir
+  verifie('une autre langue : le bouton du haut, la phrase de l accueil et la confirmation passent par la traduction', l.entete === '[en] Voir la démonstration' && l.ligne === null
     && (l.dialogue || '').indexOf('[en] ' + TEXTES.confirmerTitre) > -1 && (l.dialogue || '').indexOf('[en] ' + TEXTES.confirmerRappel) > -1, j(l));
   const tc = R.toucher || {};
   verifie('examen : allemand, traduction lente, trois touchers à 200 ms → la démonstration s ouvre une seule fois (« J’ai créé : … » une fois, deux messages)', tc.n === 1 && tc.demo === true && tc.nMessages === 2, j(tc));

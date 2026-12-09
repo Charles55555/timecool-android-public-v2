@@ -23,11 +23,14 @@ const l1 = page.match(/<div id="charlyQuickActions" [^>]*>[\s\S]*?<\/div>/);
 const l2 = page.match(/<div id="charlyQuickActions2" [^>]*>[\s\S]*?<\/div>/);
 verifie('les deux lignes existent, la 2e juste sous la 1re', !!(l1 && l2) && page.indexOf(l2[0]) > page.indexOf(l1[0]) && page.slice(page.indexOf(l1[0]) + l1[0].length, page.indexOf(l2[0])).replace(/<!--[\s\S]*?-->/g, '').trim() === '');
 // Mission 158 (Charles, 06/12) : nouvel ordre ; la 2e ligne du code porte les 5 derniers.
-const TEXTES = ['⏰ Prévenir d\'un retard', '⚡ Gérer un imprévu', '🤒 Je suis malade, décale tout', '👥 Rendez-vous à plusieurs', '👤 Retrouver un contact'];
-const ACTIONS = ['retard', 'impprevu', 'malade', 'groupe', 'contact'];
+// Mission 184 (Charles, 09/12) : nouveaux libellés, et cinq phrases (null : tcPhrasePlus184) parmi eux.
+const TEXTES = ['🏢 Aide-moi à créer une réunion.', '⏰ Préviens que je vais être en retard.', '⚡ J\'ai un imprévu, aide-moi à m\'organiser.', '🤒 Je suis malade, décale ma journée de demain.',
+  '✅ Confirme mes rendez-vous de demain.', '👥 Tu peux me trouver le créneau libre commun avec mes amis\u00a0?', '🤝 Trouve un créneau libre commun avec mon équipe.',
+  '👤 Retrouve-moi un contact.', '🚗 Combien de temps pour aller à mon prochain rendez-vous\u00a0?', '🧭 Tu peux me guider\u00a0?'];
+const ACTIONS = [null, 'retard', 'impprevu', 'malade', null, 'groupe', null, 'contact', null, null];
 const boutons = l2 ? (l2[0].match(/<button[^>]*>[^<]*<\/button>/g) || []) : [];
-verifie('5 boutons, dans l ordre, textes exacts', boutons.length === 5 && TEXTES.every((t, i) => boutons[i].indexOf('>' + t + '</button>') > -1), boutons.map((b) => b.replace(/<button[^>]*>/, '')).join(' | '));
-verifie('chaque bouton appelle charlyQuickAction avec sa cle', ACTIONS.every((a, i) => boutons[i] && boutons[i].indexOf('onclick="charlyQuickAction(\'' + a + '\')"') > -1));
+verifie(TEXTES.length + ' boutons, dans l ordre, textes exacts', boutons.length === TEXTES.length && TEXTES.every((t, i) => boutons[i].indexOf('>' + t + '</button>') > -1), boutons.map((b) => b.replace(/<button[^>]*>/, '')).join(' | '));
+verifie('chaque bouton appelle charlyQuickAction avec sa cle (une phrase : tcPhrasePlus184)', ACTIONS.every((a, i) => boutons[i] && boutons[i].indexOf(a ? 'onclick="charlyQuickAction(\'' + a + '\')"' : 'onclick="tcPhrasePlus184(this)"') > -1));
 const style1 = l1 ? (l1[0].match(/<button[^>]*style="([^"]*)"/) || [])[1] : '';
 const styles2 = boutons.map((b) => (b.match(/style="([^"]*)"/) || [])[1] || '');
 const forme = (s) => s.replace(/background:[^;]*;|color:[^;]*;|border:1px solid [^;]*;/g, '').replace(/\s+/g, ' ').trim();
