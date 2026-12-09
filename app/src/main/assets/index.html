@@ -554,6 +554,69 @@ select option { background:#fff; color:#202124; }   /* fenetre native des listes
   .tc-feuilles.retour::after { content:"←"; left:6px; }
 }
 .ai-text { font-size:13px; color:var(--g-blue); font-weight:500; }
+/* Mission 183 : les enveloppes partent chez le professionnel (et reviennent) ; les deux agendas se synchronisent. */
+.tc-env183 { position:relative; display:block; width:120px; height:26px; overflow:hidden; }
+.tc-env183 span { position:absolute; top:3px; left:0; font-size:16px; line-height:20px; opacity:0; animation:tcEnv183 1.6s ease-in-out infinite; }
+.tc-env183 span:nth-child(2) { animation-delay:0.4s; }
+.tc-env183 span:nth-child(3) { animation-delay:0.8s; }
+.tc-env183 span:nth-child(4) { animation-delay:1.2s; }
+.tc-env183.retour span { animation-name:tcEnv183r; }
+@keyframes tcEnv183 { 0% { transform:translate(0,4px) rotate(-12deg); opacity:0; } 15%, 80% { opacity:1; } 50% { transform:translate(50px,-3px) rotate(0deg); } 100% { transform:translate(100px,3px) rotate(12deg); opacity:0; } }
+@keyframes tcEnv183r { 0% { transform:translate(100px,4px) rotate(12deg); opacity:0; } 15%, 80% { opacity:1; } 50% { transform:translate(50px,-3px) rotate(0deg); } 100% { transform:translate(0,3px) rotate(-12deg); opacity:0; } }
+.tc-sync183 { display:flex; align-items:center; gap:8px; height:30px; font-size:20px; line-height:24px; }
+.tc-sync183 .tc-ag183 { display:inline-block; animation:tcAg183 1.2s ease-in-out infinite; }
+.tc-sync183 .tc-ag183b { animation-delay:0.6s; }
+.tc-sync183 .tc-lien183 { display:inline-block; font-size:18px; animation:tcTourne183 1.2s linear infinite; }
+@keyframes tcAg183 { 0%, 100% { transform:translateY(0) rotate(-6deg); } 50% { transform:translateY(-4px) rotate(6deg); } }
+@keyframes tcTourne183 { to { transform:rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .tc-env183 span { animation:none; opacity:1; transform:none; }
+  .tc-env183 span:nth-child(2) { left:20px; }
+  .tc-env183 span:nth-child(3) { left:40px; }
+  .tc-env183 span:nth-child(4) { left:60px; }
+  .tc-env183::after { content:"→"; position:absolute; left:84px; top:0; line-height:26px; font-size:18px; font-weight:700; color:var(--g-blue); }
+  .tc-env183.retour span:nth-child(1) { left:24px; }
+  .tc-env183.retour span:nth-child(2) { left:44px; }
+  .tc-env183.retour span:nth-child(3) { left:64px; }
+  .tc-env183.retour span:nth-child(4) { left:84px; }
+  .tc-env183.retour::after { content:"←"; left:2px; }
+  .tc-sync183 span { animation:none; }
+}
+/* Mission 183, complément : la feuille des conditions particulières (le modèle validé par Charles, à la taille d’un téléphone). */
+.tc-cond183 { background:#fff; color:#1f2733; border:1px solid #dde3ea; border-radius:14px; overflow:hidden; box-shadow:0 1px 3px rgba(0,0,0,.06); text-align:left; }
+.tc-cond183 .pg { padding:12px 13px 10px; }
+.tc-bande183 { display:flex; height:6px; } .tc-bande183 i { flex:1; }
+.tc-cond183 .bleu { background:#1a73e8; } .tc-cond183 .rouge { background:#d73e31; } .tc-cond183 .jaune { background:#f4b400; } .tc-cond183 .vert { background:#2a8642; }
+.tc-tete183 { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.tc-logo183 { font-size:19px; font-weight:800; letter-spacing:-0.4px; line-height:1; white-space:nowrap; }
+.tc-logo183 .t { color:#d73e31; } .tc-logo183 .c { color:#f4b400; }
+.tc-logo183 .pts { display:inline-flex; gap:3px; margin-left:5px; vertical-align:middle; } .tc-logo183 .pts b { width:6px; height:6px; border-radius:50%; display:inline-block; }
+.tc-slogan183 { font-size:10.5px; color:#6b7480; margin-top:3px; }
+.tc-tampon183 { border:2px solid #2a8642; color:#2a8642; border-radius:20px; padding:3px 9px; font-weight:700; font-size:11px; text-align:center; }
+.tc-tampon183.tc-tampon183-attente { border-color:#f4b400; color:#946f02; } .tc-tampon183.tc-tampon183-gris { border-color:#9aa0a6; color:#6b7480; }
+.tc-cond183 h3 { font-size:17px; line-height:1.25; margin:12px 0 4px; color:#14202e; }
+.tc-quand183 { font-size:13.5px; font-weight:700; color:#14202e; margin:0 0 2px; }
+.tc-sous183 { font-size:12.5px; color:#55606c; margin:0 0 2px; }
+.tc-grille183 { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; } .tc-grille183 > .tc-carte183 { flex:1 1 220px; }
+.tc-ligne183 { display:flex; align-items:flex-start; gap:8px; } .tc-qui183 { flex:1; min-width:0; }
+.tc-carte183 { position:relative; border:1px solid #dde3ea; border-left-width:5px; border-radius:10px; padding:9px 11px; }
+.tc-carte183.pile { margin-top:8px; }
+.tc-carte183.b { border-left-color:#1a73e8; } .tc-carte183.r { border-left-color:#d73e31; } .tc-carte183.j { border-left-color:#f4b400; } .tc-carte183.v { border-left-color:#2a8642; }
+.tc-cond183 h4 { font-size:11px; text-transform:uppercase; letter-spacing:.5px; margin:0 0 5px; }
+.tc-carte183.b h4 { color:#1a73e8; } .tc-carte183.r h4 { color:#d73e31; } .tc-carte183.j h4 { color:#946f02; } .tc-carte183.v h4 { color:#2a8642; }
+.tc-carte183 p { margin:0 0 3px; font-size:13px; line-height:1.4; } .tc-carte183 .fort { font-size:14.5px; font-weight:700; color:#14202e; } .tc-carte183 .gris { color:#55606c; }
+.tc-note183 { flex-shrink:0; background:#fff8e1; border:1.5px solid #f4b400; border-radius:10px; padding:4px 8px; text-align:center; }
+.tc-note183 .n { font-size:16px; font-weight:800; color:#14202e; line-height:1.1; white-space:nowrap; } .tc-note183 .n span { color:#f4b400; } .tc-note183 small { font-size:11px; font-weight:600; color:#55606c; }
+.tc-note183 .l { font-size:9.5px; font-weight:700; color:#946f02; text-transform:uppercase; letter-spacing:.4px; margin-top:2px; }
+.tc-pastilles183 { display:flex; flex-wrap:wrap; gap:5px; margin-top:3px; }
+.tc-pastille183 { background:#e9f5ee; color:#1f6b36; border-radius:20px; padding:3px 9px; font-size:12px; font-weight:600; display:inline-block; } .tc-pastille183.bl { background:#e8f0fe; color:#1558b8; }
+.tc-liste183 { margin:0; padding:0; list-style:none; } .tc-liste183 li { font-size:13px; line-height:1.4; padding-left:15px; position:relative; margin-bottom:3px; }
+.tc-liste183 li::before { content:""; position:absolute; left:0; top:6px; width:7px; height:7px; border-radius:50%; background:#f4b400; }
+.tc-plein183 { border-radius:10px; padding:9px 11px; margin-top:8px; } .tc-plein183 p { margin:0; font-size:13px; line-height:1.45; }
+.tc-plein183.vert { background:#e9f5ee; border:1.5px solid #2a8642; } .tc-plein183.vert h4 { color:#1f6b36; } .tc-plein183.vert p { color:#17432a; }
+.tc-plein183.rouge { background:#fdecea; border:1.5px solid #d73e31; } .tc-plein183.rouge h4 { color:#b3261e; } .tc-plein183.rouge p { color:#6e1a14; font-weight:600; }
+.tc-pied183 { display:flex; justify-content:space-between; gap:8px; align-items:flex-end; border-top:1px solid #dde3ea; margin-top:10px; padding-top:7px; font-size:10.5px; color:#6b7480; }
+.tc-pied183 strong { color:#1a73e8; }
 
 /* Mission 111 : « Voir dans mon agenda » : un petit doigt clignote à côté du rendez-vous, les autres ont un contour bleu doux. */
 .tc-doigt { position:absolute; z-index:6; font-size:18px; line-height:18px; pointer-events:none; animation:tcDoigt 0.8s ease-in-out infinite; }
@@ -11597,7 +11660,8 @@ function tcMesPros182() {
     return {
       civilite: String(p.civilite || '').trim(), nom: String(p.nom).trim(), metier: String(p.metier || '').trim(),
       cabinet: String(p.cabinet || '').trim(), adresse: String(p.adresse || '').trim(),
-      types: (Array.isArray(p.types) ? p.types : []).map(function (t) { return String(t || '').trim(); }).filter(Boolean).slice(0, 12)
+      types: (Array.isArray(p.types) ? p.types : []).map(function (t) { return String(t || '').trim(); }).filter(Boolean).slice(0, 12),
+      conditions: typeof tcConditionsPro183 === 'function' ? tcConditionsPro183(p.conditions) : null   // mission 183 (complément)
     };
   });
 }
@@ -11701,6 +11765,556 @@ function tcChoisirCreneau182(i) {
     showToast('Rendez-vous retiré de ton agenda.');
   });
 }
+/* ── Mission 183 (chef, 08/12 ; vidéo des investisseurs) : prendre rendez-vous chez un professionnel de « Mes Professionnels »
+   en parlant à Charly. « Tu peux me prendre un rendez-vous chez mon dentiste, le Dr Claire Essai ? » (son nom, ou « mon
+   dentiste » s'il est le seul de ce métier), sans jour ni heure dans la phrase :
+   1. « Oui bien sûr, je m'en occupe tout de suite. », les enveloppes partent (5 s) ;
+   2. « Demande effectuée dans l'agenda du Dr … », 3 s, les enveloppes reviennent (3 s) ;
+   3. « Le chirurgien-dentiste … te demande : pour quel type de consultation ? » : un bouton par type de sa fiche, ou la réponse
+      tapée ou dite ;
+   4. « Ok, super. Maintenant je synchronise… », les deux agendas se synchronisent (5 s) ;
+   5. « Voici trois créneaux libres. Lequel préfères-tu ? » : un bouton par créneau, ou « le deuxième », « jeudi 11h »… ;
+   6. « Parfait. Rendez-vous créé et confirmé… » et un seul bouton, « Voir dans mon agenda » (pas d'« Annuler » : refus de
+      Charles ; le rendez-vous se supprime depuis l'agenda).
+   Les créneaux sont VRAIMENT libres : aucun rendez-vous du compte (exemples compris, journées entières et rendez-vous sur
+   plusieurs jours aussi) ni « Mon temps libre » n'est touché ; les plages ouvertes du compte d'abord, puis les heures du cabinet
+   si elles ne suffisent pas. Côté professionnel, les règles de la 182 : du lundi au vendredi, 10h-13h et 14h-19h, dans les
+   7 jours, jours fériés sautés, une heure, trois jours différents. « non », « laisse tomber » : Charly le dit, rien n'est créé ;
+   une autre phrase : le parcours s'arrête et suit son chemin ; ses boutons disparaissent. */
+const TC_DUREES183 = { envoi: 5000, pause: 3000, retour: 3000, synchro: 5000 };
+let _tcRdv183 = null;   // { pro, type, creneaux, etape: 'anim' | 'type' | 'creneau', cle, jeton, h, minuteur }
+let _tcJeton183 = 0, _tcCle183 = 0;
+
+function tcNorm183(s) { return tcClasseNormaliser(String(s == null ? '' : s)); }
+/** Le nom avec sa civilité, sans retour à la ligne entre les deux (« Dr Claire Essai »). */
+function tcNomInsec183(p) { return (p.civilite ? p.civilite + '\u00a0' : '') + p.nom; }
+function tcEstDocteur183(p) { return /^(dr|docteur|pr|professeur)\b/i.test(String(p.civilite || '').trim()); }
+/** « du Dr Claire Essai », « de Mme Roux », « d’Inès Roux ». */
+function tcDuPro183(p) {
+  if (tcEstDocteur183(p)) return 'du ' + tcNomInsec183(p);
+  if (p.civilite) return 'de ' + tcNomInsec183(p);
+  return (/^[aeiouyhàâäéèêëîïôöûüAEIOUYHÀÂÄÉÈÊËÎÏÔÖÛÜ]/.test(p.nom) ? 'd’' : 'de ') + p.nom;
+}
+/** « au Dr Claire Essai », « à Mme Roux ». */
+function tcAuPro183(p) { return (tcEstDocteur183(p) ? 'au ' : 'à ') + tcNomInsec183(p); }
+/** « avec le Dr Claire Essai », « avec Mme Roux ». */
+function tcAvecPro183(p) { return 'avec ' + (tcEstDocteur183(p) ? 'le ' : '') + tcNomInsec183(p); }
+/** « Le chirurgien-dentiste Claire Essai », « La sage-femme Inès Roux », « L’ostéopathe Paul Petit » ; sans métier : « Le Dr … ». */
+function tcQuiDemande183(p) {
+  const met = String(p.metier || '').trim();
+  if (!met) return (tcEstDocteur183(p) ? 'Le ' : '') + tcNomInsec183(p);
+  const m = met.charAt(0).toLowerCase() + met.slice(1);
+  const art = /^[aeiouyhàâäéèêëîïôöûü]/i.test(m) ? 'L’' : (/(ière|euse|trice|sage-femme|esse)$/i.test(m) ? 'La ' : 'Le ');
+  return art + m + ' ' + p.nom;
+}
+/** « Mercredi 9 décembre à 10h », « Jeudi 10 décembre à 14h30 ». */
+function tcLibelle183(date, debut) {
+  return tcFormaterDateHumaine(date) + ' à ' + Math.floor(debut / 60) + 'h' + (debut % 60 ? String(debut % 60).padStart(2, '0') : '');
+}
+
+/** Le professionnel désigné par la phrase (normalisée) : son nom (ou « Dr Essai », « chez Essai »), sinon « mon dentiste » s'il est le seul. */
+function tcProDesigne183(norm, pros) {
+  const n = ' ' + norm + ' ';
+  const parNom = pros.filter(function (p) {
+    const nom = tcNorm183(p.nom);
+    if (!nom) return false;
+    if (n.indexOf(' ' + nom + ' ') > -1) return true;
+    const mots = nom.split(' ').filter(function (w) { return w.length >= 3; });
+    const dernier = mots[mots.length - 1];
+    return !!dernier && new RegExp(' (?:dr|docteur|doctoresse|pr|professeur|maitre|me|mme|madame|monsieur|chez|avec) ' + dernier + ' ').test(n);
+  });
+  if (parNom.length === 1) return parNom[0];
+  if (parNom.length > 1) return null;
+  const parMetier = pros.filter(function (p) {
+    return tcNorm183(p.metier).split(' ').filter(function (w) { return w.length >= 4; })
+      .some(function (w) { return n.indexOf(' mon ' + w + ' ') > -1 || n.indexOf(' ma ' + w + ' ') > -1; });
+  });
+  return parMetier.length === 1 ? parMetier[0] : null;
+}
+
+/** Une demande de rendez-vous chez un professionnel de la liste, sans jour ni heure : le professionnel, ou null. */
+function tcDemandeRdvPro183(text, pros) {
+  const norm = tcNorm183(text);
+  if (!/\b(rendez vous|rdv|consultation|seance)\b/.test(norm)) return null;
+  // Annuler, déplacer, demander quand : d'autres chemins.
+  if (/\b(annule|annuler|annules|supprime|supprimer|retire|retirer|efface|effacer|decale|decaler|deplace|deplacer|avance|avancer|repousse|repousser|reporte|reporter|quand|quel jour|quelle heure|c est ou|ou est)\b/.test(norm)) return null;
+  const demande = /\b(prendre|prends|prend|reserve|reserver|reserves|cale|caler|cales|fixe|fixer|fixes|trouve|trouver|trouves|organise|organiser|demande|demander|demandes|besoin|veux|voudrais|aimerais|faut|faudrait|planifie|planifier|ajoute|ajouter|mets|mettre|cree|creer|book|booker)\b/.test(norm)
+    || /^(?:un |une )?(?:rendez vous|rdv|consultation|seance) (?:chez|avec)\b/.test(norm);
+  if (!demande) return null;
+  // Un jour ou une heure dits : « dentiste demain 15h » garde son chemin (création à l'heure dite).
+  if (/\b\d{1,2} ?(?:h|heures?)\b|\b\d{1,2}h\d{2}\b|\b\d{1,2} \d{2}\b|\bmidi\b|\bminuit\b/.test(norm)) return null;
+  if (/\b(aujourd hui|demain|apres demain|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|ce soir|ce matin|cet apres midi|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|mois|annee)\b|\b(?:le|du|au) \d{1,2}(?:er)?\b/.test(norm)) return null;
+  return tcProDesigne183(norm, pros);
+}
+
+/** Le point d'entrée : la phrase désigne un professionnel de « Mes Professionnels » ; true si le parcours commence. */
+function tcDemarrer183(text) {
+  try {
+    if (typeof mode !== 'undefined' && mode !== 'user') return false;
+    if (typeof tcDemoActive === 'function' && tcDemoActive()) return false;
+    if (typeof tcAccueilEstPro === 'function' && tcAccueilEstPro()) return false;
+    if (typeof tcUneReponseAttendueM64 === 'function' && tcUneReponseAttendueM64(true)) return false;
+    if (typeof _tcTrajetEtapes !== 'undefined' && _tcTrajetEtapes) return false;
+    if (typeof tcAttenteContactEnCours === 'function' && tcAttenteContactEnCours()) return false;
+  } catch (e) { return false; }
+  const pros = typeof tcMesPros182 === 'function' ? tcMesPros182() : [];
+  if (!pros.length) return false;
+  const p = tcDemandeRdvPro183(text, pros);
+  if (!p) return false;
+  if (typeof tcLaisserTomberCarte110 === 'function') tcLaisserTomberCarte110();
+  tcPousserMessageUtilisateur(text);
+  const jeton = ++_tcJeton183;
+  _tcRdv183 = { pro: p, types: p.types, type: '', creneaux: [], etape: 'anim', cle: '', jeton: jeton, h: charlyIA.history, minuteur: null };
+  tcDire183('Oui bien sûr, je m’en occupe tout de suite.');
+  tcEtapes183(jeton, [
+    { sorte: 'env183', texte: 'J’envoie ta demande ' + tcAuPro183(p) + '…', duree: TC_DUREES183.envoi },
+    { dire: 'Demande effectuée dans l’agenda ' + tcDuPro183(p) + '.' },
+    { duree: TC_DUREES183.pause },
+    { sorte: 'env183r', texte: tcNomInsec183(p) + ' te répond…', duree: TC_DUREES183.retour }
+  ], function () { tcDemanderType183(jeton); });
+  return true;
+}
+
+/** Un message de Charly du parcours (dessiné par tcRendreMessage183 : jamais lu comme une carte). */
+function tcDire183(texte, extra) {
+  charlyIA.history.push(Object.assign({ role: 'assistant', content: texte, _m183: true }, extra || {}));
+  renderCharlyChat();
+}
+
+/** Le parcours vit-il encore (même conversation, même jeton) ? */
+function tcVivant183(jeton) {
+  const s = _tcRdv183;
+  return !!s && s.jeton === jeton && s.h === charlyIA.history;
+}
+
+/** Les étapes animées, l'une après l'autre : { sorte, texte, duree } (la bulle d'attente), { duree } (une pause), { dire }. */
+function tcEtapes183(jeton, etapes, fin) {
+  if (!tcVivant183(jeton)) { if (_tcRdv183 && _tcRdv183.jeton === jeton) tcArreter183(); return; }
+  const s = _tcRdv183;
+  if (!etapes.length) { tcDefinirStatutCharly(TC_STATUT_REPOS, false); fin(); return; }
+  const e = etapes[0], reste = etapes.slice(1);
+  if (e.dire) { tcDefinirStatutCharly(TC_STATUT_REPOS, false); tcDire183(e.dire); tcEtapes183(jeton, reste, fin); return; }
+  if (e.sorte) tcDefinirStatutCharly(e.texte, true, e.sorte); else tcDefinirStatutCharly(TC_STATUT_REPOS, false);
+  s.minuteur = setTimeout(function () { tcEtapes183(jeton, reste, fin); }, e.duree);
+}
+
+/** Les animations de la bulle d'attente (tcMajAttenteCharly) : les enveloppes, les deux agendas ; '' pour les autres. */
+function tcAnimation183(sorte) {
+  if (sorte === 'env183' || sorte === 'env183r') return '<div class="tc-env183' + (sorte === 'env183r' ? ' retour' : '') + '"><span>✉️</span><span>✉️</span><span>✉️</span><span>✉️</span></div>';
+  if (sorte === 'sync183') return '<div class="tc-sync183"><span class="tc-ag183">📅</span><span class="tc-lien183">🔄</span><span class="tc-ag183 tc-ag183b">📅</span></div>';
+  return '';
+}
+
+/** Le parcours s'arrête : plus d'attente, plus de boutons. */
+function tcArreter183() {
+  const s = _tcRdv183;
+  if (!s) return;
+  if (s.minuteur) clearTimeout(s.minuteur);
+  _tcRdv183 = null;
+  if (s.etape === 'anim' && charlyIA.isLoading) tcDefinirStatutCharly(TC_STATUT_REPOS, false);
+  renderCharlyChat();
+}
+
+/** Le professionnel demande le type de consultation (sans type dans sa fiche : directement la synchronisation). */
+function tcDemanderType183(jeton) {
+  if (!tcVivant183(jeton)) return;
+  const s = _tcRdv183;
+  if (!s.pro.types.length) { tcSynchroniser183(jeton, ''); return; }
+  tcPoser183('type', tcQuiDemande183(s.pro) + ' te demande : pour quel type de consultation\u00a0?');
+}
+
+/** Une question du parcours, avec ses boutons (les seuls de l'écran : une nouvelle question reprend les boutons). */
+function tcPoser183(etape, texte, extra) {
+  const s = _tcRdv183;
+  s.etape = etape;
+  s.cle = 'q183_' + s.jeton + '_' + (++_tcCle183);
+  tcDire183(texte, Object.assign({ nature: 'question', _q183: etape, _cle183: s.cle }, extra || {}));
+  return charlyIA.history[charlyIA.history.length - 1];
+}
+
+function tcSynchroniser183(jeton, type) {
+  if (!tcVivant183(jeton)) return;
+  const s = _tcRdv183;
+  s.type = type; s.etape = 'anim'; s.cle = '';
+  tcDire183((type ? 'Ok, super. ' : '') + 'Maintenant je synchronise ton agenda et celui ' + tcDuPro183(s.pro) + '. Je cherche les créneaux libres de vos 2 agendas, selon tes préférences.');
+  tcEtapes183(jeton, [{ sorte: 'sync183', texte: 'Je synchronise vos 2 agendas…', duree: TC_DUREES183.synchro }], function () { tcProposerCreneaux183(jeton, ''); });
+}
+
+const TC_NOMBRES183 = ['', 'un', 'deux', 'trois'];
+function tcProposerCreneaux183(jeton, avant) {
+  if (!tcVivant183(jeton)) return;
+  const s = _tcRdv183;
+  s.creneaux = tcCreneauxPro183(new Date(), events);
+  const n = s.creneaux.length;
+  if (!n) {
+    _tcRdv183 = null;
+    const lim = new Date(); lim.setDate(lim.getDate() + 7);
+    const jusqua = tcFormaterDateHumaine(tcISO(lim));
+    tcDire183((avant ? avant + '\n' : '') + 'Je ne trouve aucun créneau libre dans vos 2 agendas d’ici ' + jusqua.charAt(0).toLowerCase() + jusqua.slice(1)
+      + '. Aucun rendez-vous n’a été créé. Libère un moment dans ton agenda, puis redemande-moi.');
+    return;
+  }
+  tcPoser183('creneau', (avant ? avant + '\n' : '') + (n === 1 ? 'Voici un créneau libre. Tu le prends\u00a0?' : 'Voici ' + TC_NOMBRES183[n] + ' créneaux libres. Lequel préfères-tu\u00a0?'));
+}
+
+/** Ce qui est pris un jour (minutes) : les rendez-vous du compte (exemples, journées entières, plusieurs jours) et « Mon temps libre ». */
+function tcJour183(d, evs) {
+  const iso = tcISO(d);
+  const pris = evs.filter(function (e) { return typeof tcEvenementCouvre === 'function' ? tcEvenementCouvre(e, iso) : e.date === iso; }).map(function (e) {
+    if (e.allDay) return { debut: 0, fin: 1440 };
+    const finISO = typeof tcEvenementFin === 'function' ? tcEvenementFin(e) : e.date;
+    const deb = e.date === iso ? Number(e.startH) * 60 + Number(e.startM || 0) : 0;
+    let fin = finISO === iso ? Number(e.endH) * 60 + Number(e.endM || 0) : 1440;
+    if (!(fin > deb)) fin = 1440;   // une fin illisible ou après minuit : le reste de la journée
+    return { debut: isFinite(deb) ? deb : 0, fin: isFinite(fin) ? fin : 1440 };
+  });
+  const jourSem = ((d.getDay() + 6) % 7) + 1;
+  try {
+    if (typeof loadDispo === 'function' && !_dispoData) loadDispo();
+    ((_dispoData && _dispoData.personnel) || []).forEach(function (p) {
+      if (!p || !Array.isArray(p.jours) || p.jours.indexOf(jourSem) < 0) return;
+      const a = tcMinutesDeHeure(p.debut), b = tcMinutesDeHeure(p.fin);
+      if (a !== null && b !== null && b > a) pris.push({ debut: a, fin: b });
+    });
+  } catch (e) {}
+  return pris;
+}
+
+/**
+ * Les trois créneaux (au plus) des 7 jours qui suivent `maintenant`, libres dans les deux agendas :
+ * [{ date: 'AAAA-MM-JJ', debut: minutes, label: 'Mercredi 9 décembre à 10h' }], dans l'ordre des jours.
+ */
+function tcCreneauxPro183(maintenant, agenda) {
+  const now = maintenant instanceof Date ? maintenant : new Date();
+  const limite = new Date(now.getTime() + 7 * 24 * 3600 * 1000);
+  const evs = (Array.isArray(agenda) ? agenda : []).filter(function (e) { return e && e.mode === 'user' && e.date; });
+  const feries = {};
+  if (typeof tcFeriesFrancais === 'function') [now.getFullYear(), now.getFullYear() + 1].forEach(function (an) { tcFeriesFrancais(an).forEach(function (f) { feries[f.date] = true; }); });
+  let declarees = false;
+  try { declarees = typeof tcDesPlagesDeclarees === 'function' && tcDesPlagesDeclarees(true); } catch (e) { declarees = false; }
+  const jours = [];
+  for (let j = 0; j <= 7; j++) {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + j);
+    if (d.getDay() === 0 || d.getDay() === 6) continue;
+    const iso = tcISO(d);
+    if (feries[iso]) continue;
+    let ouvertes = [];
+    if (declarees) { try { ouvertes = tcPlagesDuJour(d, true).plages || []; } catch (e) { ouvertes = []; } }
+    jours.push({ d: d, iso: iso, pris: tcJour183(d, evs), ouvertes: ouvertes });
+  }
+  const choisir = function (jour, rang, dansPlages) {
+    const pref = TC_PREFERES_PRO182[rang] || TC_PREFERES_PRO182[0];
+    const ordre = TC_DEBUTS_PRO182.filter(function (m) { return m >= pref; }).concat(TC_DEBUTS_PRO182.filter(function (m) { return m < pref; }));
+    for (let k = 0; k < ordre.length; k++) {
+      const m = ordre[k], fin = m + 60;
+      const debut = new Date(jour.d.getFullYear(), jour.d.getMonth(), jour.d.getDate(), Math.floor(m / 60), m % 60);
+      if (debut.getTime() <= now.getTime() || debut.getTime() > limite.getTime()) continue;
+      if (debut.getHours() * 60 + debut.getMinutes() !== m) continue;   // une heure qui n'existe pas (changement d'heure)
+      if (jour.pris.some(function (o) { return o.debut < fin && o.fin > m; })) continue;
+      if (dansPlages && !jour.ouvertes.some(function (o) { return o.debut <= m && o.fin >= fin; })) continue;
+      return m;
+    }
+    return null;
+  };
+  const res = [];
+  // Les plages ouvertes du compte d'abord (ses préférences) ; s'il en manque, les heures du cabinet, toujours libres.
+  [true, false].forEach(function (dansPlages) {
+    if (dansPlages && !declarees) return;
+    jours.forEach(function (jour) {
+      if (res.length >= 3 || res.some(function (r) { return r.date === jour.iso; })) return;
+      const m = choisir(jour, res.length, dansPlages);
+      if (m !== null) res.push({ date: jour.iso, debut: m });
+    });
+  });
+  res.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : a.debut - b.debut; });
+  return res.map(function (r) { return { date: r.date, debut: r.debut, label: tcLibelle183(r.date, r.debut) }; });
+}
+
+/** Un créneau proposé est-il encore libre (l'agenda a pu changer depuis les boutons) ? */
+function tcEncoreLibre183(c) {
+  const d = new Date(c.date + 'T00:00:00');
+  const debut = new Date(d.getFullYear(), d.getMonth(), d.getDate(), Math.floor(c.debut / 60), c.debut % 60);
+  if (debut.getTime() <= Date.now()) return false;
+  const evs = (Array.isArray(events) ? events : []).filter(function (e) { return e && e.mode === 'user' && e.date; });
+  return !tcJour183(d, evs).some(function (o) { return o.debut < c.debut + 60 && o.fin > c.debut; });
+}
+
+/** Un message du parcours : la bulle de Charly ; la question en cours a ses boutons (une seule à la fois). */
+function tcRendreMessage183(m) {
+  let base = tcBulleCharly(escapeHTML(String(m.content || '')).replace(/\n/g, '<br>'));
+  if (m._cond183) base += '<div style="margin:-2px 0 12px 40px;">' + tcCarteConditions183(m._cond183) + '</div>';   // la feuille des conditions
+  const s = _tcRdv183;
+  if (!m._q183 || !s || s.cle !== m._cle183 || s.etape !== m._q183 || s.h !== charlyIA.history) return base;
+  if (m._q183 === 'conditions') return base + '<div class="tc-choix183" style="margin:-4px 0 12px 40px;"><button type="button" class="tc-valider183" style="' + TC_BOUTON_PRO182
+    + ' background:var(--g-blue); color:#fff;" onclick="tcToucher183(\'' + s.cle + '\', 0)">Ok, je valide</button></div>';
+  const libelles = m._q183 === 'type' ? s.types : s.creneaux.map(function (c) { return c.label; });
+  return base + '<div class="tc-choix183" style="margin:-4px 0 12px 40px;">' + libelles.map(function (l, i) {
+    return '<button type="button" class="' + (m._q183 === 'type' ? 'tc-type183' : 'tc-creneau183') + '" style="' + TC_BOUTON_PRO182 + ' text-align:left;"'
+      + ' onclick="tcToucher183(\'' + s.cle + '\', ' + i + ')">' + (m._q183 === 'creneau' ? '📅 ' : '') + escapeHTML(l) + '</button>';
+  }).join('') + '</div>';
+}
+
+/** Un bouton touché : sa bulle (ce qu'on a touché), puis la suite, comme si on l'avait écrit. */
+function tcToucher183(cle, i) {
+  const s = _tcRdv183;
+  if (!s || s.cle !== cle || s.h !== charlyIA.history) return;
+  if (s.etape === 'conditions') {
+    if (typeof tcGesteCharly111 === 'function') tcGesteCharly111();
+    charlyIA.history.push({ role: 'user', content: 'Ok, je valide', _choix: true });
+    tcValider183();
+    return;
+  }
+  const choix = s.etape === 'type' ? s.types[i] : (s.etape === 'creneau' && s.creneaux[i] ? s.creneaux[i] : null);
+  if (!choix) return;
+  if (typeof tcGesteCharly111 === 'function') tcGesteCharly111();
+  charlyIA.history.push({ role: 'user', content: s.etape === 'type' ? choix : choix.label, _choix: true });
+  if (s.etape === 'type') tcSynchroniser183(s.jeton, choix); else tcCreneauChoisi183(choix);
+}
+
+/** « le premier », « 2 », « le dernier » : le rang dit (0, 1, 2), ou -1. */
+function tcRang183(norm, n) {
+  const t = norm.replace(/^(?:(?:je|prends|prend|choisis|choisi|veux|prefere|plutot|alors|ok|oui|bon|va|pour|le|la|celui|celle|du|de|numero|n|creneau) )*/, '');
+  let r = -1;
+  if (/^(?:1|un|une)$/.test(t) || /\b(premier|premiere|1er|1ere)\b/.test(norm)) r = 0;
+  else if (/^(?:2|deux)$/.test(t) || /\b(deuxieme|second|seconde|2e|2eme)\b/.test(norm)) r = 1;
+  else if (/^(?:3|trois)$/.test(t) || /\b(troisieme|3e|3eme)\b/.test(norm)) r = 2;
+  else if (/\b(dernier|derniere)\b/.test(norm)) r = n - 1;
+  return r >= 0 && r < n ? r : -1;
+}
+
+const TC_MOTS_VIDES183 = /^(pour|une|des|stp|svp|merci|plutot|alors|juste|veux|voudrais|prendre|faire|charly|oui|bien|sur|consultation|rendez|vous|seance|c est|cest)$/;
+/** Le type dit (« Détartrage », « un détartrage stp », « esthétique », « le deuxième ») : { i } ; plusieurs possibles : { liste } ; sinon {}. */
+function tcTypeDansTexte183(norm, types) {
+  const tn = types.map(tcNorm183);
+  // Le nom entier d'un type dans la phrase (le plus long gagne : « consultation d esthetique dentaire »).
+  let best = -1, lg = 0;
+  tn.forEach(function (t, i) { if (t && (' ' + norm + ' ').indexOf(' ' + t + ' ') > -1 && t.length > lg) { best = i; lg = t.length; } });
+  if (best >= 0) return { i: best };
+  const r = tcRang183(norm, types.length);
+  if (r >= 0) return { i: r };
+  // Sinon ses mots : tous dans un seul type (« esthétique » → « Consultation d'esthétique dentaire »).
+  let mots = norm.split(' ').filter(function (w) { return w.length >= 4 && !TC_MOTS_VIDES183.test(w); });
+  if (!mots.length && /\bconsultation\b/.test(norm)) mots = ['consultation'];
+  if (!mots.length) return {};
+  const ok = [];
+  tn.forEach(function (t, i) { const tw = t.split(' '); if (mots.every(function (w) { return tw.indexOf(w) > -1; })) ok.push(i); });
+  return ok.length === 1 ? { i: ok[0] } : (ok.length > 1 ? { liste: ok } : {});
+}
+
+const TC_JOURS183 = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+/** Les mots d'une réponse au choix du créneau ; un autre mot (« ajoute piscine vendredi à 18h ») : c'est une autre demande. */
+const TC_MOTS_CHOIX183 = /^(?:je|j|prefere|prefererais|prends|prend|prendrai|choisis|choisi|veux|voudrais|vais|bien|celui|celle|ci|la|le|l|les|du|de|d|des|a|au|vers|plutot|ok|oui|alors|bon|va|pour|creneau|matin|apres|midi|aprem|aprems|stp|svp|merci|ca|c|est|me|moi|accord|parfait|super|top|marche|vas|y|un|une|numero|n|premier|premiere|deuxieme|second|seconde|troisieme|dernier|derniere|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|h|heure|heures|et|demie|quart|deux|trois|aujourd|hui|demain|\d{1,2}|\d{1,2}h\d{0,2}|\d{1,2}(?:er|e|eme|ere))$/;
+/** Le créneau dit : { i } (trouvé), { indice: 'absent' | 'plusieurs' | 'flou' } (une réponse, mais pas un seul créneau), ou {}. */
+function tcCreneauDansTexte183(norm, creneaux) {
+  const n = creneaux.length;
+  if (!norm || norm.split(' ').some(function (w) { return !TC_MOTS_CHOIX183.test(w); })) return {};
+  // « 2 », « le 3 », « numéro 1 » : un rang, pas un jour du mois.
+  if (/^(?:(?:le|la|numero|n|celui|celle|creneau) )*(?:[1-3]|un|une|deux|trois)$/.test(norm)) { const r0 = tcRang183(norm, n); return r0 >= 0 ? { i: r0 } : { indice: 'absent' }; }
+  let reste = ' ' + norm + ' ';
+  const mh = reste.match(/ (\d{1,2}) ?(?:h|heure|heures)(?: ?(\d{2}))? /);
+  const heure = mh ? Number(mh[1]) * 60 + Number(mh[2] || 0) + (!mh[2] && / et demie /.test(reste) ? 30 : 0) : null;
+  if (mh) reste = reste.replace(mh[0], ' ');
+  const jourNum = (reste.match(/ (\d{1,2})(?:er)? /) || [])[1];
+  const jourSem = TC_JOURS183.filter(function (j) { return reste.indexOf(' ' + j + ' ') > -1; });
+  // « aujourd'hui », « demain », « après-demain » : le jour dit, compté depuis aujourd'hui.
+  const relatif = /\bapres demain\b/.test(norm) ? 2 : (/\bdemain\b/.test(norm) ? 1 : (/\baujourd hui\b/.test(norm) ? 0 : null));
+  const _auj = new Date(), jourRel = relatif === null ? '' : tcISO(new Date(_auj.getFullYear(), _auj.getMonth(), _auj.getDate() + relatif));
+  const moment = /\bmatin\b/.test(norm) ? 'matin' : (/\b(apres midi|aprem|aprems)\b/.test(norm) ? 'aprem' : '');
+  const criteres = heure !== null || !!jourNum || jourSem.length > 0 || !!moment || !!jourRel;
+  if (criteres) {
+    const ok = [];
+    creneaux.forEach(function (c, i) {
+      const d = new Date(c.date + 'T12:00:00');
+      if (heure !== null && c.debut !== heure) return;
+      if (jourNum && d.getDate() !== Number(jourNum)) return;
+      if (jourRel && c.date !== jourRel) return;
+      if (jourSem.length && jourSem.indexOf(TC_JOURS183[d.getDay()]) < 0) return;
+      if (moment === 'matin' && c.debut >= 780) return;
+      if (moment === 'aprem' && c.debut < 780) return;
+      ok.push(i);
+    });
+    if (ok.length === 1) return { i: ok[0] };
+    return { indice: ok.length ? 'plusieurs' : 'absent' };
+  }
+  const r = tcRang183(norm, n);
+  if (r >= 0) return { i: r };
+  if (n === 1 && /^(?:oui|ok|d accord|parfait|vas y|va pour|je le prends|je prends|celui la|ca marche|top|super)\b/.test(norm)) return { i: 0 };
+  if (/^(?:oui|ok|d accord|celui|celle|le creneau|lequel)\b/.test(norm)) return { indice: 'flou' };
+  return {};
+}
+
+/** « non », « laisse tomber », « annule » (seuls ou presque) : on arrête. */
+const TC_STOP183 = /^(?:(?:non|bon|ok|alors|finalement|en fait|euh) )*(?:non|non merci|laisse tomber|laisse|annule|annuler|stop|arrete|arrete tout|oublie|oublie ca|pas maintenant|tant pis|ca ira|plus tard|rien|aucun|aucune)(?: (?:merci|stp|svp|ca|tout|finalement|pour l instant|pour le moment|ce rendez vous|ce rdv|le rendez vous|le rdv|la demande))*$/;
+
+/** La réponse attendue par le parcours (type, créneau), ou sa sortie. true : la phrase est prise ici. */
+function tcEntree183(text) {
+  const s = _tcRdv183;
+  if (!s) return false;
+  if (s.h !== charlyIA.history || (s.etape !== 'anim' && !charlyIA.history.some(function (m) { return m && m._cle183 === s.cle; }))) { tcArreter183(); return false; }
+  const norm = tcNorm183(text);
+  // Complément : les conditions particulières attendent « Ok, je valide » ; tout autre chose : rien n'est créé, Charly le dit.
+  if (s.etape === 'conditions') {
+    if (TC_VALIDER183.test(norm)) { tcPousserMessageUtilisateur(text); tcValider183(); return true; }
+    const p = s.pro, refus = TC_STOP183.test(norm);
+    tcFinConditions183('refuse');
+    _tcRdv183 = null;
+    if (refus) {
+      tcPousserMessageUtilisateur(text);
+      tcDire183('D’accord : je n’ai pas créé le rendez-vous ' + tcAvecPro183(p) + '.');
+      return true;
+    }
+    // Une autre phrase : rien n'est créé et Charly le dit, juste après la bulle de la phrase ; sa réponse reste en dernier.
+    tcDire183('Je n’ai pas créé le rendez-vous ' + tcAvecPro183(p) + ' : ses conditions particulières n’ont pas été validées.');
+    // Elle se place après la bulle de la phrase (la mécanique de la mission 163, règle d'or 2) : bulle, Charly, puis la réponse.
+    if (typeof _tcAbandonApres163 !== 'undefined') _tcAbandonApres163 = charlyIA.history[charlyIA.history.length - 1];
+    return false;
+  }
+  if (TC_STOP183.test(norm)) {
+    const p = s.pro;
+    tcArreter183();
+    tcPousserMessageUtilisateur(text);
+    tcDire183('D’accord, je laisse tomber. Aucun rendez-vous n’a été créé ' + tcAvecPro183(p) + '.');
+    return true;
+  }
+  if (s.etape === 'type') {
+    const r = tcTypeDansTexte183(norm, s.pro.types);
+    if (typeof r.i === 'number') { tcPousserMessageUtilisateur(text); tcSynchroniser183(s.jeton, s.pro.types[r.i]); return true; }
+    if (r.liste) {
+      tcPousserMessageUtilisateur(text);
+      const ts = r.liste.map(function (k) { return s.pro.types[k]; });
+      s.types = ts;
+      tcPoser183('type', 'Lequel : ' + ts.slice(0, -1).join(', ') + ' ou ' + ts[ts.length - 1] + '\u00a0?');
+      return true;
+    }
+  } else if (s.etape === 'creneau') {
+    const r = tcCreneauDansTexte183(norm, s.creneaux);
+    if (typeof r.i === 'number') { tcPousserMessageUtilisateur(text); tcCreneauChoisi183(s.creneaux[r.i]); return true; }
+    if (r.indice) {
+      tcPousserMessageUtilisateur(text);
+      const n = s.creneaux.length;
+      const rangs = ['« le premier »', '« le deuxième »', '« le troisième »'].slice(0, n);
+      const dire = n === 1 ? 'Touche le créneau pour le prendre, ou dis « oui ».'
+        : 'Touche un créneau, ou dis ' + rangs.slice(0, -1).join(', ') + ' ou ' + rangs[n - 1] + '.';
+      tcPoser183('creneau', (r.indice === 'absent' ? 'Ce créneau n’est pas dans ma liste. ' : (r.indice === 'plusieurs' ? 'Plusieurs créneaux vont avec ta réponse. ' : '')) + 'Lequel préfères-tu\u00a0? ' + dire);
+      return true;
+    }
+  }
+  // Une autre phrase : le parcours s'arrête (ses boutons disparaissent), la phrase suit son chemin.
+  tcArreter183();
+  return false;
+}
+
+/** « Ok, je valide », « je valide », « ok », « oui », « j'accepte »… */
+const TC_VALIDER183 = /^(?:(?:ok|oui|d accord|bon|alors|parfait|super|c est bon|ca marche|tres bien) )*(?:ok|oui|je valide|valide|je les valide|je valide les conditions|j accepte|j accepte les conditions|j accepte ses conditions|d accord|c est bon|ca marche|parfait|vas y|go)(?: (?:merci|stp|svp|charly|c est bon))*$/;
+
+/** Le créneau choisi : s'il est toujours libre, les conditions particulières du professionnel (s'il en a), sinon le rendez-vous. */
+function tcCreneauChoisi183(c) {
+  const s = _tcRdv183;
+  if (!s || !c) return;
+  if (!tcEncoreLibre183(c)) { tcProposerCreneaux183(s.jeton, 'Ce créneau n’est plus libre dans ton agenda.'); return; }
+  const p = s.pro;
+  if (p.conditions) {
+    s.creneau = c;
+    s.msgCond = tcPoser183('conditions', 'Pour confirmer le rendez-vous, ' + tcLePro183(p) + ' te demande d’accepter ses conditions particulières. Les voici :', {
+      _cond183: { nom: tcNomInsec183(p), du: tcDuPro183(p), metier: p.metier, cabinet: p.cabinet, adresse: p.adresse, type: s.type, quand: c.label,
+        patient: tcPatient183(), c: p.conditions, etat: 'attente' } });
+    return;
+  }
+  tcCreer183(c);
+}
+
+/** « Ok, je valide » : le créneau est revérifié, puis le rendez-vous est créé (à ce moment-là seulement). */
+function tcValider183() {
+  const s = _tcRdv183;
+  if (!s || !s.creneau) return;
+  if (!tcEncoreLibre183(s.creneau)) { tcFinConditions183('perime'); tcProposerCreneaux183(s.jeton, 'Ce créneau n’est plus libre dans ton agenda.'); return; }
+  tcFinConditions183('confirme');
+  tcCreer183(s.creneau);
+}
+
+/** La feuille des conditions garde ce qui s'est passé : « Rendez-vous confirmé », « Non validé », « Créneau plus libre ». */
+function tcFinConditions183(etat) {
+  const s = _tcRdv183;
+  if (s && s.msgCond && s.msgCond._cond183) s.msgCond._cond183.etat = etat;
+}
+
+/** Le rendez-vous est créé (une heure) ; « Parfait. Rendez-vous créé et confirmé… » et « Voir dans mon agenda ». */
+function tcCreer183(c) {
+  const s = _tcRdv183;
+  if (!s || !c) return;
+  const p = s.pro;
+  _tcRdv183 = null;
+  const id = 'appt_' + Date.now();
+  const fin = c.debut + 60;
+  const ev = { date: c.date, startH: Math.floor(c.debut / 60), startM: c.debut % 60, endH: Math.floor(fin / 60), endM: fin % 60,
+    title: tcIconePro182(p) + ' ' + (s.type ? s.type + ' — ' : '') + tcNomPro182(p), cat: tcSantePro182(p) ? 'sante' : 'perso', mode: 'user', id: id };
+  const lieu = [p.cabinet, p.adresse].filter(Boolean).join(', ');
+  if (lieu) ev.lieu = lieu;
+  events.push(ev);
+  try { saveEventsToStorage(); } catch (e) {}
+  if (typeof currentPage !== 'undefined' && currentPage === 'calendar' && typeof render === 'function') { try { render(); } catch (e) {} }
+  const quand = c.label.charAt(0).toLowerCase() + c.label.slice(1);
+  tcDire183('Parfait. Rendez-vous créé et confirmé dans l’agenda ' + tcDuPro183(p) + ' et dans ton agenda : ' + (s.type ? s.type + ', ' : '') + quand + '.', { _voir: [id] });
+}
+
+/* ── Mission 183, complément (chef, 08/12, 23h30 ; ok de Charles) : les conditions particulières du professionnel ───────────
+   Entre le choix du créneau et la confirmation, la feuille de ses conditions (modèle validé par Charles : mêmes blocs, mêmes
+   couleurs, mêmes mots, au « vous » car c'est le professionnel qui parle), puis « Ok, je valide ». Tout vient de la fiche du
+   compte (tc_mes_pros182, champ « conditions ») ; rien en dur. Une fiche sans conditions : pas de feuille, le rendez-vous est
+   créé au choix du créneau. */
+/** Les conditions de la fiche, nettoyées ; null s'il n'y en a aucune. */
+function tcConditionsPro183(c) {
+  if (!c || typeof c !== 'object' || Array.isArray(c)) return null;
+  const t = function (x, n) { return String(x == null ? '' : x).trim().replace(/\s+/g, ' ').slice(0, n || 400); };
+  const l = function (x) { return (Array.isArray(x) ? x : []).map(function (y) { return t(y, 200); }).filter(Boolean).slice(0, 8); };
+  const r = { ponctualite: t(c.ponctualite, 6).replace('.', ','), acces: l(c.acces), telephone: t(c.telephone, 30), paiements: l(c.paiements),
+    tarif: t(c.tarif, 80), tarifDetail: t(c.tarifDetail, 300), aApporter: l(c.aApporter), engagement: t(c.engagement, 600), annulation: t(c.annulation, 600) };
+  return Object.keys(r).some(function (k) { return Array.isArray(r[k]) ? r[k].length > 0 : !!r[k]; }) ? r : null;
+}
+/** « le Dr Claire Essai », « Mme Roux », « Inès Exemple » (au milieu d'une phrase). */
+function tcLePro183(p) { return (tcEstDocteur183(p) ? 'le ' : '') + tcNomInsec183(p); }
+/** Le nom du compte (« Lucas Bertin »), ou rien. */
+function tcPatient183() {
+  const a = (typeof userAccount !== 'undefined' && userAccount) ? userAccount : null;
+  if (!a) return '';
+  return [a.firstname || a.firstName || a.prenom, a.lastname || a.lastName || a.nom].map(function (x) { return String(x || '').trim(); }).filter(Boolean).join(' ').slice(0, 80);
+}
+const TC_TAMPONS183 = { attente: ['À valider', 'tc-tampon183-attente'], confirme: ['Rendez-vous confirmé', ''], refuse: ['Non validé', 'tc-tampon183-gris'], perime: ['Créneau plus libre', 'tc-tampon183-gris'] };
+/** La feuille des conditions (la carte dans la conversation). d = { nom, du, metier, cabinet, adresse, type, quand, patient, c, etat }. */
+function tcCarteConditions183(d) {
+  const e = function (x) { return escapeHTML(String(x == null ? '' : x)); };
+  const c = tcConditionsPro183(d.c) || { ponctualite: '', acces: [], telephone: '', paiements: [], tarif: '', tarifDetail: '', aApporter: [], engagement: '', annulation: '' };
+  const pastilles = function (l, bleu) { return l.length ? '<div class="tc-pastilles183">' + l.map(function (x) { return '<span class="tc-pastille183' + (bleu ? ' bl' : '') + '">' + e(x) + '</span>'; }).join('') + '</div>' : ''; };
+  const tampon = TC_TAMPONS183[d.etat] || TC_TAMPONS183.attente;
+  const quand = String(d.quand || '');
+  const pro = '<div class="tc-carte183 b"><h4>Le professionnel</h4><div class="tc-ligne183"><div class="tc-qui183"><p class="fort" data-notranslate>' + e(d.nom) + '</p>'
+    + (d.metier ? '<p class="gris">' + e(d.metier) + '</p>' : '') + (d.type ? '<p style="margin-top:6px;"><span class="tc-pastille183 bl">' + e(d.type) + '</span></p>' : '') + '</div>'
+    + (c.ponctualite ? '<div class="tc-note183"><div class="n"><span>★</span> ' + e(c.ponctualite) + '<small>/5</small></div><div class="l">Ponctualité</div></div>' : '') + '</div></div>';
+  const patient = '<div class="tc-carte183 r"><h4>Le patient</h4>' + (d.patient ? '<p class="fort" data-notranslate>' + e(d.patient) + '</p>' : '')
+    + '<p class="gris">Rendez-vous pris avec Charly IA</p>' + (d.etat === 'confirme' ? '<p class="gris">Noté dans votre agenda TimeCool</p>' : '') + '</div>';
+  const acces = c.acces.concat(c.telephone ? ['Téléphone du cabinet : ' + c.telephone] : []);
+  const cabinet = (d.cabinet || d.adresse || acces.length) ? '<div class="tc-carte183 v pile"><h4>Se rendre au cabinet</h4>' + (d.cabinet ? '<p class="fort">' + e(d.cabinet) + '</p>' : '')
+    + (d.adresse ? '<p>' + e(d.adresse) + '</p>' : '') + pastilles(acces) + '</div>' : '';
+  const paiement = c.paiements.length ? '<div class="tc-carte183 j"><h4>Moyens de paiement</h4>' + pastilles(c.paiements) + '</div>' : '';
+  const tarifs = (c.tarif || c.tarifDetail) ? '<div class="tc-carte183 b"><h4>Tarifs et remboursement</h4>' + (c.tarif ? '<p class="fort" style="font-size:14px;">' + e(c.tarif) + '</p>' : '')
+    + (c.tarifDetail ? '<p class="gris">' + e(c.tarifDetail) + '</p>' : '') + '</div>' : '';
+  const apporter = c.aApporter.length ? '<div class="tc-carte183 j pile"><h4>À apporter le jour du rendez-vous</h4><ul class="tc-liste183">'
+    + c.aApporter.map(function (x) { return '<li>' + e(x) + '</li>'; }).join('') + '</ul></div>' : '';
+  return '<div class="tc-cond183"><div class="tc-bande183"><i class="bleu"></i><i class="rouge"></i><i class="jaune"></i><i class="vert"></i></div><div class="pg">'
+    + '<div class="tc-tete183"><div><div class="tc-logo183"><span class="t">TIME</span><span class="c">COOL</span><span class="pts"><b class="bleu"></b><b class="rouge"></b><b class="jaune"></b><b class="vert"></b></span></div>'
+    + '<div class="tc-slogan183">Votre agenda intelligent</div></div><div class="tc-tampon183 ' + tampon[1] + '">' + e(tampon[0]) + '</div></div>'
+    + '<h3>Conditions particulières ' + e(d.du) + '</h3>'
+    + (quand ? '<p class="tc-quand183">Rendez-vous du ' + e(quand.charAt(0).toLowerCase() + quand.slice(1)) + '</p>' : '')
+    + '<p class="tc-sous183">Voici tout ce qu’il faut savoir avant de venir.</p>'
+    + '<div class="tc-grille183">' + pro + patient + '</div>' + cabinet
+    + ((paiement || tarifs) ? '<div class="tc-grille183">' + paiement + tarifs + '</div>' : '') + apporter
+    + (c.engagement ? '<div class="tc-plein183 vert"><h4>L’engagement ' + e(d.du) + '</h4><p>' + e(c.engagement) + '</p></div>' : '')
+    + (c.annulation ? '<div class="tc-plein183 rouge"><h4>Attention : annulation</h4><p>' + e(c.annulation) + '</p></div>' : '')
+    + '<div class="tc-pied183"><span>Récapitulatif préparé par <strong>Charly IA</strong>, l’assistant de TimeCool</span><strong>timecool.fr</strong></div>'
+    + '</div></div>';
+}
+/* ── fin mission 183 ── */
+
 function tcPrendreRdvCompte182(i) {
   const p = tcMesPros182()[i]; if (!p) return;
   tcPrendreRdv182({ nom: tcNomPro182(p), types: p.types, cabinet: p.cabinet, adresse: p.adresse, icone: tcIconePro182(p), cat: tcSantePro182(p) ? 'sante' : 'perso' });
@@ -18493,6 +19107,7 @@ function renderChatMessage(m) {
   if (m && m._demande122) return tcRendreDemande122(m);   // mission 122
   if (m && m._visio149 && typeof tcRendreVisio149 === 'function') return tcRendreVisio149(m);   // mission 149
   if (m && (m._carte163 || m._rdv163) && typeof tcRendreQuestion163 === 'function') return tcRendreQuestion163(m);   // mission 163
+  if (m && m._m183 && typeof tcRendreMessage183 === 'function') return tcRendreMessage183(m);   // mission 183
   // Mission 120 : la réponse d'un contact (bulle verte), et les citations d'un message de Charly.
   if (m.role === 'tiers') return tcRendreTiers120(m);
   if (m.role === 'assistant' && Array.isArray(m._cites) && m._cites.length && !m._citesFaites) return tcRendreAvecCites120(m);
@@ -21000,8 +21615,9 @@ function tcMajAttenteCharly() {
   const anim = bulle && bulle.querySelector('.tc-attente-anim');
   if (anim && anim.getAttribute('data-sorte') !== sorte) {
     anim.setAttribute('data-sorte', sorte);
-    anim.innerHTML = sorte ? '<div class="tc-feuilles' + (sorte === 'reception' ? ' retour' : '') + '"><span></span><span></span><span></span><span></span></div>'
-      : '<div class="tc-points"><span></span><span></span><span></span><span></span></div>';
+    // Mission 183 : les enveloppes et les deux agendas (prendre rendez-vous chez un professionnel).
+    anim.innerHTML = (typeof tcAnimation183 === 'function' && tcAnimation183(sorte)) || (sorte ? '<div class="tc-feuilles' + (sorte === 'reception' ? ' retour' : '') + '"><span></span><span></span><span></span><span></span></div>'
+      : '<div class="tc-points"><span></span><span></span><span></span><span></span></div>');
   }
   corps.scrollTop = corps.scrollHeight;
 }
@@ -23474,7 +24090,11 @@ async function charlySendMessage() {
       _tcTexteTape = { tape: texteTape, corrige: text };
     }
   }
+  // Mission 183 : le rendez-vous chez un professionnel de « Mes Professionnels » : la réponse attendue (type, créneau), « non »,
+  // « laisse tomber » (même pendant les enveloppes) ; une autre phrase arrête le parcours et suit son chemin.
+  if (typeof tcEntree183 === 'function' && tcEntree183(text)) return;
   if (charlyIA.isLoading) { showToast('Charly cherche déjà…'); return; }
+  if (typeof tcDemarrer183 === 'function' && tcDemarrer183(text)) return;   // mission 183
   // Mission 163 : les réponses aux questions de la carte lue, et « ce monsieur » / « avec elle » (la personne qu'on vient de lire).
   if (typeof tcEntree163 === 'function') {
     const _r163 = tcEntree163(text);
