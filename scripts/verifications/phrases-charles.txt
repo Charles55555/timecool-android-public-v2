@@ -263,3 +263,10 @@ Décale le dentiste à 11h | Coiffeur samedi à 10h | sans:la proposition est ma
 Décale à 11h stp | Dentiste samedi à 10h | texte:^D’accord : la proposition est maintenant samedi .* à 11h\. Tu la valides \? && sans:laissé tomber
 Décale à 11h merci | Dentiste samedi à 10h | texte:^D’accord : la proposition est maintenant samedi .* à 11h\. Tu la valides \? && sans:laissé tomber
 Décale à 11h s’il te plaît | Dentiste samedi à 10h | texte:^D’accord : la proposition est maintenant samedi .* à 11h\. Tu la valides \? && sans:laissé tomber && sans:Je ne trouve pas
+
+# --- Mission 181 (chef, 08/12) : un contact Julien Morel ; « Julien et Morel » est ce contact (ou « Tu parles de qui ? » si un autre Julien et un autre Morel existent) ---
+Réunion avec Julien et Morel demain 10h | @fiche:Julien Morel | texte:R.union avec Julien Morel && sans:Julien et Morel && sans:pas bien compris
+Réunion avec Julien Morel demain 10h | @fiche:Julien Morel | texte:R.union avec Julien Morel && sans:Julien et Morel && sans:Tu parles de qui && sans:pas bien compris
+Trouve un créneau avec Julien Morel | @fiche:Julien Morel | sans:Julien et Julien && sans:Tu parles de qui && sans:pas bien compris
+# (#444 : « Pour le rappeler, écris-moi » n’est jamais pris pour une annulation)
+Rappel à mes clients de demain | | modele && sans:annuler && sans:Lequel && sans:pas bien compris

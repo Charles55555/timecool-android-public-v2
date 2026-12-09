@@ -240,6 +240,8 @@ lancer verif-pourquoi179 "$PAGE"
 lancer verif-decaler-carte180 "$PAGE"
 # Mission 183 (chef, 08/12) : rendez-vous chez un professionnel de « Mes Professionnels » en parlant à Charly ; trois créneaux vraiment libres.
 lancer verif-pro-charly183 "$PAGE"
+# Mission 181 (chef, 08/12) : « Julien et Morel » quand un contact s’appelle Julien Morel ; #444 : un rappel n’est jamais une annulation.
+lancer verif-noms-contact181 "$PAGE"
 # Mission 163 bis (Charles, 07/12) : règles d'or sur le parcours de la carte de visite.
 lancer verif-regles163 "$PAGE"
 # Mission 155 : une création dont la page connaît le jour : sa proposition quand le modèle répond sans carte (« déjà passée »…).

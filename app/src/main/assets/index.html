@@ -18649,6 +18649,7 @@ function tcLibelleChoix116(bouton) {
 function tcNoterChoix116(cible) {
   const b = cible && cible.closest ? cible.closest('#charlyChatBody button') : null;
   if (!b || b.disabled || b.closest('[data-voir]') || b.closest('#tcAccueilCharly') || b.id === 'tcBoutonDemo') return;
+  if (b.classList && b.classList.contains('tc-noms181')) return;   // mission 181 : la réponse écrite fait sa bulle
   if (b.classList && b.classList.contains('tc-detail134')) return;   // « Voir le détail » (missions 134 et 135) : pas un choix, pas de bulle
   // Un bouton d'une réponse de Charly : sa bulle, ou une carte posée à part (la carte de conflit).
   const libelle = tcLibelleChoix116(b);
@@ -19108,6 +19109,7 @@ function renderChatMessage(m) {
   if (m && m._visio149 && typeof tcRendreVisio149 === 'function') return tcRendreVisio149(m);   // mission 149
   if (m && (m._carte163 || m._rdv163) && typeof tcRendreQuestion163 === 'function') return tcRendreQuestion163(m);   // mission 163
   if (m && m._m183 && typeof tcRendreMessage183 === 'function') return tcRendreMessage183(m);   // mission 183
+  if (m && m._noms181 && typeof tcRendreNoms181 === 'function') return tcRendreNoms181(m);   // mission 181
   // Mission 120 : la réponse d'un contact (bulle verte), et les citations d'un message de Charly.
   if (m.role === 'tiers') return tcRendreTiers120(m);
   if (m.role === 'assistant' && Array.isArray(m._cites) && m._cites.length && !m._citesFaites) return tcRendreAvecCites120(m);
@@ -19864,7 +19866,10 @@ function tcCreationLocale(texte, now, forcer) {
     if (mAppel) titreFinal = 'Appel de ' + mAppel[1]; }
   if (/\bavec\b/.test(t) && !/\bavec\b/i.test(titre) && typeof tcContactsParMots === 'function') {
     const prenoms = [], objet = [];
-    titre.split(/\s+/).forEach(function (w) { let c = false; try { c = w.length >= 3 && tcContactsParMots([tcSansAccents(w)]).length > 0; } catch (e) { c = false; } (c ? prenoms : objet).push(w); });
+    // Mission 181 : un nom entier de contact (« Julien Morel ») est une seule personne, jamais « Julien et Morel ».
+    const _t181 = typeof tcNomsEntiers181 === 'function' ? tcNomsEntiers181(titre).sort(function (a, b) { return b.debut - a.debut; })
+      .reduce(function (s, x) { return s.slice(0, x.debut) + s.slice(x.debut, x.fin).replace(/\s+/g, '\u0001') + s.slice(x.fin); }, titre) : titre;
+    _t181.split(/\s+/).forEach(function (w0) { const w = w0.replace(/\u0001/g, ' '); let c = w0 !== w; try { c = c || (w.length >= 3 && tcContactsParMots([tcSansAccents(w)]).length > 0); } catch (e) { c = false; } (c ? prenoms : objet).push(w); });
     if (prenoms.length && objet.length) titreFinal = objet.join(' ') + ' avec ' + (prenoms.length > 1 ? prenoms.slice(0, -1).join(', ') + ' et ' + prenoms[prenoms.length - 1] : prenoms[0]);
   }
   // « déjeuner gaëlle » : « Déjeuner avec Gaëlle », le prénom tel qu'il est dans les contacts (mission 64).
@@ -24100,6 +24105,13 @@ async function charlySendMessage() {
     const _r163 = tcEntree163(text);
     if (_r163 === true) return;
     if (typeof _r163 === 'string') { text = _r163; _tcTexteTape = { tape: texteTape, corrige: text }; }
+  }
+  // Mission 181 : « Julien et Morel » quand un contact s'appelle Julien Morel : ce contact ; si un autre Julien et un autre Morel
+  // existent, « Tu parles de qui ? » avec deux boutons ; la réponse reprend la demande d'avant.
+  if (typeof tcEntree181 === 'function') {
+    const _r181 = tcEntree181(text);
+    if (_r181 === true) return;
+    if (typeof _r181 === 'string' && _r181 && _r181 !== text) { text = _r181; _tcTexteTape = { tape: texteTape, corrige: text }; }
   }
   // Mission 154 : la réponse à « Tu veux dire vendredi 4 décembre ou samedi 5 décembre ? » complète la demande d'avant ; un jour
   // de la semaine qui ne va pas avec le numéro se demande, avant tout (ni carte, ni modèle).
@@ -29368,11 +29380,12 @@ function tcClasserMessage(text, histoire) {
   {
     //   Le nom s'arrête à « que / qu' / pour / son rdv » (« rappelle à Paul qu'on a rdv demain ») ; sans fiche, seulement un nom écrit en majuscule ou M. / Mme (« au dentiste » suit son chemin).
     //   (« Mme de Villiers » : le « de » d'un nom n'est pas une coupe ; une civilité seule ne suffit pas.)
-    const mRappelClient = norm.match(/^(?:stp |svp |tu peux )?(?:rappelle|rappeler|rappelles|envoie un rappel|envoyer un rappel|envoie un sms de rappel|fais un rappel) (?:a|au|a la) ((?:m|mr|mme|mlle|monsieur|madame|mademoiselle|dr|docteur|me|maitre) (?:de |du |d |le |la |van |von )?[a-z-]+|[a-z-]+(?: [a-z-]+)?)(?:\s+(?:que|qu|qu on|qu il|qu elle|pour|de|son|le|notre|leur|ses)\b.*)?( stp| svp)?$/);
+    // Mission 181 (#444) : « rappel à … » aussi, seulement avec un mot de rendez-vous (« rappel à Paul pour son anniversaire » n'en est pas un).
+    const mRappelClient = /^(?:stp |svp |tu peux )?rappel a/.test(norm) && !/\b(rendez vous|rdv|rendez)\b/.test(norm) ? null : norm.match(/^(?:stp |svp |tu peux )?(?:rappelle|rappeler|rappelles|rappel|envoie un rappel|envoyer un rappel|envoie un sms de rappel|fais un rappel) (?:a|au|a la) ((?:m|mr|mme|mlle|monsieur|madame|mademoiselle|dr|docteur|me|maitre) (?:de |du |d |le |la |van |von )?[a-z-]+|[a-z-]+(?: [a-z-]+)?)(?:\s+(?:que|qu|qu on|qu il|qu elle|pour|de|son|le|notre|leur|ses)\b.*)?( stp| svp)?$/);
     if (mRappelClient && mRappelClient[1] && !/^(moi|me|nous)\b/.test(mRappelClient[1]) && /\b(rendez vous|rdv|rendez|rappel)\b/.test(norm)) {
       const c = tcClasseContactEcrit(mRappelClient[1]);
       if (c) return Object.assign(claire('complement'), { compose: 'dis à ' + c.name + ' que je te rappelle notre rendez-vous' });
-      const qui = String(brut).trim().replace(/^(?:stp |svp |tu peux )?(?:rappelle|rappeler|rappelles|envoie un rappel|envoyer un rappel|envoie un sms de rappel|fais un rappel)\s+(?:à|a|au|à la|a la)\s+/i, '').replace(/\s+(?:que|qu['’]|qu|pour|son|le|notre|leur|ses)\b.*$/, '').replace(/\s+de\s+[a-zà-ÿ].*$/, '').replace(/[.!?]+$/, '').trim();
+      const qui = String(brut).trim().replace(/^(?:stp |svp |tu peux )?(?:rappelle|rappeler|rappelles|rappel|envoie un rappel|envoyer un rappel|envoie un sms de rappel|fais un rappel)\s+(?:à|a|au|à la|a la)\s+/i, '').replace(/\s+(?:que|qu['’]|qu|pour|son|le|notre|leur|ses)\b.*$/, '').replace(/\s+de\s+[a-zà-ÿ].*$/, '').replace(/[.!?]+$/, '').trim();
       if (/^(?:M\.?|Mr|Mme|Mlle|Monsieur|Madame|Mademoiselle|Dr|Docteur)\b|^[A-ZÀ-Ý]/.test(qui)) return pasSur('piece_manquante', 'Je n’ai pas les coordonnées de ' + qui + ' : tu me donnes son numéro, et je lui envoie le rappel ?', { moment: null, contact: null, metier: null, titre: 'rappel client', texte: '', etape: 'suite', composable: false });
     }
   }
@@ -30268,7 +30281,8 @@ function tcLigneLequel(e, i) {
  */
 function tcRemplacerAideFigee(reply, text) {
   const r = String(reply || '');
-  if (!/Pour le (supprimer|retirer|annuler|rappeler), (écris|ecris)-moi/.test(r)) return reply;
+  // Mission 181 (#444) : « Pour le rappeler, écris-moi » (un rappel) n'est jamais pris pour une annulation.
+  if (!/Pour le (supprimer|retirer|annuler), (écris|ecris)-moi/.test(r)) return reply;
   // « le client de 14h » : seulement les rendez-vous de 14h ; aucun : Charly le dit et demande (mission 65).
   const parHeure = (text && typeof tcAideFigeeParHeureM65 === 'function') ? tcAideFigeeParHeureM65(text) : null;
   if (parHeure) return parHeure;
@@ -30801,6 +30815,163 @@ function tcCorrigerDateCartePendante(msg, iso) {
   return true;
 }
 
+/* ─── Mission 181 (chef, 08/12) : « Réunion avec Julien et Morel » quand un contact s'appelle Julien Morel ───
+   - Les mots d'un même contact qui se suivent, coupés par « et » ou une virgule, nomment ce contact : la phrase est lue « avec
+     Julien Morel » (la bulle garde ce qui a été tapé).
+   - Si d'autres contacts répondent séparément au prénom et au nom (Julien Roux, Bastien Morel), Charly ne tranche pas seul :
+     « Tu parles de qui ? » avec deux boutons, « Julien Morel » / « Julien Roux et Bastien Morel » ; on peut aussi l'écrire ou le dire.
+   - Un nom entier (« Julien Morel », d'un bloc ou coupé) compte pour un seul contact : ses mots ne cherchent plus d'autres
+     personnes (« trouve un créneau avec Julien Morel » n'invite plus Julien Roux). */
+let _tcNoms181 = null;
+
+/** Le texte en minuscules, sans accents, lettre pour lettre (même longueur : les positions servent dans le texte d'origine). */
+function tcPlier181(texte) {
+  return String(texte || '').split('').map(function (ch) {
+    const x = ch.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+    return x.length === 1 ? x : ch;
+  }).join('');
+}
+
+/** Les mots du nom d'un contact (sans le rôle écrit entre parenthèses). */
+function tcMotsNom181(c) {
+  return tcMotsDuTexte(String((c && c.name) || '').replace(/\([^)]*\)/g, ' ')).trim().split(' ').filter(Boolean);
+}
+
+function tcEchapper181(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+
+/** Les noms entiers de contacts écrits dans le texte, d'un bloc ou coupés par « et » / une virgule : [{ c, debut, fin, mots, coupe }],
+ *  sans chevauchement (le nom le plus long d'abord). */
+function tcNomsEntiers181(texte) {
+  const plie = tcPlier181(texte), t = tcMotsDuTexte(texte);
+  const res = [];
+  (Array.isArray(contactsList) ? contactsList : []).forEach(function (c) {
+    if (!c) return;
+    const mots = tcMotsNom181(c);
+    if (mots.length < 2 || mots.length > 4 || !mots.every(function (w) { return t.indexOf(' ' + w + ' ') > -1; })) return;
+    const re = new RegExp('(^|[^a-z0-9])(' + mots.map(tcEchapper181).join('(?:\\s*,\\s*(?:et\\s+)?|\\s+et\\s+|\\s*-\\s*|\\s+)') + ')(?![a-z0-9])');
+    const m = re.exec(plie);
+    if (!m) return;
+    const debut = m.index + m[1].length;
+    res.push({ c: c, debut: debut, fin: debut + m[2].length, mots: mots, coupe: /,|\set\s/.test(m[2]) });
+  });
+  res.sort(function (a, b) { return (b.fin - b.debut) - (a.fin - a.debut); });
+  const gardes = [];
+  res.forEach(function (x) { if (!gardes.some(function (g) { return x.debut < g.fin && g.debut < x.fin; })) gardes.push(x); });
+  return gardes;
+}
+
+/** Les contacts nommés en entier, et les mots qui restent à chercher un par un. */
+function tcEntiersEtReste181(texte, mots) {
+  const entiers = tcNomsEntiers181(texte);
+  const pris = [];
+  entiers.forEach(function (x) { x.mots.forEach(function (w) { if (pris.indexOf(w) < 0) pris.push(w); }); });
+  return { contacts: entiers.map(function (x) { return x.c; }), mots: (mots || []).filter(function (w) { return pris.indexOf(w) < 0; }) };
+}
+
+/** Un contact dont tous les mots appartiennent aux noms entiers d'autres contacts (« Julien Roux et Bastien Morel » : pas Julien Morel). */
+function tcCouvertParAutres181(texte, c) {
+  const entiers = tcNomsEntiers181(texte);
+  if (!entiers.length || entiers.some(function (x) { return x.c === c; })) return false;
+  const pris = [];
+  entiers.forEach(function (x) { pris.push.apply(pris, x.mots); });
+  return tcMotsNom181(c).every(function (w) { return pris.indexOf(w) > -1; });
+}
+
+/** Les autres contacts dont un mot du nom est exactement « mot ». */
+function tcAutresAvecMot181(mot, c) {
+  return tcClasserContacts((Array.isArray(contactsList) ? contactsList : []).filter(function (x) {
+    return x && x !== c && !x.blocked && tcMotsNom181(x).indexOf(mot) > -1;
+  }));
+}
+
+/** « Julien et Morel » quand Julien Morel existe, ET un autre Julien, ET un autre Morel : { x, a, b }, sinon null. */
+function tcAmbiguite181(texte) {
+  const entiers = tcNomsEntiers181(texte).filter(function (x) { return x.coupe && x.mots.length === 2; });
+  for (let i = 0; i < entiers.length; i++) {
+    const x = entiers[i];
+    const a = tcAutresAvecMot181(x.mots[0], x.c)[0];
+    const b = a && tcAutresAvecMot181(x.mots[1], x.c).filter(function (y) { return y !== a; })[0];
+    if (a && b) return { x: x, a: a, b: b };
+  }
+  return null;
+}
+
+/** Le nom écrit dans la phrase remplacé par « par » (positions du texte d'origine). */
+function tcRemplacerNom181(texte, x, par) {
+  return texte.slice(0, x.debut) + par + texte.slice(x.fin);
+}
+
+/** Les noms coupés sans ambiguïté, réunis : « avec Julien et Morel » → « avec Julien Morel ». */
+function tcNomsReunis181(texte) {
+  const coupes = tcNomsEntiers181(texte).filter(function (x) { return x.coupe; }).sort(function (a, b) { return b.debut - a.debut; });
+  let t = texte;
+  coupes.forEach(function (x) { t = tcRemplacerNom181(t, x, String(x.c.name || '').replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s+/g, ' ').trim()); });
+  return t;
+}
+
+/** La réponse à « Tu parles de qui ? » : 0 (le contact entier), 1 (les deux personnes), -1 (autre chose). */
+function tcChoixNoms181(text, att) {
+  const n = tcClasseNormaliser(text).replace(/^(?:(?:c est|je parle de|je parlais de|de|avec|non|oui|plutot|stp|svp) )+/, '').replace(/ (?:stp|svp|merci)$/, '').trim();
+  for (let i = 0; i < att.choix.length; i++) if (n === tcClasseNormaliser(att.choix[i])) return i;
+  if (/^(?:1|un|le 1|le premier|premier|la premiere|premiere|le 1er|1er)$/.test(n)) return 0;
+  if (/^(?:2|le 2|le deuxieme|deuxieme|le second|second|la deuxieme|les deux|les 2|tous les deux|tous les 2|les deux personnes|deux personnes)$/.test(n)) return 1;
+  const mots = n.split(' ');
+  // Seulement des mots de ces noms (« Julien Roux et Bastien », « Morel ») : une nouvelle demande n'est pas une réponse.
+  const permis = att.motsContact.concat(att.motsAutres, ['et']);
+  if (!mots.every(function (w) { return permis.indexOf(w) > -1; })) return -1;
+  const propres = att.motsAutres.filter(function (w) { return att.motsContact.indexOf(w) < 0; });
+  if (propres.some(function (w) { return mots.indexOf(w) > -1; })) return 1;
+  if (att.motsContact.every(function (w) { return mots.indexOf(w) > -1; })) return 0;
+  return -1;
+}
+
+/**
+ * L'entrée de Charly : la réponse attendue à « Tu parles de qui ? » (la demande d'avant, avec le choix), la question elle-même,
+ * ou la phrase aux noms réunis. true : la page a répondu ; une chaîne : le texte à lire.
+ */
+function tcEntree181(text) {
+  const att = _tcNoms181;
+  _tcNoms181 = null;
+  if (att) {
+    const i = tcChoixNoms181(text, att);
+    if (att.msg) renderCharlyChat();
+    if (i > -1) return tcRemplacerNom181(att.texte, att.x, att.choix[i]);
+  }
+  const amb = tcAmbiguite181(text);
+  if (amb) {
+    const nom = function (c) { return String(c.name || '').replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s+/g, ' ').trim(); };
+    const choix = [nom(amb.x.c), nom(amb.a) + ' et ' + nom(amb.b)];
+    tcPousserMessageUtilisateur(text);
+    const msg = { role: 'assistant', nature: 'question', content: 'Tu parles de qui ?', _noms181: choix };
+    _tcNoms181 = { texte: text, x: amb.x, choix: choix, msg: msg, motsContact: amb.x.mots, motsAutres: tcMotsNom181(amb.a).concat(tcMotsNom181(amb.b)) };
+    charlyIA.history.push(msg);
+    renderCharlyChat();
+    return true;
+  }
+  return tcNomsReunis181(text);
+}
+
+/** « Tu parles de qui ? » et ses deux boutons, seulement tant que la question attend. */
+function tcRendreNoms181(m) {
+  const actif = !!(_tcNoms181 && _tcNoms181.msg === m);
+  const boutons = !actif ? '' : m._noms181.map(function (lib, i) {
+    return '<button class="tc-noms181" data-notranslate onclick="tcToucherNoms181(' + i + ')" style="padding:11px 12px; background:' + (i === 0 ? '#e8f0fe' : 'var(--bg)')
+      + '; color:' + (i === 0 ? '#1a56b8' : 'var(--text)') + '; border:1.5px solid ' + (i === 0 ? '#c8d7ee' : 'var(--border)')
+      + '; border-radius:10px; font-size:13px; font-weight:600; cursor:pointer; text-align:left;">' + escapeHTMLSafe(lib) + '</button>';
+  }).join('');
+  return tcBulleCharly(escapeHTMLSafe(m.content) + (boutons ? '<div style="display:flex; flex-direction:column; gap:6px; margin-top:8px;">' + boutons + '</div>' : ''));
+}
+
+/** Un bouton touché : son nom part comme une réponse écrite (la bulle le redit), puis la demande d'avant suit son chemin. */
+function tcToucherNoms181(i) {
+  const att = _tcNoms181;
+  if (!att || !att.choix[i]) return;
+  const inp = document.getElementById('charlyInput');
+  if (!inp) return;
+  inp.value = att.choix[i];
+  charlySendMessage();
+}
+
 /** « trouve un moment pour voir Hugo et Paul la semaine prochaine » : au moins deux contacts connus cités, pour se voir ; ceux qui n'ont
  *  pas TimeCool sont nommés (tcDetecterRdvGroupe ne compte que les comptes ; ici, le reste). */
 function tcDetecterPlusieursCites(text) {
@@ -30818,9 +30989,11 @@ function tcDetecterPlusieursCites(text) {
   // Seulement une demande de créneau commun : trouver, proposer, chercher, un moment, quand, dispo (chef).
   if (!/\b(trouve|trouver|trouvons|propose|proposer|cherche|chercher|cale|caler|organise|organiser|moment|creneau|creneaux|quand|dispo|disponibilit)/.test(t)) return null;
   const mots = tcClasseNormaliser(text).split(' ').filter(function (w) { return w.length >= 3 && TC_CLASSE_MOTS_DE_MOMENT.indexOf(w) < 0 && !/^(trouve|propose|cherche|moment|voir|pour|avec|semaine|prochaine|creneau|rendez|vous|rdv)$/.test(w); });
-  const trouves = [];
+  // Mission 181 : un nom entier (« Julien Morel ») compte pour un seul contact ; ses mots ne cherchent plus d'autres personnes.
+  const _e181 = typeof tcEntiersEtReste181 === 'function' ? tcEntiersEtReste181(text, mots) : { contacts: [], mots: mots };
+  const trouves = _e181.contacts.slice();
   try {
-    mots.forEach(function (w) { (typeof tcContactsParMots === 'function' ? tcContactsParMots([w]) : []).forEach(function (c) { if (trouves.indexOf(c) < 0) trouves.push(c); }); });
+    _e181.mots.forEach(function (w) { (typeof tcContactsParMots === 'function' ? tcContactsParMots([w]) : []).forEach(function (c) { if (trouves.indexOf(c) < 0) trouves.push(c); }); });
   } catch (e) { return null; }
   if (trouves.length < 2) return null;
   const sansCompte = trouves.filter(function (c) { return !c.referenceCompte; });
@@ -30866,8 +31039,9 @@ function tcSansCompteApresAvec(text) {
   if (!m) return [];
   const mots = m[1].split(' ').filter(function (w) { return w.length >= 3 && (typeof TC_CLASSE_MOTS_DE_MOMENT === 'undefined' || TC_CLASSE_MOTS_DE_MOMENT.indexOf(w) < 0)
     && !/^(trouve|propose|cherche|moment|voir|pour|avec|semaine|prochaine|creneau|creneaux|rendez|vous|rdv|une|des|les|mon|mes|qui|est|libre|libres|cette|demain)$/.test(w); });
-  const trouves = [];
-  try { mots.forEach(function (w) { (typeof tcContactsParMots === 'function' ? tcContactsParMots([w]) : []).forEach(function (c) { if (trouves.indexOf(c) < 0) trouves.push(c); }); }); } catch (e) { return []; }
+  const _e181 = typeof tcEntiersEtReste181 === 'function' ? tcEntiersEtReste181(m[1], mots) : { contacts: [], mots: mots };   // mission 181
+  const trouves = _e181.contacts.slice();
+  try { _e181.mots.forEach(function (w) { (typeof tcContactsParMots === 'function' ? tcContactsParMots([w]) : []).forEach(function (c) { if (trouves.indexOf(c) < 0) trouves.push(c); }); }); } catch (e) { return []; }
   return tcInvitablesParPrenom(trouves.filter(function (c) { return c && !c.referenceCompte && !c.blocked; }), text);
 }
 
@@ -41904,7 +42078,8 @@ function tcComptesCitesDansTexte(texte) {
   avecCompte.forEach(function (c) {
     if (vus[c.referenceCompte]) return;
     const mots = tcMotsDuTexte(c.name).trim().split(' ').filter(Boolean);
-    const nomComplet = mots.length >= 2 && mots.every(function (w) { return t.indexOf(' ' + w + ' ') > -1; });
+    const nomComplet = mots.length >= 2 && mots.every(function (w) { return t.indexOf(' ' + w + ' ') > -1; })
+      && !(typeof tcCouvertParAutres181 === 'function' && tcCouvertParAutres181(texte, c));   // mission 181
     // Mission 175 (règle d'or 6) : un prénom de trois lettres compte s'il est écrit avec sa majuscule (« Emma, Léa et Inès »).
     const prenomSeul = (mots[0].length >= 4 || (mots[0].length === 3 && tcPrenomEcritAvecMajuscule175(texte, mots[0]))) && prenoms[mots[0]] === 1 && t.indexOf(' ' + mots[0] + ' ') > -1;
     // Mission 131 : « mon assistante », « mon prothésiste » : un mot du nom (pas le prénom) dit juste après « mon / ma / notre ».
