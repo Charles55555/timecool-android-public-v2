@@ -18238,6 +18238,61 @@ async function tcFinEtapes() {
   tcDefinirStatutCharly(TC_STATUT_REPOS, false);
 }
 
+/* ═══ Mission 186 (chef, 09/12 ; Charles, deux captures) : l'écran montre le DÉBUT de ce qui vient d'arriver ═══
+   Avant, chaque dessin de la conversation descendait tout en bas : une réponse plus haute que l'écran (la feuille des conditions
+   particulières, « J'ai créé… » et la liste des exemples) se lisait par la fin. Maintenant : la réponse tient à l'écran : en bas,
+   comme avant. Elle ne tient pas : son haut est calé en haut de la conversation. « La réponse » : ce que Charly a dit depuis la
+   dernière bulle de l'utilisateur ; si ce qui arrive à ce dessin commence trop bas pour être vu, c'est son début à lui qui est calé.
+   Un dessin sans rien de nouveau (traduction, bouton qui change) laisse l'écran où l'utilisateur l'a mis.
+   Un seul réglage de position par dessin, au même moment qu'avant (50 ms) : pas de saut en plus, pas de calcul pendant un geste. */
+const _tcCale186 = { vu: false, dernier: null, refA: null, refN: null, aCaler: false, mode: 'bas', y: 0, ecoute: false };
+
+/** Avant le dessin : où commence la réponse (a), où commence ce qui arrive à ce dessin (n). -1 : pas de repère. */
+function tcReperes186(h, premier) {
+  const E = _tcCale186, n = h.length;
+  let u = -1;
+  for (let i = n - 1; i >= 0; i--) { if (h[i] && h[i].role === 'user') { u = i; break; } }
+  const a = u + 1, iDer = E.dernier ? h.lastIndexOf(E.dernier) : -1;
+  if (premier || !n || a >= n) {
+    // La conversation retrouvée à l'ouverture, ou la bulle de l'utilisateur en dernier : en bas, comme avant.
+    E.refA = E.refN = null; E.aCaler = false; E.mode = 'bas';
+  } else if (iDer !== n - 1) {
+    E.refA = h[a]; E.refN = h[Math.max(a, iDer + 1)]; E.aCaler = true;
+  }
+  E.dernier = n ? h[n - 1] : null;
+  return { a: E.refA ? h.indexOf(E.refA) : -1, n: E.refN ? h.indexOf(E.refN) : -1 };
+}
+
+/** Après le dessin : la position de la conversation. */
+function tcCaler186(body) {
+  const E = _tcCale186;
+  if (!body) return;
+  // Où l'utilisateur a mis l'écran (lu seulement quand la conversation est visible).
+  if (!E.ecoute && body.addEventListener) { E.ecoute = true; body.addEventListener('scroll', function () { if (body.clientHeight > 0) E.y = body.scrollTop; }, { passive: true }); }
+  const bas = Math.max(0, body.scrollHeight - body.clientHeight);
+  if (!E.aCaler) {
+    if (E.mode === 'haut') body.scrollTop = Math.min(bas, E.y); else body.scrollTop = body.scrollHeight;
+    return;
+  }
+  E.aCaler = false;
+  const haut = function (nom) {
+    for (let c = body.firstChild; c; c = c.nextSibling) {
+      if (c.nodeType === 8 && c.data === nom) { const e = c.nextElementSibling; return e ? e.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop : null; }
+    }
+    return null;
+  };
+  const pa = haut('tc186a');
+  if (pa !== null) {
+    const pn = haut('tc186n');
+    const vue = body.clientHeight - (parseFloat(getComputedStyle(body).paddingBottom) || 0);
+    let y = pa - 8;
+    if (pn !== null && pn - y > vue * 0.6) y = pn - 8;   // ce qui arrive commence trop bas : son début à lui
+    if (y < bas) { E.mode = 'haut'; E.y = Math.max(0, y); body.scrollTop = E.y; return; }
+  }
+  E.mode = 'bas';
+  body.scrollTop = body.scrollHeight;
+}
+
 function renderCharlyChat() {
   // A chaque affichage, les cent derniers messages sont enregistres :
   // tout ce qui change la conversation finit par un affichage.
@@ -18263,16 +18318,18 @@ function renderCharlyChat() {
   if (typeof tcMajColonneConversation === 'function') tcMajColonneConversation();   // mission 114
   const body = document.getElementById('charlyChatBody');
   // Mission 106 : conversation vide, ou rien que l'accueil : l'accueil au milieu de la page.
+  const _premier186 = !_tcCale186.vu; _tcCale186.vu = true;   // mission 186
   if (!charlyIA.history.length) { body.innerHTML = tcRendreAccueilCharlyVide(); return; }
   if (charlyIA.history.length === 1 && tcEstAccueilCharly(charlyIA.history[0])) { body.innerHTML = tcRendreAccueilCharly(charlyIA.history[0], true); return; }
   // Mission 134 : tcLigne134 : le message (plié tant qu'il n'est pas déplié), « Voir dans mon agenda », « Voir le détail ».
-  body.innerHTML = charlyIA.history.map(m => tcLigne134(m)).join('');
+  const _r186 = tcReperes186(charlyIA.history, _premier186);   // mission 186
+  body.innerHTML = charlyIA.history.map((m, i) => (i === _r186.a ? '<!--tc186a-->' : '') + (i === _r186.n ? '<!--tc186n-->' : '') + tcLigne134(m)).join('');
   // Le redessin efface la bulle d'attente : on la remet si Charly
   // cherche toujours, sinon elle disparaitrait au premier rafraichissement.
   tcMajAttenteCharly();
   if (typeof tcVoirAutres175 === 'function') { const _v175 = tcVoirAutres175(); if (_v175) body.insertAdjacentHTML('beforeend', _v175); }   // mission 175
-  // Scroll to bottom
-  setTimeout(() => { body.scrollTop = body.scrollHeight; }, 50);
+  // Mission 186 : en bas quand la réponse tient à l'écran (comme avant) ; sinon, le début de la réponse en haut.
+  setTimeout(() => { tcCaler186(body); }, 50);
 }
 
 /** Une phrase qui n'apporte rien devant une carte : « C'est noté ! 👍 », « Parfait ! 🎉 J'ajoute ça… ». */
@@ -21695,6 +21752,8 @@ function tcMajAttenteCharly() {
     anim.innerHTML = (typeof tcAnimation183 === 'function' && tcAnimation183(sorte)) || (sorte ? '<div class="tc-feuilles' + (sorte === 'reception' ? ' retour' : '') + '"><span></span><span></span><span></span><span></span></div>'
       : '<div class="tc-points"><span></span><span></span><span></span><span></span></div>');
   }
+  // Mission 186 : une réponse calée par son début le reste.
+  if (typeof _tcCale186 !== 'undefined' && (_tcCale186.mode === 'haut' || _tcCale186.aCaler)) return;
   corps.scrollTop = corps.scrollHeight;
 }
 

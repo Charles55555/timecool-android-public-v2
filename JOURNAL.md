@@ -4942,3 +4942,16 @@ Charles, 06/12 : pour présenter TimeCool aux entreprises, un dirigeant doit pou
 - Autre langue : les textes de la fenêtre passent par la traduction (lancer185 et fermer185 dans TC_DEMO_V_TEXTES, traduits d'avance) ; la fenêtre ouverte est redessinée à l'arrivée de la traduction.
 - Vérifié : verif-demo-fenetre185 (26 vérifications, 20 rouges sur la page d'avant), dans verifier.sh après verif-plus184. verif-demo-entete173, verif-demo-valerie et verif-demo175 touchent « Lancer la démonstration » après le bouton du haut ; verif-demo-entete173 attend l'accueil sans invitation.
 - verif-colonne-conversation : l'accueil plus court ne fait plus défiler la conversation du test ; la barre de défilement (6 px sur le Chrome du serveur) disparaît. La colonne se compare désormais barre comprise (aucun changement de dessin).
+
+## 09/12/2026 — Mission 186 : l'écran montre le début de ce qui vient d'arriver (session Codeur V2)
+- Chef, 09/12 (défaut signalé deux fois par Charles ; règle d'or 9). Après le choix du créneau chez un professionnel, l'écran se retrouvait en bas de la feuille des conditions particulières, sur « Ok, je valide ». « Voir la démonstration » s'ouvrait au milieu de la liste des exemples.
+- Cause commune : renderCharlyChat descendait tout en bas à chaque dessin (scrollTop = scrollHeight), quelle que soit la hauteur de la réponse. La bulle d'attente faisait la même chose.
+- Maintenant (tcReperes186, tcCaler186) : la réponse tient à l'écran : en bas, comme avant. Elle ne tient pas : son haut est calé en haut de la conversation. « La réponse » : ce que Charly a dit depuis la dernière bulle de l'utilisateur. Si ce qui arrive à ce dessin commence trop bas pour être vu (plus de 60 % de l'écran), c'est son début à lui qui est calé.
+- Un dessin sans rien de nouveau (traduction, bouton qui change, retour depuis l'agenda) laisse l'écran où l'utilisateur l'a mis. Avant, il redescendait en bas.
+- La bulle d'attente ne ramène plus en bas une réponse calée par son début. Après une bulle de l'utilisateur, elle est en bas, comme avant.
+- Inchangé : la conversation retrouvée à l'ouverture de l'appli s'ouvre en bas ; la bulle de l'utilisateur est en bas ; « Voir le détail » déplie sur place.
+- Aucun texte, aucun bouton, aucun dessin ne change. Deux repères dans le dessin : des commentaires, pas des éléments. Une seule position par dessin, au même moment qu'avant (50 ms).
+- Mêmes réponses longues corrigées par la même cause (téléphone) : « Voir d'autres exemples » et sa liste, « Je suis malade… » dans la démonstration, toute longue réponse du modèle.
+- Décisions prises seul : le haut calé est celui de la première bulle de Charly, pas celui de la bulle de l'utilisateur ; une conversation remplacée d'un coup (démonstration ouverte ou stoppée) est lue comme une réponse qui arrive.
+- Non changé : la messagerie (Maya, conversations) descend toujours en bas ; c'est un autre écran et un autre code.
+- Vérifié : verif-debut-reponse186, 40 vérifications dans Chrome (téléphone 390x844 et grand écran 1920x1080). 15 sont rouges sur la page d'avant.

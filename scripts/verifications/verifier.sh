@@ -246,6 +246,8 @@ lancer verif-noms-contact181 "$PAGE"
 lancer verif-plus184 "$PAGE"
 # Mission 185 (chef, 09/12) : « Voir la démonstration » ouvre une petite fenêtre ; l'invitation quitte l'accueil de Charly IA.
 lancer verif-demo-fenetre185 "$PAGE"
+# Mission 186 (chef, 09/12 ; règle d'or 9) : l'écran montre le début de ce qui vient d'arriver (téléphone et grand écran).
+lancer verif-debut-reponse186 "$PAGE"
 # Mission 163 bis (Charles, 07/12) : règles d'or sur le parcours de la carte de visite.
 lancer verif-regles163 "$PAGE"
 # Mission 155 : une création dont la page connaît le jour : sa proposition quand le modèle répond sans carte (« déjà passée »…).
