@@ -131,8 +131,8 @@ titre('L appel part vers une API qui accepte les navigateurs');
       'sinon l estimation ignore les bouchons');
 
     verifie('la duree est lue malgre le « s » final',
-      r.basseMin === 25 && r.hauteMin === 33,
-      r.basseMin + ' a ' + r.hauteMin + ' min — 1500s et 1800s+10%');
+      r.minutes === 30 && !('basseMin' in r) && !('hauteMin' in r),
+      r.minutes + ' min — mission 188 : un seul chiffre, la duree avec circulation (1800s)');
     verifie('et la distance convertie en km', r.distanceKm === 12.4, String(r.distanceKm));
 
     // Aucune route : Google repond 200 avec une liste vide.

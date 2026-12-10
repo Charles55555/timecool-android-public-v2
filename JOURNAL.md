@@ -4955,3 +4955,14 @@ Charles, 06/12 : pour présenter TimeCool aux entreprises, un dirigeant doit pou
 - Décisions prises seul : le haut calé est celui de la première bulle de Charly, pas celui de la bulle de l'utilisateur ; une conversation remplacée d'un coup (démonstration ouverte ou stoppée) est lue comme une réponse qui arrive.
 - Non changé : la messagerie (Maya, conversations) descend toujours en bas ; c'est un autre écran et un autre code.
 - Vérifié : verif-debut-reponse186, 40 vérifications dans Chrome (téléphone 390x844 et grand écran 1920x1080). 15 sont rouges sur la page d'avant.
+
+## 10/12/2026 — Mission 188 : le temps de trajet identique à Google Maps (session Codeur V2)
+- Chef, 10/12 (constat de Charles). Dans la fiche d'un rendez-vous, « Combien de temps ? » affichait « 34 à 56 min de trajet · 21.4 km », alors que « Y aller » ouvrait Google Maps sur « 52 min (21 km) ».
+- Cause : tcEstimerTrajet rendait une fourchette, du temps sans circulation (34) au temps avec circulation majoré de 10 % (56). Le chiffre de Google Maps (routes.duration, circulation du moment, départ immédiat) était déjà dans la réponse de Google, mais jamais affiché seul.
+- Maintenant : un seul chiffre, cette durée-là, arrondie à la minute. « 52 min de trajet · 21 km » ; au-delà d'une heure « 1 h 14 de trajet » (« 1 h », « 1 h 05 »). Kilomètres comme Google Maps : à l'entier à partir de 10 km, une décimale avec virgule en dessous (« 6,8 km »). Aucune ligne en plus.
+- L'API ne change pas : le relais demandait déjà TRAFFIC_AWARE_OPTIMAL sans heure de départ (donc maintenant). Rien à déployer.
+- Charly, même règle : « compte 52 minutes avec le trafic actuel. » (demande libre) et « … : 52 minutes avec le trafic actuel. » (« Calculer trajet »), plus de « entre … et … ». Les démarches enregistrées disent le même chiffre.
+- Décisions prises seul : dans « Calculer trajet », l'heure de départ conseillée est calculée avec ce chiffre (avant : avec le haut de la fourchette, 10 % de marge) ; l'exemple de la démonstration suit le même format, un seul chiffre (« 26 min de trajet · 6,8 km », règle d'or 6) ; Charly écrit « 52 minutes » en toutes lettres, la fiche « 52 min ».
+- Inchangé : les messages d'erreur, « Position de départ approximative », « Depuis ton adresse de départ », « (exemple de la démonstration) », « Y aller ». « Comment je vais chez le dentiste mardi ? » (démonstration) donnait déjà des durées seules.
+- Vérifié : verif-trajet188 (21 vérifications, 18 rouges sur la page d'avant) ; verif-itineraire, verif-depart174 et verif-lieu-avec adaptées au chiffre unique.
+- Non vérifié : un vrai appel à Google comparé à Google Maps à la même minute (pas d'appel payant depuis les suites). Un écart d'une minute reste possible : Maps recalcule quand il s'ouvre, quelques secondes après.

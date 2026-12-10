@@ -149,7 +149,7 @@ else {
   verifie('à plusieurs : Charly le rappelle (« 📍 25 avenue de Wagram, Paris »)', /📍 25 avenue de Wagram, Paris/.test(S.groupeCarte), S.groupeCarte);
   verifie('fiche : « Avec » montre les trois invités', /Alice Virtuelle, Chloé Virtuelle, Virginie Virtuelle/.test(S.ficheGroupe || ''), S.ficheGroupe);
   verifie('fiche : le lieu, et le bouton « Combien de temps ? » (le même qu’en vrai)', /25 avenue de Wagram, Paris/.test(S.ficheGroupe || '') && S.boutonTrajet === true, JSON.stringify([S.ficheGroupe, S.boutonTrajet]));
-  verifie('trajet d’exemple : une durée, la distance, et d’où il part (12 rue du Commerce)', /18 à 26 min de trajet/.test(S.trajet) && /6\.8 km/.test(S.trajet) && /Depuis 12 rue du Commerce, 75015 Paris/.test(S.trajet), S.trajet);
+  verifie('trajet d’exemple : une durée, la distance, et d’où il part (12 rue du Commerce)', /26 min de trajet/.test(S.trajet) && !/ à 26 min/.test(S.trajet) && /6,8 km/.test(S.trajet) && /Depuis 12 rue du Commerce, 75015 Paris/.test(S.trajet), S.trajet);
   verifie('en visio : le lieu dit « En visio », ni « Y aller » ni trajet', S.visioLieu === 'En visio' && S.visioBoutons === 0 && /En visio/.test(S.ficheVisio || ''), JSON.stringify([S.visioLieu, S.visioBoutons]));
   verifie('seul, avec une adresse : la proposition porte le lieu et la réponse le rappelle', /\| 12 rue de Rivoli, Paris/.test(S.solo) && /📍 12 rue de Rivoli, Paris/.test(S.solo), S.solo);
   verifie('démonstration : aucun appel extérieur', S.exterieur === 0, S.exterieur);

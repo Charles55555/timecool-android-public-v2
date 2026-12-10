@@ -6114,6 +6114,20 @@ function tcMessageErreurTrajet(err) {
 }
 
 
+/** Mission 188 (chef, 10/12) : la durée d'un trajet, un seul chiffre, celui de Google Maps au moment où on appuie.
+ *  « 52 min », « 1 h 14 », « 1 h » ; en toutes lettres pour Charly : « 52 minutes ». */
+function tcDureeTrajet188(minutes, long) {
+  const m = Math.max(1, Math.round(Number(minutes) || 0));
+  if (m < 60) return m + (long ? (m > 1 ? ' minutes' : ' minute') : ' min');
+  return Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + String(m % 60).padStart(2, '0') : '');
+}
+
+/** Mission 188 : les kilomètres arrondis comme Google Maps : à l'entier à partir de 10 km, une décimale avec virgule en dessous. */
+function tcKmTrajet188(km) {
+  const k = Number(km) || 0;
+  return k >= 9.95 ? String(Math.round(k)) : k.toFixed(1).replace('.', ',');
+}
+
 async function tcTempsDeTrajet(lieu) {
   const zone = document.getElementById('emTrajet');
   if (!zone) return;
@@ -6138,9 +6152,7 @@ async function tcTempsDeTrajet(lieu) {
     zone.innerHTML = '<span style="color:var(--text-sec);">Aucun itin\u00e9raire trouv\u00e9 pour cette adresse.</span>';
     return;
   }
-  const duree = r.basseMin === r.hauteMin
-    ? r.basseMin + ' min'
-    : r.basseMin + ' \u00e0 ' + r.hauteMin + ' min';
+  const duree = tcDureeTrajet188(r.minutes, false);   // mission 188 : un seul chiffre, plus de fourchette
   // Au-dela de deux kilometres d'incertitude, le point de depart n'est
   // pas le bon : l'ecart avec Google Maps s'expliquera de lui-meme.
   const flou = (typeof r.precisionDepart === 'number' && r.precisionDepart > 2000)
@@ -6148,7 +6160,7 @@ async function tcTempsDeTrajet(lieu) {
       + Math.round(r.precisionDepart / 1000) + ' km pr\u00e8s) \u2014 autorise la localisation pr\u00e9cise pour affiner.</div>'
     : '';
   zone.innerHTML = '<span style="color:var(--g-blue); font-weight:600;">\u23f1\ufe0f ' + duree + ' de trajet</span>'
-    + (r.distanceKm ? '<span style="color:var(--text-sec);"> \u00b7 ' + r.distanceKm + ' km</span>' : '')
+    + (r.distanceKm ? '<span style="color:var(--text-sec);"> \u00b7 ' + tcKmTrajet188(r.distanceKm) + ' km</span>' : '')
     + (r.depuisDemo ? '<div style="color:var(--text-sec); font-size:11px; margin-top:2px;">Depuis ' + escapeHTMLSafe(r.depuisDemo) + ' (exemple de la démonstration)</div>' : '')
     + (r.depuisAdresse ? '<div style="color:var(--text-sec); font-size:11px; margin-top:2px;">Depuis ton adresse de départ</div>' : '')
     + flou;
@@ -18878,7 +18890,7 @@ function tcLieuDemo118(type, donne) {
 async function tcTrajetDemo118(destination) {
   await new Promise(function (r) { setTimeout(r, 900); });
   const t = TC_DEMO_TRAJETS_118.find(function (x) { return x[0].test(String(destination || '')); });
-  return { basseMin: t ? t[1] : 15, hauteMin: t ? t[2] : 25, distanceKm: t ? t[3] : 5, precisionDepart: null,
+  return { minutes: t ? t[2] : 25, distanceKm: t ? t[3] : 5, precisionDepart: null,
     depuisDemo: (typeof _tcDemo !== 'undefined' && _tcDemo && _tcDemo.valerie && typeof TC_DEMO_V_DOMICILE !== 'undefined') ? TC_DEMO_V_DOMICILE : TC_DEMO_DEPART_118 };
 }
 
@@ -23943,15 +23955,15 @@ async function tcGererDemandeTrajet(text, destination) {
     } else if (estimation.aucunItineraire) {
       charlyIA.history.push({role:'assistant', content: `Je n'ai trouvé aucun itinéraire routier vers « ${destination} ». L'adresse est-elle correcte ?`});
     } else {
-      const dist = estimation.distanceKm ? ` (${estimation.distanceKm} km)` : '';
-      charlyIA.history.push({role:'assistant', content: `🚗 ${_depuis174}ers ${estimation.adresseArrivee}${dist} : compte entre ${estimation.basseMin} et ${estimation.hauteMin} minutes avec le trafic actuel.${_retour174}`});
+      const dist = estimation.distanceKm ? ` (${tcKmTrajet188(estimation.distanceKm)} km)` : '';
+      charlyIA.history.push({role:'assistant', content: `🚗 ${_depuis174}ers ${estimation.adresseArrivee}${dist} : compte ${tcDureeTrajet188(estimation.minutes, true)} avec le trafic actuel.${_retour174}`});
       addDemarche({
         icon: '🚗',
         title: `Trajet vers ${estimation.adresseArrivee}`,
-        summary: `Entre ${estimation.basseMin} et ${estimation.hauteMin} minutes avec le trafic actuel${dist}.`,
+        summary: `${tcDureeTrajet188(estimation.minutes, true)} avec le trafic actuel${dist}.`,
         status: 'calcul',
         categorie: 'charly',
-        detail: `Charly IA a estimé le temps de trajet vers "${estimation.adresseArrivee}" — entre ${estimation.basseMin} et ${estimation.hauteMin} minutes avec le trafic actuel.`
+        detail: `Charly IA a estimé le temps de trajet vers "${estimation.adresseArrivee}" — ${tcDureeTrajet188(estimation.minutes, true)} avec le trafic actuel.`
       });
     }
   } catch (err) {
@@ -24027,10 +24039,10 @@ async function tcFinaliserCalculTrajet(depart, arrivee, heureRdv) {
     } else {
       const now = new Date();
       const dateRdv = new Date(now.getFullYear(), now.getMonth(), now.getDate(), heureRdv.h, heureRdv.m, 0, 0);
-      const dateDepart = new Date(dateRdv.getTime() - estimation.hauteMin * 60000);
+      const dateDepart = new Date(dateRdv.getTime() - estimation.minutes * 60000);
       const heureRdvStr = String(heureRdv.h).padStart(2, '0') + 'h' + String(heureRdv.m).padStart(2, '0');
       const heureDepartStr = String(dateDepart.getHours()).padStart(2, '0') + 'h' + String(dateDepart.getMinutes()).padStart(2, '0');
-      const dist = estimation.distanceKm ? ` (${estimation.distanceKm} km)` : '';
+      const dist = estimation.distanceKm ? ` (${tcKmTrajet188(estimation.distanceKm)} km)` : '';
 
       const dateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
       const ajout = {
@@ -24043,17 +24055,17 @@ async function tcFinaliserCalculTrajet(depart, arrivee, heureRdv) {
 
       charlyIA.history.push({
         role: 'assistant',
-        content: `🚗 Trajet vers ${estimation.adresseArrivee}${dist} : entre ${estimation.basseMin} et ${estimation.hauteMin} minutes avec le trafic actuel.\n\nPour ton rendez-vous de ${heureRdvStr}, pars vers ${heureDepartStr} au plus tard.`,
+        content: `🚗 Trajet vers ${estimation.adresseArrivee}${dist} : ${tcDureeTrajet188(estimation.minutes, true)} avec le trafic actuel.\n\nPour ton rendez-vous de ${heureRdvStr}, pars vers ${heureDepartStr} au plus tard.`,
         trajetAjout: ajout
       });
 
       addDemarche({
         icon: '🚗',
         title: `Trajet vers ${estimation.adresseArrivee}`,
-        summary: `Entre ${estimation.basseMin} et ${estimation.hauteMin} min avec le trafic actuel${dist} — départ conseillé ${heureDepartStr} pour un RDV à ${heureRdvStr}.`,
+        summary: `${tcDureeTrajet188(estimation.minutes, false)} avec le trafic actuel${dist} — départ conseillé ${heureDepartStr} pour un RDV à ${heureRdvStr}.`,
         status: 'calcul',
         categorie: 'charly',
-        detail: `Charly IA a estimé le temps de trajet de "${depart}" vers "${estimation.adresseArrivee}" — entre ${estimation.basseMin} et ${estimation.hauteMin} minutes avec le trafic actuel. Départ conseillé : ${heureDepartStr} pour un rendez-vous à ${heureRdvStr}.`
+        detail: `Charly IA a estimé le temps de trajet de "${depart}" vers "${estimation.adresseArrivee}" — ${tcDureeTrajet188(estimation.minutes, true)} avec le trafic actuel. Départ conseillé : ${heureDepartStr} pour un rendez-vous à ${heureRdvStr}.`
       });
     }
   } catch (err) {
@@ -25377,10 +25389,10 @@ async function tcRecherchePlaces(requete, opts) {
 
 /**
  * Estimation du temps de trajet vers `destination`, avec trafic temps
- * réel (Directions API, departure_time=now). Renvoie une FOURCHETTE
- * {basseMin, hauteMin} — entre le temps hors trafic et le temps avec
- * trafic actuel majoré de 10 % — jamais un chiffre unique : le trafic
- * est par nature incertain. Renvoie null si la position de départ est
+ * réel (API Routes, départ immédiat). Mission 188 : renvoie UN SEUL chiffre,
+ * {minutes} : la durée avec la circulation au moment où on appuie, celle
+ * que Google Maps affiche en ouvrant « Y aller ». Plus de fourchette.
+ * Renvoie null si la position de départ est
  * indisponible (géolocalisation refusée) : jamais de durée inventée.
  */
 async function tcEstimerTrajet(destination, opts) {
@@ -25442,15 +25454,11 @@ async function tcEstimerTrajet(destination, opts) {
     return m ? Math.round(parseFloat(m[1])) : null;
   };
   const avecTrafic = secondes(route.duration);
-  const sansTrafic = secondes(route.staticDuration) || avecTrafic;
   if (avecTrafic == null) return { aucunItineraire: true };
 
-  const basseSec = Math.min(sansTrafic, avecTrafic);
-  const hauteSec = Math.max(sansTrafic, avecTrafic) * 1.1;
-
+  // Mission 188 : routes.duration (TRAFFIC_AWARE_OPTIMAL, sans heure de départ : maintenant), arrondie à la minute.
   return {
-    basseMin: Math.max(1, Math.round(basseSec / 60)),
-    hauteMin: Math.max(1, Math.round(hauteSec / 60)),
+    minutes: Math.max(1, Math.round(avecTrafic / 60)),
     distanceKm: route.distanceMeters ? Math.round(route.distanceMeters / 100) / 10 : null,
     adresseArrivee: destination,
     precisionDepart: precision,

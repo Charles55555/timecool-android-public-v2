@@ -313,6 +313,8 @@ lancer verif-canal-play       "$PAGE"
 lancer verif-lieu-rappel      "$PAGE"
 lancer verif-rappels          "$PAGE"
 lancer verif-itineraire       "$PAGE"
+# Mission 188 (chef, 10/12) : le temps de trajet, un seul chiffre, celui de Google Maps au moment où on appuie.
+lancer verif-trajet188 "$PAGE"
 lancer verif-langue-contact   "$PAGE"
 lancer verif-noms-langues     "$PAGE"
 lancer verif-original         "$PAGE"
