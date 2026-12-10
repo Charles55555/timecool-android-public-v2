@@ -11797,7 +11797,7 @@ function tcChoisirCreneau182(i) {
    dentiste » s'il est le seul de ce métier), sans jour ni heure dans la phrase :
    1. « Oui bien sûr, je m'en occupe tout de suite. », les enveloppes partent (5 s) ;
    2. « Demande effectuée dans l'agenda du Dr … », 3 s, les enveloppes reviennent (3 s) ;
-   3. « Le chirurgien-dentiste … te demande : pour quel type de consultation ? » : un bouton par type de sa fiche, ou la réponse
+   3. « L’agenda du Dr … te demande : pour quel type de consultation ? » (mission 191) : un bouton par type de sa fiche, ou la réponse
       tapée ou dite ;
    4. « Ok, super. Maintenant je synchronise… », les deux agendas se synchronisent (5 s) ;
    5. « Voici trois créneaux libres. Lequel préfères-tu ? » : un bouton par créneau, ou « le deuxième », « jeudi 11h »… ;
@@ -11826,14 +11826,6 @@ function tcDuPro183(p) {
 function tcAuPro183(p) { return (tcEstDocteur183(p) ? 'au ' : 'à ') + tcNomInsec183(p); }
 /** « avec le Dr Claire Essai », « avec Mme Roux ». */
 function tcAvecPro183(p) { return 'avec ' + (tcEstDocteur183(p) ? 'le ' : '') + tcNomInsec183(p); }
-/** « Le chirurgien-dentiste Claire Essai », « La sage-femme Inès Roux », « L’ostéopathe Paul Petit » ; sans métier : « Le Dr … ». */
-function tcQuiDemande183(p) {
-  const met = String(p.metier || '').trim();
-  if (!met) return (tcEstDocteur183(p) ? 'Le ' : '') + tcNomInsec183(p);
-  const m = met.charAt(0).toLowerCase() + met.slice(1);
-  const art = /^[aeiouyhàâäéèêëîïôöûü]/i.test(m) ? 'L’' : (/(ière|euse|trice|sage-femme|esse)$/i.test(m) ? 'La ' : 'Le ');
-  return art + m + ' ' + p.nom;
-}
 /** « Mercredi 9 décembre à 10h », « Jeudi 10 décembre à 14h30 ». */
 function tcLibelle183(date, debut) {
   return tcFormaterDateHumaine(date) + ' à ' + Math.floor(debut / 60) + 'h' + (debut % 60 ? String(debut % 60).padStart(2, '0') : '');
@@ -11947,7 +11939,8 @@ function tcDemanderType183(jeton) {
   if (!tcVivant183(jeton)) return;
   const s = _tcRdv183;
   if (!s.pro.types.length) { tcSynchroniser183(jeton, ''); return; }
-  tcPoser183('type', tcQuiDemande183(s.pro) + ' te demande : pour quel type de consultation\u00a0?');
+  // Mission 191 (chef, 10/12) : ce sont les agendas qui se parlent : « L’agenda du Dr … te demande », nommé comme dans la bulle d'avant.
+  tcPoser183('type', 'L’agenda ' + tcDuPro183(s.pro) + ' te demande : pour quel type de consultation\u00a0?');
 }
 
 /** Une question du parcours, avec ses boutons (les seuls de l'écran : une nouvelle question reprend les boutons). */

@@ -4976,3 +4976,10 @@ Charles, 06/12 : pour présenter TimeCool aux entreprises, un dirigeant doit pou
 - Même correction pour la semaine (paysage) : même code.
 - Vérifié : verif-imprimer190 (29 vérifications dans Chrome, 390x844 et 1920x1080, journée et semaine, navigateur et faux pont Android ; 15 rouges sur la page d'avant). verif-imprimer166 adaptée : elle contrôlait que afterprint retirait la feuille.
 - Non vérifié : un vrai téléphone Android (Chrome et APK). Il n'est pas prouvé que le PDF montré venait de cette course : il peut aussi venir du menu « Imprimer » du navigateur lui-même, qui imprime l'écran (inchangé, sauf juste après une impression de la feuille, tant qu'on n'a pas touché l'application).
+
+## 10/12/2026 — Mission 191 : « L'agenda du Dr … te demande » (session Codeur V2)
+- Chef, 10/12 (demande de Charles) : faire sentir que ce sont les agendas qui se parlent. Dans le rendez-vous chez un professionnel pris en parlant à Charly (mission 183), la bulle qui pose la question du type disait « Le chirurgien-dentiste Claire Essai te demande : pour quel type de consultation ? ».
+- Maintenant : « L’agenda du Dr Claire Essai te demande : pour quel type de consultation ? ». Le professionnel est nommé exactement comme dans la bulle d'avant (« Demande effectuée dans l’agenda du Dr Claire Essai. », tcDuPro183) : « de Mme Paule Essai », « d’Inès Exemple » pour qui n'est pas docteur.
+- L'ancienne écriture (tcQuiDemande183, « Le chirurgien-dentiste … ») ne servait qu'à cette bulle : retirée.
+- Rien d'autre ne change : ni les boutons de type, ni les autres bulles, ni la feuille des conditions.
+- Vérifié : verif-pro-charly183 adaptée (la bulle mot pour mot, le même nom que la bulle d'avant, trois professionnels non docteurs, l'espace insécable avant « ? »). 3 rouges sur la page d'avant.

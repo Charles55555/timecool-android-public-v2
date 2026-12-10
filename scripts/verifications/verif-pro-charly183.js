@@ -1,6 +1,6 @@
 // Mission 183 (chef, 08/12 ; vidéo des investisseurs) : « Tu peux me prendre un rendez-vous chez mon dentiste, le Dr … ? » quand
 // le professionnel est dans « Mes Professionnels » (tc_mes_pros182) : « Oui bien sûr, je m'en occupe tout de suite. », les enveloppes
-// (5 s), « Demande effectuée dans l'agenda du Dr … », 3 s, les enveloppes reviennent, « Le chirurgien-dentiste … te demande : pour
+// (5 s), « Demande effectuée dans l'agenda du Dr … », 3 s, les enveloppes reviennent, « L'agenda du Dr … te demande : pour
 // quel type de consultation ? » (boutons = les types, ou la réponse tapée), « Ok, super. Maintenant je synchronise… » (5 s), « Voici
 // trois créneaux libres. Lequel préfères-tu ? » (boutons, ou « le deuxième », « jeudi 11h »), « Parfait. Rendez-vous créé et
 // confirmé… » et un seul bouton, « Voir dans mon agenda » (pas d'« Annuler »). Les créneaux sont vraiment libres (agenda chargé,
@@ -42,7 +42,7 @@ const MONDE = "document.querySelectorAll('#onboardingScreen,[id^=ob],#permission
   // Les outils de la vérification : l'état de l'écran, une phrase envoyée, un bouton touché.
   + " window.__etat = function () { var corps = document.getElementById('charlyChatBody'); var h = charlyIA.history;"
   + "   var txt = function (sel) { return [].slice.call(corps.querySelectorAll(sel)).map(function (b) { return b.textContent.replace(/\\s+/g, ' ').trim(); }); };"
-  + "   return { msgs: h.slice(window.__depuis || 0).map(function (m) { return (m.role === 'user' ? 'L: ' : 'C: ') + String(m.content || '').replace(/\\u00a0/g, ' '); }), insec: h.filter(function (m) { return m._m183 && /\\u00a0\\?$/.test(String(m.content || '')) && /^Le chirurgien|^Voici/.test(String(m.content || '')); }).length, insecDr: h.some(function (m) { return /du Dr\\u00a0Claire Essai\\.$/.test(String(m.content || '')); }),"
+  + "   return { msgs: h.slice(window.__depuis || 0).map(function (m) { return (m.role === 'user' ? 'L: ' : 'C: ') + String(m.content || '').replace(/\\u00a0/g, ' '); }), insec: h.filter(function (m) { return m._m183 && /\\u00a0\\?$/.test(String(m.content || '')) && /^L’agenda |^Voici/.test(String(m.content || '')); }).length, insecDr: h.some(function (m) { return /du Dr\\u00a0Claire Essai\\.$/.test(String(m.content || '')); }),"
   + "     types: txt('.tc-type183'), creneaux: txt('.tc-creneau183'), voir: txt('.tc-voir-agenda'), valider: txt('.tc-valider183'),"
   + "     feuilles: corps.querySelectorAll('.tc-cond183').length, feuille: (function () { var l = corps.querySelectorAll('.tc-cond183'); return l.length ? l[l.length - 1].innerText.replace(/\\s+/g, ' ').trim() : ''; })(),"
   + "     tampon: (function () { var l = corps.querySelectorAll('.tc-tampon183'); return l.length ? l[l.length - 1].textContent : ''; })(),"
@@ -311,8 +311,18 @@ const batterie = (nom, maintenant, res, attendus, evs) => {
     D(R.v2)[2] === 'C: Demande effectuée dans l’agenda du Dr Claire Essai.' && D(R.v2).length === 3 && !(R.v2 || {}).attente, j(R.v2));
   verifie('… à 8,8 s : les enveloppes reviennent (droite → gauche)', (R.v3 || {}).envR && !(R.v3 || {}).env && D(R.v3).length === 3, j(R.v3));
   const v4 = R.v4 || {};
-  verifie('… puis « Le chirurgien-dentiste Claire Essai te demande : pour quel type de consultation ? », en dernier',
-    D(v4)[3] === 'C: Le chirurgien-dentiste Claire Essai te demande : pour quel type de consultation ?' && D(v4).length === 4 && !v4.attente, j(v4));
+  verifie('… puis (mission 191) « L’agenda du Dr Claire Essai te demande : pour quel type de consultation ? », en dernier',
+    D(v4)[3] === 'C: L’agenda du Dr Claire Essai te demande : pour quel type de consultation ?' && D(v4).length === 4 && !v4.attente, j(v4));
+  verifie('mission 191 : le professionnel est nommé comme dans la bulle d’avant (« Demande effectuée dans l’agenda du Dr Claire Essai. »)',
+    String(D(R.v2)[2] || '').replace(/^C: Demande effectuée dans /, '').replace(/\.$/, '') === String(D(v4)[3] || '').replace(/^C: L/, 'l').replace(/ te demande : pour quel type de consultation \?$/, ''), j([D(R.v2)[2], D(v4)[3]]));
+  { const vm191 = require('vm'), c191 = {}; vm191.createContext(c191);
+    const fn191 = (n) => { const a = page.indexOf('function ' + n + '('); return a < 0 ? '' : page.slice(a, page.indexOf('\n', page.indexOf(n === 'tcDuPro183' ? '\n}' : '}', a) + 1)); };
+    let noms191 = [];
+    try { vm191.runInContext(fn191('tcNomInsec183') + '\n' + fn191('tcEstDocteur183') + '\n' + fn191('tcDuPro183'), c191);
+      noms191 = [{ civilite: 'Dr', nom: 'Claire Essai' }, { civilite: 'Mme', nom: 'Paule Essai' }, { nom: 'Inès Exemple' }, { nom: 'Paul Essai' }].map((p) => ('L’agenda ' + c191.tcDuPro183(p) + ' te demande').replace(/\u00a0/g, ' ')); } catch (e) { noms191 = [String(e)]; }
+    verifie('mission 191 : un professionnel qui n’est pas docteur : « L’agenda de Mme Paule Essai te demande », « L’agenda d’Inès Exemple te demande », « L’agenda de Paul Essai te demande »',
+      j(noms191) === j(['L’agenda du Dr Claire Essai te demande', 'L’agenda de Mme Paule Essai te demande', 'L’agenda d’Inès Exemple te demande', 'L’agenda de Paul Essai te demande']), j(noms191));
+    verifie('mission 191 : plus de « Le chirurgien-dentiste … te demande » dans la page (l’ancienne écriture est partie)', page.indexOf('tcQuiDemande183') < 0 && page.indexOf("'L’agenda ' + tcDuPro183(s.pro) + ' te demande : pour quel type de consultation\\u00a0?'") > -1); }
   verifie('… « ? » et « Dr » jamais seuls en début de ligne (espaces insécables)', (R.v6 || {}).insec === 2 && (R.v6 || {}).insecDr, j([(R.v6 || {}).insec, (R.v6 || {}).insecDr]));
   verifie('… un bouton par type de la fiche', j(v4.types) === j(PRO.types), j(v4.types));
   const v5 = R.v5 || {};
