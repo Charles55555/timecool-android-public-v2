@@ -26,7 +26,6 @@ const TEXTES = {
   confirmerRappel: 'Tes vrais contacts et tes vrais rendez-vous ne bougent pas.',
   confirmerOui: 'Oui', confirmerNon: 'Non',
   lancer185: 'Lancer la démonstration', fermer185: 'Fermer',   // mission 185 (accueilVoir n'existe plus)
-  accueilExemples: 'Tu as gardé les exemples de la démonstration. Pour les enlever, clique ci-dessus sur le bouton «' + NB + 'Supprimer les exemples' + NB + '».',
 };
 Object.keys(TEXTES).forEach((k) => verifie('texte ' + k + ' : « ' + TEXTES[k] + ' »', page.indexOf('  ' + k + ": '" + TEXTES[k] + "',") > -1));
 verifie('« Stopper la démo » et « Supprimer les exemples » : les textes d avant, inchangés', page.indexOf("  stopper: 'Stopper la démo',") > -1 && page.indexOf("  supprimerExemples: 'Supprimer les exemples',") > -1);
@@ -34,7 +33,7 @@ verifie('les messages « C’est gardé » disent « touche « Supprimer les exe
   && (page.match(/Pour les enlever[ \u00A0]: touche\u00A0«\u00A0Supprimer les exemples\u00A0» en haut\.'/g) || []).length === 2);   // mission 176 : « en haut »
 verifie('l accueil garde son texte (l invitation et la phrase d exemple)', page.indexOf("const TC_CHARLY_ACCUEIL_DEMO = [\n  'Tu veux voir tout ce dont je suis capable" + NB + "?',\n  'Je te montre avec un agenda d’exemple et des contacts d’exemple.',\n  'Voir la démonstration'\n];") > -1);
 verifie('le bouton de Paramètres reste (tcExemplesCadreHTML → tcSupprimerExemples)', /function tcExemplesCadreHTML\(\)[\s\S]{0,900}onclick="tcSupprimerExemples\(\)"/.test(page));
-verifie('les nouveaux textes sont dans TC_DEMO_V_TEXTES : traduits d avance avec ceux de la démonstration (tcDemoTraduire)', /const TC_DEMO_V_TEXTES = \{[\s\S]{0,4000}accueilExemples:/.test(page) && /Object\.keys\(TC_DEMO_V_TEXTES\)\.forEach/.test(page));
+verifie('les nouveaux textes sont dans TC_DEMO_V_TEXTES : traduits d avance avec ceux de la démonstration (tcDemoTraduire)', /const TC_DEMO_V_TEXTES = \{[\s\S]{0,4000}confirmerTitre:/.test(page) && /Object\.keys\(TC_DEMO_V_TEXTES\)\.forEach/.test(page));
 verifie('mission 185 : plus de « Clique ci-dessus sur le bouton « Voir la démonstration ». » dans la page', page.indexOf('accueilVoir') < 0 && page.indexOf('Clique ci-dessus sur le bouton «' + NB + 'Voir la démonstration') < 0);
 verifie('aucun regard en arrière dans les expressions (vieux Safari)', page.indexOf('(?<') < 0);
 
@@ -178,7 +177,8 @@ const ETAT = "const b = document.getElementById('tcDemoEntete173'), hd = documen
   verifie('exemples gardés : en haut « 🗑️ Supprimer les exemples »', g.demo === false && g.exemples > 0 && g.texte === '🗑️ Supprimer les exemples', j(g));
   verifie('le message « C’est gardé » dit « Pour les enlever : touche « Supprimer les exemples » en haut. » (mission 176)', g.messages.some((m) => /^C’est gardé\./.test(m) && /Pour les enlever[ \u00A0]: touche\u00A0«\u00A0Supprimer les exemples\u00A0» en haut\.$/.test(m)), j(g.messages.slice(-1)));
   const ae = R.accueilExemples || {};
-  verifie('accueil, exemples gardés : « Tu as gardé les exemples de la démonstration. Pour les enlever, clique ci-dessus… »', ae.ligne === TEXTES.accueilExemples && ae.boutonAccueil === false, j(ae.ligne));
+  verifie('mission 192 : accueil, exemples gardés : plus de phrase « Tu as gardé les exemples… », aucun bouton dans l accueil ; en haut « Supprimer les exemples »', ae.ligne === null && ae.boutonAccueil === false && ae.texte === '🗑️ Supprimer les exemples', j(ae));
+  verifie('mission 192 : la phrase n est plus dans la page (ni son texte, ni sa ligne bleue)', page.indexOf('Tu as gardé les exemples de la démonstration') < 0 && page.indexOf('accueilExemples') < 0 && page.indexOf('tcAccueilLigne173') < 0);
   const dg = R.dialogue || {};
   verifie('« Supprimer les exemples » demande « Supprimer tous les exemples ? », le rappel, puis Non / Oui', dg.dialogue && dg.dialogue.indexOf(TEXTES.confirmerTitre) > -1 && dg.dialogue.indexOf(TEXTES.confirmerRappel) > -1
     && /Non[\s\S]*Oui/.test(dg.dialogue) && dg.exemples > 0, j(dg.dialogue));

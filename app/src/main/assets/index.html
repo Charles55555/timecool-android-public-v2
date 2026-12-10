@@ -16257,15 +16257,12 @@ function tcRendreAccueilCharly(m, seul) {
       return '<div class="tc-accueil-exemple" style="font-size:14px; color:var(--text-sec); line-height:1.45;">' + escapeHTML(l) + '</div>';
     }).join('')
     + '</div>';
-  // Mission 173 : sur Charly IA, le bouton est en haut ; l'accueil garde son texte et dit où toucher (rien pendant la démonstration).
+  // Mission 173 : sur Charly IA, le bouton est en haut ; l'accueil garde son texte.
   const _etat173 = (!(m && m.pro) && typeof tcDemoEtat173 === 'function') ? tcDemoEtat173() : '';
   if (demo.length >= 3 && _etat173) {
     // Mission 185 (Charles, 09/12) : l'invitation (« Tu veux voir… », « Je te montre… ») et « Clique ci-dessus… » quittent
     // l'accueil ; l'invitation est dans la petite fenêtre du bouton du haut (tcFenetreDemo185).
-    const _l173 = _etat173 === 'exemples' ? TC_DEMO_V_TEXTES.accueilExemples : '';
-    if (_l173) html += '<div style="margin-top:22px;">'
-      + (_l173 ? '<div id="tcAccueilLigne173" style="margin-top:10px; font-size:14px; font-weight:700; color:var(--g-blue); line-height:1.5;">' + escapeHTML(tcDemoTexte173(_l173)) + '</div>' : '')
-      + '</div>';
+    // Mission 192 (Charles, 11/12) : exemples gardés, l'accueil n'ajoute plus rien non plus : le bouton du haut suffit.
   } else if (demo.length >= 3) {
     html += '<div style="margin-top:22px;">' + demo.slice(0, -1).map(ligne).join('')
       + '<button id="tcBoutonDemo" onclick="tcDemanderAccordDemo()" style="margin-top:10px; padding:12px 22px; background:var(--g-blue); color:#fff; border:none; border-radius:22px; font-size:15px; font-weight:700; cursor:pointer; box-shadow:0 3px 10px rgba(26,115,232,0.25);">'
@@ -16653,7 +16650,6 @@ const TC_DEMO_V_TEXTES = {
   // qui était dans l'accueil : TC_CHARLY_ACCUEIL_DEMO).
   lancer185: 'Lancer la démonstration',
   fermer185: 'Fermer',
-  accueilExemples: 'Tu as gardé les exemples de la démonstration. Pour les enlever, clique ci-dessus sur le bouton « Supprimer les exemples ».',
   exemplesSupprimes: 'Les exemples sont supprimés.',
   // Mission 176 : après « Supprimer les exemples » puis « Oui », dans la conversation.
   supprimes176: 'C’est fait : tous les exemples sont supprimés. Tes vrais contacts et tes vrais rendez-vous n’ont pas bougé. Pour revoir la démonstration, touche « Voir la démonstration » en haut.',

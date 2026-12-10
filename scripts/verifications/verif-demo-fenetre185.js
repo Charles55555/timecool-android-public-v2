@@ -16,7 +16,6 @@ const INVITE2 = 'Je te montre avec un agenda d’exemple et des contacts d’exe
 const TEXTE = INVITE1 + ' ' + INVITE2;
 const CREE = 'J’ai créé' + NB + ':\n1) 25 contacts inventés' + NB + ';\n2) deux semaines de rendez-vous inventés, pour simuler différentes actions' + NB + ';\n3) des disponibilités d’exemple, en fonction de tes contacts.\nPas d’inquiétude' + NB + ': tes vrais contacts et tes vrais rendez-vous ne bougent pas. Quand tu arrêtes la démo, tout peut disparaître d’un seul geste.';
 const INTRO = 'Voici des exemples de demandes que tu peux me faire. Touche un exemple, et je te montre de quoi je suis capable.';
-const EXEMPLES = 'Tu as gardé les exemples de la démonstration. Pour les enlever, clique ci-dessus sur le bouton «' + NB + 'Supprimer les exemples' + NB + '».';
 
 // ─── A. Dans le code ─────────────────────────────────────────────────────────────────────────
 console.log('-- A. Le code --');
@@ -179,7 +178,9 @@ const ETAT = "const f = document.getElementById('tcFenetreDemo185'), d = f ? f.q
   const pc = R.pc || {};
   verifie('PC (1280) : la même fenêtre, au milieu, 340 px de large au plus', pc.fenetre === true && pc.centre === true && pc.largeur <= 340 && pc.titre === 'Voir la démonstration', j(pc));
   const e = R.exemples || {};
-  verifie('exemples gardés : l accueil garde seulement « Tu as gardé les exemples… » (sans l invitation)', e.ligne === EXEMPLES && !/Tu veux voir tout ce dont/.test(e.accueil || ''), j(e));
+  verifie('mission 192 : exemples gardés : l accueil ne dit plus « Tu as gardé les exemples… » (ni l invitation)', e.ligne === null && !!e.accueil && !/Tu as gardé les exemples/.test(e.accueil) && !/Pour les enlever/.test(e.accueil) && !/Tu veux voir tout ce dont/.test(e.accueil), j(e));
+  verifie('mission 192 : exemples gardés : le reste de l accueil est le même, mot pour mot, que sans exemples (bonjour, « Je suis Charly… », les exemples de phrases)', !!e.accueil && e.accueil === a.accueil, j([a.accueil, e.accueil]));
+  verifie('mission 192 : exemples gardés : en haut, toujours « Supprimer les exemples »', /Supprimer les exemples$/.test(e.haut || ''), j(e.haut));
   verifie('exemples gardés : le bouton du haut demande « Supprimer tous les exemples ? » (inchangé), pas la fenêtre', e.confirmerApres === true && e.fenetreApres === false, j(e));
   const lg = R.langue || {};
   verifie('une autre langue : le titre, le texte, le bouton et le nom de la croix passent par la traduction',

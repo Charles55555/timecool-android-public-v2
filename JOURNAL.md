@@ -5001,3 +5001,10 @@ Charles, 06/12 : pour présenter TimeCool aux entreprises, un dirigeant doit pou
 - La carte affiche l'heure comprise, comme avant : l'utilisateur voit 14h et peut corriger.
 - Preuves : les 1116 réponses de phrases-charles.txt (189 phrases et leurs variantes) sont identiques avant et après ; 12 phrases nouvelles (création, plage, du matin, de la nuit, 02h00, 7h, décalage d'une proposition et d'un rendez-vous), rouges sur la page d'avant ; suite verif-heure-apres-midi189 (20 vérifications).
 - Non vérifié : la réponse du vrai modèle (une phrase sans jour, « dentiste à 2h », passe par lui) ; seule sa consigne est vérifiée.
+
+## 11/12/2026 — Mission 192 : l'accueil ne dit plus « Tu as gardé les exemples… » (session Codeur V2)
+- Charles, nuit du 10 au 11/12 (demande transmise par le chef) : sur l'accueil de Charly IA, quand les exemples de la démonstration sont gardés, une phrase bleue disait « Tu as gardé les exemples de la démonstration. Pour les enlever, clique ci-dessus sur le bouton « Supprimer les exemples ». ». Le bouton du haut se voit assez : la phrase part, avec l'espace qu'elle prenait.
+- Le reste de l'accueil est le même, mot pour mot, que sans exemples. Le bouton « Supprimer les exemples », sa question et la bulle « C'est gardé… Pour les enlever : touche « Supprimer les exemples » en haut. » ne changent pas.
+- Le texte `accueilExemples` et la ligne `tcAccueilLigne173` ne servaient qu'à cette phrase : retirés.
+- Vérifié : verif-demo-entete173 et verif-demo-fenetre185 adaptées (plus de phrase sur l'accueil ni dans la page, accueil identique à celui sans exemples, bouton du haut inchangé). 4 rouges sur la page d'avant.
+- Non vérifié : un vrai téléphone ; une autre langue que le français.
