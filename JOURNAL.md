@@ -4983,3 +4983,12 @@ Charles, 06/12 : pour présenter TimeCool aux entreprises, un dirigeant doit pou
 - L'ancienne écriture (tcQuiDemande183, « Le chirurgien-dentiste … ») ne servait qu'à cette bulle : retirée.
 - Rien d'autre ne change : ni les boutons de type, ni les autres bulles, ni la feuille des conditions.
 - Vérifié : verif-pro-charly183 adaptée (la bulle mot pour mot, le même nom que la bulle d'avant, trois professionnels non docteurs, l'espace insécable avant « ? »). 3 rouges sur la page d'avant.
+
+## 10/12/2026 — Mission 187 : verifier.sh six fois plus rapide (chef, 10/12)
+
+- Avant : 291 suites à la file, 19 min 32 (time, copie git archive de 7dce75c). Après : 3 min 03 (4 min 10 au premier passage, quand les durées ne sont pas encore connues).
+- `lancer` inscrit la suite ; les suites jouent ensuite TC_PARALLELE à la fois (7 par défaut, 1 = à la file comme avant), les plus longues d'abord (durées du passage précédent dans `~/.cache/tc-verifier-durees.txt`). Le bilan s'affiche dans l'ordre de la liste, avec les mêmes règles : NON JOUÉ = ÉCHEC, code 0 seulement si tout est vert.
+- Chaque suite avait déjà son port (portLibre) et son profil Chrome (dossier mkdtemp). Le port fixe partagé était celui de l'API locale (8099) et du faux relais (8097) : verifier.sh en prend maintenant deux libres entre 20000 et 29999 à chaque passage (TC_API_PORT, TC_RELAIS_PORT ; hors de la plage où les suites tirent les leurs) et arrête son API à la fin. api-locale.sh sert le dépôt qui le contient (le dépôt ou une copie) ; sans variable, il garde 8099 et 8097. verif-relais-e2e ouvre son faux service sur TC_RELAIS_PORT.
+- Restent à la file (une à la fois, pendant que les autres jouent) : les 64 suites qui parlent à l'API locale, à PHP ou à la base (même base, un seul serveur php -S). Règle dans `a_la_file` : le fichier de la suite contient TC_API, 8099, 8097, php ou mysql.
+- Jouée seule, à la fin : verif-config-pro (liste SEULES). Elle attend la lecture d'une image avec l'horloge accélérée de Chrome ; sous la charge, elle la manquait (rouge 2 fois sur 6 passages).
+- Preuves : trois passages verts de suite, mêmes 293 lignes de bilan qu'avant ; une page cassée (« Lancer la démo ») rend le verifier rouge en parallèle (verif-demo-entete173 et verif-demo-fenetre185 en ÉCHEC, code 1).

@@ -40,7 +40,7 @@ function fauxService() {
 
 async function enLocal(jeton, id) {
   const f = fauxService();
-  await new Promise((ok2) => f.serveur.listen(8097, '127.0.0.1', ok2));
+  await new Promise((ok2) => f.serveur.listen(Number(process.env.TC_RELAIS_PORT) || 8097, '127.0.0.1', ok2));
   const cher = { model: 'claude-sonnet-5', max_tokens: 100, messages: [{ role: 'user', content: 'é"\\' }], system: [{ type: 'text', text: 'x', cache_control: { type: 'ephemeral' } }], vide: {} };
   const brut = JSON.stringify(cher);
 

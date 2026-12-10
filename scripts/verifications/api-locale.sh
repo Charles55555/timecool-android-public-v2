@@ -3,10 +3,13 @@
 # Seules les e2e qui creent leurs propres comptes sont valables ici (un autre poivre ne retrouve
 # pas les comptes fixes de production).
 # Usage : bash api-locale.sh demarrer|arreter|etat|e2e
-cd ~/repos/timecool-android || exit 1
+# Mission 187 : la racine du dépôt qui contient ce script (le dépôt, ou une copie de travail).
+cd "$(cd "$(dirname "$0")" && pwd)/../.." || exit 1
 PHP=/opt/plesk/php/8.3/bin/php
-PORT=8099
-PIDF=~/api-locale.pid
+# Mission 187 : ports pris dans l'environnement (verifier.sh en choisit deux libres) ; 8099 et 8097 par défaut.
+PORT=${TC_API_PORT:-8099}
+RELAIS=${TC_RELAIS_PORT:-8097}
+if [ "$PORT" = 8099 ]; then PIDF=~/api-locale.pid; LOG=~/api-locale.log; else PIDF=~/api-locale-$PORT.pid; LOG=~/api-locale-$PORT.log; fi
 PRIV=~/api-locale/private
 case "${1:-etat}" in
   demarrer)
@@ -43,12 +46,12 @@ case "${1:-etat}" in
     git check-ignore -q backend/private && echo "backend/private ignore par git" || { echo "ATTENTION : backend/private PAS ignore"; }
     if [ -f $PIDF ] && kill -0 "$(cat $PIDF)" 2>/dev/null; then echo "deja en route (pid $(cat $PIDF))"; exit 0; fi
     # Les relais visent ici le faux service de verif-relais-e2e, jamais les vrais services.
-    TC_RELAIS_FAUX=http://127.0.0.1:8097 nohup $PHP -S 127.0.0.1:$PORT backend/api/index.php > ~/api-locale.log 2>&1 &
+    TC_RELAIS_FAUX=http://127.0.0.1:$RELAIS nohup $PHP -S 127.0.0.1:$PORT backend/api/index.php > $LOG 2>&1 &
     echo $! > $PIDF
     sleep 1
     echo "fumee : HTTP $(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' http://127.0.0.1:$PORT/connexion -d '{}')  (attendu 400/401, pas 500)"
     curl -s -X POST -H 'Content-Type: application/json' http://127.0.0.1:$PORT/connexion -d '{}' | head -c 300; echo
-    tail -3 ~/api-locale.log
+    tail -3 $LOG
     ;;
   arreter)
     [ -f $PIDF ] && kill "$(cat $PIDF)" 2>/dev/null; rm -f $PIDF; echo "arretee"

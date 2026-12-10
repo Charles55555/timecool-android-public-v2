@@ -22,9 +22,18 @@ rouge=0
 # (php -S 127.0.0.1:8099, mode_test : aucun SMS ; pas de mot de passe e-mail : aucun e-mail ; relais vers le faux service).
 # Les e2e y créent leurs comptes jetables (effacés en fin de passage) au lieu de passer par l API de production.
 if [ -z "${TC_API:-}" ] && [ -f "$D/api-locale.sh" ]; then
+  # Mission 187 : plus de port fixe 8099 partagé ; chaque passage prend deux ports libres (API locale, faux relais)
+  # et arrête son API en fin de passage. Deux verifier.sh peuvent ainsi tourner en même temps.
+  # Ports pris entre 20000 et 29999 : hors de la plage où les suites tirent les leurs (listen(0), 32768 et plus),
+  # pour qu'aucune ne prenne le port du faux relais avant que verif-relais-e2e l'ouvre.
+  port_libre() { node -e "const net=require('net');(function essai(){const p=20000+Math.floor(Math.random()*10000);const s=net.createServer();s.once('error',essai);s.listen(p,'127.0.0.1',()=>{console.log(p);s.close()})})()"; }
+  TC_API_PORT=$(port_libre); TC_RELAIS_PORT=$(port_libre)
+  while [ "$TC_RELAIS_PORT" = "$TC_API_PORT" ]; do TC_RELAIS_PORT=$(port_libre); done
+  export TC_API_PORT TC_RELAIS_PORT
+  API_A_ARRETER=1
   bash "$D/api-locale.sh" demarrer > "$HOME/api-locale-verifier.log" 2>&1
-  if curl -s -o /dev/null -m 5 -X POST -H 'Content-Type: application/json' http://127.0.0.1:8099/connexion -d '{}'; then
-    export TC_API=http://127.0.0.1:8099
+  if curl -s -o /dev/null -m 5 -X POST -H 'Content-Type: application/json' http://127.0.0.1:$TC_API_PORT/connexion -d '{}'; then
+    export TC_API=http://127.0.0.1:$TC_API_PORT
   else
     rouge=1; echo "API locale : ne démarre pas (voir ~/api-locale-verifier.log) : les e2e ne joueront pas"
   fi
@@ -32,26 +41,15 @@ fi
 
 # Mission 70 : les comptes de test qu une suite n a pas pu effacer sont notes ici.
 export TC_COMPTES_RESTES=$(mktemp)
-trap 'rm -f "$TC_COMPTES_RESTES"' EXIT
+TRAV=$(mktemp -d)
+trap 'for j in $(jobs -p); do pkill -P $j; kill $j; done 2>/dev/null; [ -n "${API_A_ARRETER:-}" ] && bash "$D/api-locale.sh" arreter > /dev/null 2>&1; rm -f "$TC_COMPTES_RESTES"; rm -rf "$TRAV"' EXIT
 
+# Mission 187 (chef, 10/12) : « lancer » inscrit la suite ; toutes jouent plus bas, plusieurs à la fois,
+# et leurs résultats s'affichent dans l'ordre de cette liste, comme avant.
+NOMS=(); ARGS=()
 lancer() {
-  local nom=$1; shift
-  [ -f "$D/$nom.js" ] || { printf '%-26s absente\n' "$nom"; return; }
-  local sortie
-  sortie=$(node "$D/$nom.js" "$@" 2>&1)
-  local code=${PIPESTATUS[0]}
-  # Mission 117 : une suite qui n a rien rejoué (pas de Chrome, 0 vérification) n est jamais verte.
-  if [ "$code" -eq 0 ] && printf '%s\n' "$sortie" | grep -qiE 'non jou|(^|[^0-9])0 v.rifications?\b'; then
-    rouge=1
-    printf '%-26s ECHEC (NON JOUÉ)\n' "$nom"
-    printf '%s\n' "$sortie" | grep -iE 'non jou|(^|[^0-9])0 v.rifications?\b' | head -3
-  elif [ "$code" -eq 0 ]; then
-    printf '%-26s %s\n' "$nom" "$(printf '%s\n' "$sortie" | tail -1)"
-  else
-    rouge=1
-    printf '%-26s ECHEC\n' "$nom"
-    printf '%s\n' "$sortie" | grep -E '^\s+KO |Error|error' | head -6
-  fi
+  NOMS+=("$1"); shift
+  ARGS+=("$(printf '%q ' "$@")")
 }
 
 lancer verif-syntaxe          "$PAGE"
@@ -394,6 +392,74 @@ lancer verif-taches           "$PAGE" "$API"
 lancer verif-texte-invitation "$PAGE" "$API"
 lancer verif-transfert        "$PAGE" "$API"
 lancer verif-tri              "$PAGE" "$API"
+
+# Mission 187 (chef, 10/12) : les suites jouent TC_PARALLELE à la fois (7 par défaut ; 1 = à la file, comme avant).
+# Chacune a déjà son port (portLibre) et son profil Chrome (dossier mkdtemp) : rien de partagé entre elles.
+# Restent à la file, une seule à la fois, celles qui parlent à l'API locale (php -S sur 8099, faux relais sur 8097),
+# à PHP ou à la base : un seul serveur, une seule base. Cette file joue en même temps que les autres.
+P=${TC_PARALLELE:-7}
+DUREES=$HOME/.cache/tc-verifier-durees.txt
+debut=$(date +%s)
+
+a_la_file() { grep -qE 'TC_API|8099|8097|php|mysql' "$D/$1.js"; }
+# Jouées seules, à la fin, quand plus rien d'autre ne tourne : elles attendent un vrai travail du navigateur
+# (lecture d'une image) avec une horloge que Chrome accélère ; sous la charge, elles le manqueraient.
+SEULES=' verif-config-pro '
+
+jouer() {
+  local i=$1 nom=${NOMS[$1]} t0
+  eval "set -- ${ARGS[$1]}"
+  t0=$(date +%s)
+  node "$D/$nom.js" "$@" > "$TRAV/$i.out" 2>&1
+  echo $? > "$TRAV/$i.code"
+  echo "$nom $(( $(date +%s) - t0 ))" > "$TRAV/$i.duree"
+}
+
+file=(); par=(); seules=()
+for i in "${!NOMS[@]}"; do
+  [ -f "$D/${NOMS[$i]}.js" ] || continue
+  if [ "$P" -gt 1 ] && [[ "$SEULES" == *" ${NOMS[$i]} "* ]]; then seules+=("$i")
+  elif [ "$P" -gt 1 ] && a_la_file "${NOMS[$i]}"; then file+=("$i"); else par+=("$i"); fi
+done
+# Les plus longues d'abord, d'après le passage précédent ; une suite nouvelle part en tête.
+if [ "$P" -gt 1 ] && [ -f "$DUREES" ]; then
+  mapfile -t par < <(for i in "${par[@]}"; do
+    d=$(awk -v n="${NOMS[$i]}" '$1==n{print $2; exit}' "$DUREES"); echo "${d:-9999} $i"
+  done | sort -k1,1rn -k2,2n | awk '{print $2}')
+fi
+
+( for i in "${file[@]}"; do jouer "$i"; done ) &
+PFILE=$!
+for i in "${par[@]}"; do
+  while [ "$(jobs -rp | grep -vcx "$PFILE")" -ge "$P" ]; do wait -n; done
+  jouer "$i" &
+done
+wait
+for i in "${seules[@]}"; do jouer "$i"; done
+
+mkdir -p "$(dirname "$DUREES")" && cat "$TRAV"/*.duree > "$DUREES" 2>/dev/null
+
+# Le bilan, suite par suite, dans l'ordre de la liste : mêmes règles qu'avant.
+for i in "${!NOMS[@]}"; do
+  nom=${NOMS[$i]}
+  [ -f "$D/$nom.js" ] || { printf '%-26s absente\n' "$nom"; continue; }
+  sortie=$(cat "$TRAV/$i.out" 2>/dev/null)
+  code=$(cat "$TRAV/$i.code" 2>/dev/null); code=${code:-99}
+  # Mission 117 : une suite qui n'a rien rejoué (pas de Chrome, 0 vérification) n'est jamais verte.
+  if [ "$code" -eq 0 ] && printf '%s\n' "$sortie" | grep -qiE 'non jou|(^|[^0-9])0 v.rifications?\b'; then
+    rouge=1
+    printf '%-26s ECHEC (NON JOUÉ)\n' "$nom"
+    printf '%s\n' "$sortie" | grep -iE 'non jou|(^|[^0-9])0 v.rifications?\b' | head -3
+  elif [ "$code" -eq 0 ]; then
+    printf '%-26s %s\n' "$nom" "$(printf '%s\n' "$sortie" | tail -1)"
+  else
+    rouge=1
+    printf '%-26s ECHEC\n' "$nom"
+    printf '%s\n' "$sortie" | grep -E '^\s+KO |Error|error' | head -6
+  fi
+done
+echo
+echo "Durée : $(( $(date +%s) - debut )) s ($P suites à la fois ; ${#file[@]} à la file : API locale, PHP ou base ; ${#seules[@]} seule(s) à la fin)."
 
 echo
 if [ -s "$TC_COMPTES_RESTES" ]; then
