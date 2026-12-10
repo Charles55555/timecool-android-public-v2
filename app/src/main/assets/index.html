@@ -3626,6 +3626,8 @@ Calcule TOUJOURS les dates relatives sans demander :
 - "dans X jours/semaines" = calcul automatique
 - "lundi prochain" = prochain lundi calendaire
 - "ce soir" = aujourd'hui à l'heure indiquée
+- une heure de 1h à 6h dite sans précision est l'après-midi : "dentiste à 2h" = 14:00, "décale à 5h30" = 17:30.
+  Seuls "2h du matin", "2h de la nuit", "cette nuit à 2h" ou "02h00" écrit avec le zéro restent la nuit.
 Tu ne demandes la date QUE si l'utilisateur ne donne AUCUNE indication temporelle.
 
 ═══ FORMAT AGENDA — OBLIGATOIRE ═══
@@ -19835,7 +19837,7 @@ function tcDateDemandee(texte, now, opts) {
  * « rdv aujourd hui 10h avec le plombier » → « Plombier ». Vide si la demande ne dit vraiment rien.
  */
 function tcTitreDepuisDemande(texte) {
-  const VIDES = /^(jusqu|jusque|rdv|rendez-?vous|rendez|vous|saisis|saisir|inscris|inscrire|mets?|met|mettre|ajoute[sz]?|ajouter|cree[sz]?|creer|prends?|prend|prendre|reserve[sz]?|reserver|bloque[sz]?|bloquer|note[sz]?|noter|planifie[sz]?|planifier|programme[sz]?|programmer|fixe[sz]?|fixer|cale[sz]?|caler|organise[sz]?|organiser|change[sz]?|changer|modifie[sz]?|modifier|un|une|le|la|les|l|de|du|des|d|moi|me|pour|avec|chez|au|aux|en|et|a|ds|dans|ici|ce|cet|cette|ces|mon|ma|mes|ton|ta|tes|son|sa|ses|stp|svp|s|m|t|n|j|c|qu|il|te|pourriez|pouvez|peux|plait|merci|pourriez-vous|pouvez-vous|peux-tu|tu|je|prie|voudrais|veux|aimerais|faut|y|ai|besoin|aujourd|hui|demain|apres-demain|hier|matin|midi|soir|apres-midi|apres|prochaine?|jour|jours|semaine|semaines|mois|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|h|heure|heures|min|minutes|durant|pendant|vers|environ|que|qui|quand)$/;
+  const VIDES = /^(jusqu|jusque|rdv|rendez-?vous|rendez|vous|saisis|saisir|inscris|inscrire|mets?|met|mettre|ajoute[sz]?|ajouter|cree[sz]?|creer|prends?|prend|prendre|reserve[sz]?|reserver|bloque[sz]?|bloquer|note[sz]?|noter|planifie[sz]?|planifier|programme[sz]?|programmer|fixe[sz]?|fixer|cale[sz]?|caler|organise[sz]?|organiser|change[sz]?|changer|modifie[sz]?|modifier|un|une|le|la|les|l|de|du|des|d|moi|me|pour|avec|chez|au|aux|en|et|a|ds|dans|ici|ce|cet|cette|ces|mon|ma|mes|ton|ta|tes|son|sa|ses|stp|svp|s|m|t|n|j|c|qu|il|te|pourriez|pouvez|peux|plait|merci|pourriez-vous|pouvez-vous|peux-tu|tu|je|prie|voudrais|veux|aimerais|faut|y|ai|besoin|aujourd|hui|demain|apres-demain|hier|matin|midi|soir|nuit|apres-midi|apres|prochaine?|jour|jours|semaine|semaines|mois|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|h|heure|heures|min|minutes|durant|pendant|vers|environ|que|qui|quand)$/;
   // Les apostrophes separent les mots : « aujourd'hui », « m'ajouter », « s'il te plait » (apostrophe droite ou typographique).
   // Mission 106 : « un nouveau rendez-vous chez mon dentiste » donne « Dentiste » (« nouveau » devant « rendez-vous » n'est pas le titre).
   // Mission 110 : « dans mon agenda », « sur mon calendrier » ne sont pas le titre.
@@ -19982,6 +19984,13 @@ function tcCreationLocale(texte, now, forcer) {
   // est verifie par la page, plus par le modele ; dans « de A a B », A est une heure si B en est une). « 11 heures 30 », « a 10 heures »
   // sont une heure ; une duree (« pendant 2 heures », « de 2 heures », « jusqu a 17h » seul) part au modele.
   const plage = t.match(/\bde (\d{1,2})(?: ?h ?(\d{2})?)? (?:a|au|jusqu a|jusqu au) (\d{1,2})(?: ?h ?(\d{2})?)?\b/) || t.match(/\b(\d{1,2})(?: ?h ?(\d{2})?)? ?- ?(\d{1,2}) ?h ?(\d{2})?\b/);
+  // Mission 189 : « de 2h à 3h » = 14h-15h, « de 5h à 7h » = 17h-19h, « de 11h à 2h » = 11h-14h.
+  if (plage) {
+    const d189 = Number(plage[1]), f189 = Number(plage[3]);
+    const dPM189 = (typeof tcApresMidi189 === 'function' ? tcApresMidi189 : () => false)(t, d189, plage.index + plage[0].indexOf(plage[1]));
+    if (dPM189) plage[1] = String(d189 + 12);
+    if (f189 >= 1 && f189 <= 11 && (dPM189 || (typeof tcApresMidi189 === 'function' ? tcApresMidi189 : () => false)(t, f189, plage.index + plage[0].lastIndexOf(plage[3]))) && f189 + 12 > Number(plage[1])) plage[3] = String(f189 + 12);
+  }
   if (!plage && /\bjusqu ?(?:a|au) \d{1,2} ?h|\b(?:pendant|durant|duree|dure) |\b(?:pendant|durant|de|environ|dure|duree) \d+ ?heures?\b|\b\d+ ?heures? (?:de|pour) /.test(t)) return '';
   if (plage && (Number(plage[3]) * 60 + Number(plage[4] || 0) <= Number(plage[1]) * 60 + Number(plage[2] || 0) || Number(plage[3]) > 23 || Number(plage[1]) > 23)) return '';
   // Deux demandes (« dentiste demain à 10h et coach jeudi à 14h ») : plus d un jour ou plus d une heure (hors plage).
@@ -22742,6 +22751,24 @@ function detecterSuppressionRdv(text) {
  * « 10 heures ». null si aucune. Jamais un nombre seul : « le 10 »
  * est une date, pas une heure.
  */
+/**
+ * Mission 189 (chef, 10/12) : « dentiste à 2h » = 14h. Une heure de 1h à 6h dite sans précision est l'après-midi.
+ * « 2h du matin », « 2h de la nuit », « cette nuit à 2h » et « 02h00 » (écrit avec le zéro) restent la nuit.
+ * Une durée (« dans 2h », « pendant 2h », « il y a 2h ») n'est pas une heure : rien ne change.
+ * s : la phrase ; h : l'heure lue ; idx : la place du premier chiffre de l'heure dans s (facultatif).
+ */
+function tcApresMidi189(s, h, idx) {
+  if (!(h >= 1 && h <= 6)) return false;
+  const brut = String(s || '');
+  if (/\b(matin|nuit)\b/.test(tcSansAccents(brut).toLowerCase())) return false;
+  if (typeof idx === 'number') {
+    if (brut.charAt(idx) === '0') return false;
+    const avant = tcSansAccents(brut.slice(Math.max(0, idx - 30), idx)).toLowerCase().replace(/[’']/g, ' ');
+    if (/(^|[^a-z])(dans|pendant|durant|il y a|d ici|en|depuis)\s*$/.test(avant)) return false;
+  }
+  return true;
+}
+
 function tcHeureDansTexte(t) {
   // « heures » avant « h » : « 11 heures 30 » gardait « 11 h » et perdait les minutes (mission 52).
   const s = String(t).toLowerCase();
@@ -22758,7 +22785,9 @@ function tcHeureDansTexte(t) {
       m = suite;
     }
   }
-  return { h: Number(m[1]), m: m[2] ? Number(m[2]) : null };
+  // Mission 189 : de 1h à 6h, sans « du matin » ni « de la nuit », c'est l'après-midi.
+  const h189 = Number(m[1]);
+  return { h: (typeof tcApresMidi189 === 'function' ? tcApresMidi189 : () => false)(s, h189, m.index) ? h189 + 12 : h189, m: m[2] ? Number(m[2]) : null };
 }
 
 /** « oui » → true, « non » → false, autre chose → null. */
@@ -30351,7 +30380,8 @@ function tcDeplacementLocal(text, now, seuls) {
     if (h < 0 || h > 23) continue;
     // « decale le kine de 1 heure », « repousse le dentiste de 2 heures », « dans 2h » : un decalage, pas une heure cible (examen, mission 55).
     if (/(^|\s)(de|d|des|pendant|durant|environ|dans|d ici|encore)\s*$/.test(sans.slice(0, m.index)) && !/\s(a|au|vers|pour)\s*$/.test(sans.slice(0, m.index))) continue;
-    heures.push({ h: h, m: m[2] ? Number(m[2]) : 0 });
+    // Mission 189 : « décale le dentiste à 2h » = 14h.
+    heures.push({ h: (typeof tcApresMidi189 === 'function' ? tcApresMidi189 : () => false)(sans, h, m.index) ? h + 12 : h, m: m[2] ? Number(m[2]) : 0 });
   }
   let heureCible = null;
   if (heures.length) {
@@ -31384,7 +31414,8 @@ function tcAjusterCartePendante(text, msg) {
   let debut = infos.debut;
   const heureA = sans.match(/\b(?:a|vers|pour) (\d{1,2}) ?(?:h|heures?|:) ?(\d{2})?\b/);
   const mDec = sans.match(/\b(?:de|d) ?(\d{1,2}|une|un|deux|trois) ?(h|heures?|min|mn|minutes?)\b(?!\s*(?:a|au)\s+\S)/);
-  if (heureA) debut = Number(heureA[1]) * 60 + Number(heureA[2] || 0);
+  // Mission 189 : « décale à 2h » = 14h.
+  if (heureA) { const h189 = Number(heureA[1]); debut = ((typeof tcApresMidi189 === 'function' ? tcApresMidi189 : () => false)(sans, h189, heureA.index + heureA[0].indexOf(heureA[1], 1)) ? h189 + 12 : h189) * 60 + Number(heureA[2] || 0); }
   else if (mDec) {
     const n = ({ une: 1, un: 1, deux: 2, trois: 3 })[mDec[1]] || Number(mDec[1]);
     debut = infos.debut + (/^h/.test(mDec[2]) ? n * 60 : n) * (/\b(avance|avancer|plus tot)\b/.test(sans) ? -1 : 1);
@@ -31393,7 +31424,7 @@ function tcAjusterCartePendante(text, msg) {
   let heureDite180 = !!heureA;
   if (seulVerbe && !heureA && !mDec) {
     const hn = sans.match(/\b(\d{1,2}) ?h ?(\d{2})?\b/);
-    if (hn) { debut = Number(hn[1]) * 60 + Number(hn[2] || 0); heureDite180 = true; }
+    if (hn) { const h189 = Number(hn[1]); debut = ((typeof tcApresMidi189 === 'function' ? tcApresMidi189 : () => false)(sans, h189, hn.index) ? h189 + 12 : h189) * 60 + Number(hn[2] || 0); heureDite180 = true; }
   }
   if (!date && debut === infos.debut) {
     // « à mercredi même heure » quand la carte est déjà mercredi à cette heure (l'heure du jour était passée, la carte a glissé au

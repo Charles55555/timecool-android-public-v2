@@ -270,3 +270,17 @@ Réunion avec Julien Morel demain 10h | @fiche:Julien Morel | texte:R.union avec
 Trouve un créneau avec Julien Morel | @fiche:Julien Morel | sans:Julien et Julien && sans:Tu parles de qui && sans:pas bien compris
 # (#444 : « Pour le rappeler, écris-moi » n’est jamais pris pour une annulation)
 Rappel à mes clients de demain | | modele && sans:annuler && sans:Lequel && sans:pas bien compris
+
+# --- Mission 189 (chef, 10/12) : une heure de 1h à 6h dite sans précision est l'après-midi ; « du matin », « de la nuit », « 02h00 » restent la nuit ---
+Rendez-vous chez le dentiste demain à 2h |  | jour:+1 && texte:^Dentiste, mercredi .* à 14h : je te propose ceci && texte:14:00-15:00 && sans:02:00
+dentiste demain à 2h |  | jour:+1 && texte:^Dentiste, mercredi .* à 14h && texte:14:00-15:00
+Rendez-vous chez le dentiste demain à 5h30 |  | texte:à 17h30 : je te propose ceci && texte:17:30-18:30
+Rendez-vous chez le dentiste demain de 2h à 3h |  | texte:14:00-15:00 && sans:02:00
+Rendez-vous chez le dentiste demain à 2h du matin |  | texte:^Dentiste, mercredi .* à 2h : je te propose ceci && texte:02:00-03:00 && sans:14h
+Rendez-vous chez le dentiste demain à 2h de la nuit |  | texte:^Dentiste, mercredi .* à 2h : je te propose ceci && texte:02:00-03:00 && sans:14h && sans:Dentiste nuit
+Rendez-vous chez le dentiste demain à 02h00 |  | texte:à 2h : je te propose ceci && texte:02:00-03:00 && sans:14h
+Rendez-vous chez le dentiste demain à 7h |  | texte:à 7h : je te propose ceci && texte:07:00-08:00
+Décale à 2h | Ajoute dentiste demain à 15h | texte:^D’accord : la proposition est maintenant mercredi .* à 14h\. Tu la valides \? && sans:pas bien compris
+Décale à 2h du matin | Ajoute dentiste demain à 15h | texte:^D’accord : la proposition est maintenant mercredi .* à 2h\. Tu la valides \? && sans:14h
+Décale le coiffeur de demain à 2h |  | texte:rendez-vous déplacé && texte:« Coiffeur » : Mercredi 25 novembre 14h à 15h && sans:Je ne trouve pas && sans:pas bien compris
+Décale le coiffeur de demain à 2h du matin |  | texte:rendez-vous déplacé && texte:« Coiffeur » : Mercredi 25 novembre 02h à 03h && sans:14h && sans:Je ne trouve pas

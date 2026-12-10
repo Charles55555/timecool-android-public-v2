@@ -4992,3 +4992,12 @@ Charles, 06/12 : pour présenter TimeCool aux entreprises, un dirigeant doit pou
 - Restent à la file (une à la fois, pendant que les autres jouent) : les 64 suites qui parlent à l'API locale, à PHP ou à la base (même base, un seul serveur php -S). Règle dans `a_la_file` : le fichier de la suite contient TC_API, 8099, 8097, php ou mysql.
 - Jouée seule, à la fin : verif-config-pro (liste SEULES). Elle attend la lecture d'une image avec l'horloge accélérée de Chrome ; sous la charge, elle la manquait (rouge 2 fois sur 6 passages).
 - Preuves : trois passages verts de suite, mêmes 293 lignes de bilan qu'avant ; une page cassée (« Lancer la démo ») rend le verifier rouge en parallèle (verif-demo-entete173 et verif-demo-fenetre185 en ÉCHEC, code 1).
+
+## 10/12/2026 — Mission 189 : « dentiste à 2h » = 14h (chef, 10/12)
+
+- Constat : « rendez-vous chez le dentiste demain à 2h » donnait 2h du matin, à la création comme au décalage (« décale à 2h »).
+- Règle `tcApresMidi189` : une heure de 1h à 6h dite sans précision est l'après-midi. « du matin », « de la nuit », « cette nuit » (le mot matin ou nuit dans la phrase) et « 02h00 » écrit avec le zéro restent la nuit ; une durée (« dans 2h », « pendant 2h », « il y a 2h ») ne change pas.
+- Elle s'applique à quatre endroits : l'heure commune (`tcHeureDansTexte`), la plage de la création (« de 2h à 3h » = 14h-15h, « de 11h à 2h » = 11h-14h), « décale à 2h » sur une proposition (mission 180), et le déplacement d'un rendez-vous de l'agenda (`tcDeplacementLocal`). La consigne du modèle la dit aussi. « nuit » ne reste plus dans le titre (« Dentiste nuit » devenait le titre).
+- La carte affiche l'heure comprise, comme avant : l'utilisateur voit 14h et peut corriger.
+- Preuves : les 1116 réponses de phrases-charles.txt (189 phrases et leurs variantes) sont identiques avant et après ; 12 phrases nouvelles (création, plage, du matin, de la nuit, 02h00, 7h, décalage d'une proposition et d'un rendez-vous), rouges sur la page d'avant ; suite verif-heure-apres-midi189 (20 vérifications).
+- Non vérifié : la réponse du vrai modèle (une phrase sans jour, « dentiste à 2h », passe par lui) ; seule sa consigne est vérifiée.
