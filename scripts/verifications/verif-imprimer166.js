@@ -154,7 +154,7 @@ const FEUILLE = " const f = document.getElementById('tcImpression166');"
   verifie('fond blanc partout (feuille, corps, colonnes, jours, grille), sans image de fond (le rose de Charles)', Array.isArray(p.fonds) && p.fonds.every(function (c) { return c === 'rgb(255, 255, 255)'; }) && Array.isArray(p.images) && p.images.every(function (x) { return x === 'none'; }), j(p));
   verifie('le lieu sur une ligne, coupé proprement par « … »', j(p.lieu) === j(['nowrap', 'ellipsis', 'hidden']), j(p.lieu));
   verifie('le PDF de la semaine : une seule page A4 paysage', R.pdf && R.pdf.pages === 1 && R.pdf.paysage, j(R.pdf));
-  verifie('après l’impression : la page redevient normale', R.apres && R.apres.classe === false && R.apres.ecran === 'none', j(R.apres));
+  verifie('après l’impression : rien ne change à l’écran (mission 190 : la feuille reste posée jusqu’au premier geste, cachée hors impression)', R.apres && R.apres.classe === true && R.apres.ecran === 'none', j(R.apres));
   const d = R.journee || {};
   verifie('« Imprimer ma journée » dans l’application : imprimerSens(« TimeCool — 9 décembre 2026 », « portrait »), une colonne, « Mercredi 9 décembre 2026 », la personne', j(d.pont) === j([['imprimerSens', 'TimeCool — 9 décembre 2026', 'portrait']])
     && /size: A4 portrait/.test(d.page || '') && d.cols === 1 && d.titre === 'Mercredi 9 décembre 2026' && j(d.avec) === j(['👤 Paul Martin']), j(d));
@@ -162,7 +162,7 @@ const FEUILLE = " const f = document.getElementById('tcImpression166');"
   verifie('un APK qui n’a que imprimer() : imprimer(titre) ; jamais l’impression du navigateur dans l’application', j(d.ancien) === j([['imprimer', 'TimeCool — 9 décembre 2026']]) && d.print === 1, j(d));
   verifie('le PDF de la journée : une seule page A4 portrait', R.pdfJour && R.pdfJour.pages === 1 && R.pdfJour.portrait, j(R.pdfJour));
   verifie('examen : la feuille reste en place 6 s après (téléphone, puis navigateur sans afterprint), et s’imprime encore', R.reste && R.reste.apk === true && R.reste.nav === true && R.resteImprime === 'block', j([R.reste, R.resteImprime]));
-  verifie('elle s’en va à la fin réelle : afterprint, ou le retour du pont Android (tcFinImpression166)', R.fin && R.fin.classe === false && R.finPont && R.finPont.avant === true && R.finPont.apres === false, j([R.fin, R.finPont]));
+  verifie('mission 190 : afterprint ne la retire plus (sur Android il arrive avant le fichier) ; le retour du pont Android (tcFinImpression166) la retire', R.fin && R.fin.classe === true && R.finPont && R.finPont.avant === true && R.finPont.apres === false, j([R.fin, R.finPont]));
   const mi = R.minuitImprime || {};
   const b = function (t, col) { return (mi.blocs || []).filter(function (x) { return x.titre === t && (col === undefined || x.col === col); }); };
   verifie('examen, chef : chaque rendez-vous imprimé garde son titre, entier dans son bloc (aucun titre perdu)', Array.isArray(mi.blocs) && mi.blocs.length > 0 && mi.blocs.every(function (x) { return x.dedans && x.titre; }), j((mi.blocs || []).filter(function (x) { return !x.dedans; })));

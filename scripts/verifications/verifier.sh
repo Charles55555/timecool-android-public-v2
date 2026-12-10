@@ -214,6 +214,8 @@ lancer verif-depart174 "$PAGE"
 lancer verif-demo175 "$PAGE"
 # Mission 166 (Charles, 06/12) : « Imprimer ma semaine » et « Imprimer ma journée ».
 lancer verif-imprimer166 "$PAGE"
+# Mission 190 (chef, 10/12) : le PDF d'impression reste la feuille, même quand le téléphone relit la page après afterprint.
+lancer verif-imprimer190 "$PAGE"
 # Mission 172 (Charles, 06/12) : « Créer mes équipes de travail ».
 lancer verif-equipes172 "$PAGE"
 # Mission 167 (Charles, 06/12) : une tâche en retard reste visible aujourd’hui.

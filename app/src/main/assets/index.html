@@ -4516,10 +4516,12 @@ function tcImprimerJournee166() {
   tcLancerImpression166(tcFeuilleSemaineHTML166(jour, 1), 'portrait', 'TimeCool — ' + jour.getDate() + ' ' + MONTHS[jour.getMonth()].toLowerCase() + ' ' + jour.getFullYear());
 }
 
-/** La fin réelle de l'impression : la feuille quitte la page (afterprint, retour du pont Android, ou retour dans l'application). */
+/** La fin de l'impression : la feuille quitte la page. Mission 190 : au premier geste dans l'application après l'impression, au retour
+ *  du pont Android (onFinish), ou à l'impression suivante. Plus jamais sur afterprint ni au retour de visibilité (voir plus bas). */
 function tcFinImpression166() {
   document.body.classList.remove('tc-imprime166');
-  if (window.__tcFinImpression166) { window.removeEventListener('afterprint', window.__tcFinImpression166.ap); document.removeEventListener('visibilitychange', window.__tcFinImpression166.vis); window.__tcFinImpression166 = null; }
+  const F = window.__tcFinImpression166;
+  if (F) { document.removeEventListener('visibilitychange', F.vis); document.removeEventListener('click', F.geste, true); document.removeEventListener('keydown', F.geste, true); window.__tcFinImpression166 = null; }
 }
 
 /** La feuille posée, le format de page choisi, puis l'impression (le navigateur, ou celle du téléphone dans l'application). */
@@ -4530,16 +4532,22 @@ function tcLancerImpression166(html, sens, titreDoc) {
   let st = document.getElementById('tcPage166');
   if (!st) { st = document.createElement('style'); st.id = 'tcPage166'; document.head.appendChild(st); }
   st.textContent = '@media print { @page { size: A4 ' + (sens === 'portrait' ? 'portrait' : 'landscape') + '; margin: 9mm; } }';
-  // Examen : la feuille reste tant que l'impression n'est pas finie (le téléphone relit la page à chaque changement d'imprimante,
-  // de papier, ou « Enregistrer au format PDF ») ; tc-imprime166 n'agit qu'à l'impression, l'écran ne change pas. Plus de délai :
-  // afterprint (navigateur), le retour du pont Android (tcFinImpression166), ou le retour dans l'application après l'avoir quittée.
+  // La feuille reste tant que l'impression n'est pas finie : le téléphone relit la page à chaque changement d'imprimante, de papier,
+  // ou « Enregistrer au format PDF ». tc-imprime166 n'agit qu'à l'impression (@media print) : l'écran ne change pas.
+  // Mission 190 (chef, 10/12 ; un PDF montrait l'écran de l'application) : afterprint et le retour de visibilité ne retirent plus la
+  // feuille : sur Android ils peuvent arriver avant que le fichier soit fabriqué, et le PDF était alors refait sans elle. Elle s'en va
+  // au premier geste dans l'application : la fenêtre d'impression couvre la page, un geste dit donc que l'impression est finie. Un geste
+  // parti avant que cette fenêtre s'ouvre (moins de 3 s, page jamais cachée) ne compte pas. Le pont Android dit aussi la fin (onFinish).
   tcFinImpression166();
   document.body.classList.add('tc-imprime166');
-  let quitte = false;
-  const fin = { ap: function () { tcFinImpression166(); }, vis: function () { if (document.visibilityState === 'hidden') quitte = true; else if (quitte) tcFinImpression166(); } };
+  let cachee = false;
+  const debut = Date.now();
+  const fin = { vis: function () { if (document.visibilityState === 'hidden') cachee = true; },
+    geste: function () { if (cachee || Date.now() - debut > 3000) tcFinImpression166(); } };
   window.__tcFinImpression166 = fin;
-  window.addEventListener('afterprint', fin.ap);
   document.addEventListener('visibilitychange', fin.vis);
+  document.addEventListener('click', fin.geste, true);
+  document.addEventListener('keydown', fin.geste, true);
   setTimeout(function () {
     if (typeof window.TimeCoolNatif !== 'undefined' && window.TimeCoolNatif && typeof window.TimeCoolNatif.imprimer === 'function') {
       // La journée en portrait, la semaine en paysage (imprimerSens) ; un APK sans imprimerSens imprime en paysage.
