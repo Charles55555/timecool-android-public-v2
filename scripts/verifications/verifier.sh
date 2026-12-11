@@ -321,6 +321,8 @@ lancer verif-heure-apres-midi189 "$PAGE"
 lancer verif-reunion194 "$PAGE" "$API"
 # Mission 195 (chef, 11/12) : un prénom dit n est jamais abandonné (exemples de la démonstration, « Quel contact « Julien » ? », introuvables dits).
 lancer verif-prenoms195 "$PAGE"
+# Mission 197 (chef, 11/12) : « préviens mon prochain rendez-vous » : un vrai rendez-vous, des personnes (jamais un lieu), le jour redit, un bilan nom par nom.
+lancer verif-retard197 "$PAGE"
 lancer verif-langue-contact   "$PAGE"
 lancer verif-noms-langues     "$PAGE"
 lancer verif-original         "$PAGE"

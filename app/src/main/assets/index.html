@@ -36364,11 +36364,73 @@ function tcQuestionnaireNoms(liste) {
 }
 
 /** Les contacts des rendez-vous, chacun une fois. */
+/* ── Mission 197 (chef, 11/12 ; vidéo « retard ») ────────────────────────────────────────────────────────────────────────
+   Constat (compte d'essai, exemples de la démonstration gardés, vers 3h20) : « Préviens mon prochain rendez-vous que j'aurai 15
+   minutes de retard. » prenait le café d'exemple de la démonstration (« Café avec Emma, Chez Marguerite », placé 25 à 40 minutes
+   après l'ouverture de la démonstration, donc à 4h00, et gardé), et prévenait aussi le restaurant.
+   Hors de la démonstration en cours (la vidéo 2 de la démonstration, validée, prévient le restaurant : elle ne change pas) :
+   - un lieu (fiche d'un restaurant, d'un bar…, ou fiche sans nom de famille dont l'adresse est le lieu du rendez-vous) n'est
+     jamais prévenu ;
+   - « mon prochain rendez-vous » : le prochain d'aujourd'hui qui a une vraie personne à prévenir ; un exemple n'est jamais pris
+     quand un vrai existe ; s'il n'y a que des exemples : « C’est un exemple : rien n’est envoyé. », sans envoi proposé ;
+   - la carte redit le jour (« « Point commercial de la semaine », aujourd’hui vendredi 11 décembre à 9h30 ») ;
+   - après l'envoi : une ligne par personne, et comment corriger. */
+
+/** La démonstration est-elle ouverte (ses parcours validés ne changent pas) ? */
+function tcDemoEnCours197() {
+  return typeof _tcDemo !== 'undefined' && !!_tcDemo;
+}
+
+/** Un exemple de la démonstration (rendez-vous ou contact) ? */
+function tcExemple197(x) {
+  try { return typeof tcEstExemple === 'function' && !!tcEstExemple(x); } catch (e) { return false; }
+}
+
+/** Ce contact est-il un lieu (restaurant, bar…), pas une personne à prévenir ? Jamais dans la démonstration. */
+function tcEstUnLieu197(c, e) {
+  if (!c || tcDemoEnCours197()) return false;
+  if (/^(restaurant|bar|caf[eé]|brasserie|bistrot|h[oô]tel|salle|lieu|magasin|boutique|commerce)$/i.test(String(c.lien || '').trim())) return true;
+  const nom = tcSansAccents(String(c.name || '')).trim();
+  if (/^(chez|restaurant|resto|bar|cafe|brasserie|bistrot|hotel|salle) /.test(nom + ' ')) return true;
+  // « Le Comptoir Bleu », « La Table de Lison » : seulement si son adresse est le lieu du rendez-vous (un collègue au même bureau
+  // reste une personne : il a un prénom).
+  const adresse = function (x) { return tcSansAccents(String(x || '')).replace(/[^a-z0-9]+/g, ' ').trim(); };
+  const lieu = e ? adresse(e.lieu) : '';
+  return /^(le|la|les|l) /.test(nom.replace(/^l['’]/, 'l ') + ' ') && !!lieu && adresse(c.address || c.adresse) === lieu;
+}
+
+/** « aujourd’hui vendredi 11 décembre », « lundi 14 décembre » ; '' dans la démonstration (son texte validé ne change pas). */
+function tcJourDuRetard197(e) {
+  if (!e || !e.date || tcDemoEnCours197()) return '';
+  const d = new Date(e.date + 'T12:00:00');
+  const jour = TC_JOURS_FR[d.getDay()] + ' ' + (d.getDate() === 1 ? '1er' : d.getDate()) + ' ' + TC_MOIS_FR[d.getMonth()];
+  return (e.date === tcISO(new Date()) ? 'aujourd’hui ' : '') + jour;
+}
+
+/** Le prochain rendez-vous à annoncer : { rdv } (une vraie personne à prévenir), { exemple } (seulement des exemples), ou null. */
+function tcProchainARetard197(liste) {
+  if (tcDemoEnCours197()) return null;
+  const vraies = function (e) { return tcQuestionnaireContacts([e]).filter(function (c) { return !tcExemple197(c); }); };
+  const vrai = (liste || []).find(function (e) { return !tcExemple197(e) && vraies(e).length; });
+  if (vrai) return { rdv: vrai };
+  const ex = (liste || []).find(function (e) { return (tcExemple197(e) || tcContactsDuRdv(e).some(tcExemple197)) && tcQuestionnaireContacts([e]).length; });
+  return ex ? { exemple: ex } : null;
+}
+
+/** Après l'envoi d'un retard : une ligne par personne, puis comment corriger ; null dans la démonstration. */
+function tcBilanRetard197(prevenus) {
+  if (tcDemoEnCours197() || !prevenus || !prevenus.length) return null;
+  const lignes = prevenus.map(function (c) { return '• ' + String(c.name).trim() + ' : ton message est dans sa messagerie TimeCool.'; });
+  lignes.push('Pour corriger, écris-' + (prevenus.length > 1 ? 'leur' : 'lui') + ' dans la messagerie TimeCool : un message envoyé ne se retire pas.');
+  return lignes;
+}
+
 function tcQuestionnaireContacts(rdvs) {
   const vus = {}, liste = [];
   rdvs.forEach(function (e) {
     // Mission 107d : un rendez-vous à plusieurs compte tous ses invités.
-    tcContactsDuRdv(e).forEach(function (c) { if (c && !vus[c.id]) { vus[c.id] = true; liste.push(c); } });
+    // Mission 197 : un lieu (restaurant, bar…) n'est jamais une personne à prévenir (hors de la démonstration).
+    tcContactsDuRdv(e).forEach(function (c) { if (c && !vus[c.id]) { if (typeof tcEstUnLieu197 === 'function' && tcEstUnLieu197(c, e)) return; vus[c.id] = true; liste.push(c); } });
   });
   return liste;
 }
@@ -36535,7 +36597,7 @@ function tcQuestionnaireRecap(r) {
     const e = r._retardRdv, c = r._contacts[0];
     const prenoms = tcQuestionnaireNoms(r._contacts.map(function (x) { return (x && x.lastname === '' && x.name) ? x.name : String((x && x.name) || '').split(' ')[0]; }));
     // Mission 175 : « Ok, tu es en retard de 15 minutes : je préviens Emma, pour « Café avec Emma » à 16h15. Voici le message : »
-    return ['Ok, tu es en retard de ' + r.minutes + ' minute' + (Number(r.minutes) > 1 ? 's' : '') + ' : je préviens ' + prenoms + ', pour « ' + e.title + ' » à ' + tcQuestionnaireHeure(e.startH * 60 + e.startM).replace(/^0(\d)/, '$1') + '. Voici le message :',
+    return ['Ok, tu es en retard de ' + r.minutes + ' minute' + (Number(r.minutes) > 1 ? 's' : '') + ' : je préviens ' + prenoms + ', pour « ' + e.title + ((typeof tcJourDuRetard197 === 'function' && tcJourDuRetard197(e)) ? ' », ' + tcJourDuRetard197(e) + ' à ' : ' » à ') + tcQuestionnaireHeure(e.startH * 60 + e.startM).replace(/^0(\d)/, '$1') + '. Voici le message :',
       '« ' + tcQuestionnaireMessage(r, c, e, e) + ' »',
       r._contacts.length > 1 ? 'Je leur envoie ?' : 'Je lui envoie ?'].join('\n');
   }
@@ -36686,7 +36748,10 @@ async function tcQuestionnaireExecuter(r, fin) {
   if (propositions) propositions.lignes.forEach(function (l) { if (!/^• Message prêt avec le lien/.test(l)) lignes.push(l); });
   supprimes.forEach(function (e) { lignes.push('• Supprimé : « ' + e.title + ' » (' + tcQuestionnaireQuand(e.date, e) + ')'); });
   if (r.quoi === 'ajout' && deplaces.length) lignes.push('• La place est libre pour le rendez-vous qui s’ajoute : ajoute-le quand tu veux.');
-  if (prevenus.length) lignes.push('• Prévenu par la messagerie TimeCool : ' + tcQuestionnaireNoms(prevenus));
+  // Mission 197 : un retard annoncé : une ligne par personne, et comment corriger (règle d'or 5) ; ailleurs, comme avant.
+  const _bilan197 = r.action === 'retard' && typeof tcBilanRetard197 === 'function' ? tcBilanRetard197(prevenus) : null;
+  if (_bilan197) _bilan197.forEach(function (l) { lignes.push(l); });
+  else if (prevenus.length) lignes.push('• Prévenu par la messagerie TimeCool : ' + tcQuestionnaireNoms(prevenus));
   const aEnvoyer = [];
   envois.forEach(function (e) { if (!e.fait && aEnvoyer.indexOf(e.nom) < 0) aEnvoyer.push(e.nom); });
   if (aEnvoyer.length) lignes.push('• Message prêt, à envoyer toi-même d’un geste (SMS ou email) : ' + tcQuestionnaireNoms(aEnvoyer));
@@ -38322,6 +38387,17 @@ const TC_QUESTIONNAIRE_RETARD = {
         // Le prochain d'AUJOURD'HUI : un retard ne s'annonce pas pour mardi prochain (examen de la mission 45). Un
         // rendez-vous visé par la phrase (« en retard pour la banque ») garde son jour.
         r._prochain = tcQuestionnaireRdv(0, 0, 0, 1440)[0] || null;
+        // Mission 197 : le prochain qui a une vraie personne à prévenir ; seulement des exemples : rien n'est proposé.
+        if (!r._vise && typeof tcProchainARetard197 === 'function') {
+          const _p197 = tcProchainARetard197(tcQuestionnaireRdv(0, 0, 0, 1440));
+          if (_p197 && _p197.rdv) r._prochain = _p197.rdv;
+          else if (_p197 && _p197.exemple) {
+            const e = _p197.exemple;
+            tcQuestionnaireDire('Ton prochain rendez-vous est « ' + e.title + ' », ' + tcJourDuRetard197(e) + ' à ' + tcQuestionnaireHeure(e.startH * 60 + e.startM).replace(/^0(\d)/, '$1') + '.\n'
+              + (typeof tcDemoTexte === 'function' ? tcDemoTexte(TC_DEMO_V_TEXTES.rienEnvoye) : TC_DEMO_V_TEXTES.rienEnvoye));
+            return false;
+          }
+        }
         if (!r._prochain && !r._vise) { tcQuestionnaireDire('Tu n’as plus de rendez-vous aujourd’hui, je n’ai personne à prévenir.'); return false; }
         r._autres = tcQuestionnaireRdv(0, 0, 0, 1440).filter(function (e) { return e !== r._prochain; });
         // Un seul rendez-vous possible : pas de question.

@@ -5027,3 +5027,20 @@ Charles, 06/12 : pour présenter TimeCool aux entreprises, un dirigeant doit pou
 - Décision prise seul : « Quel contact « Julien » ? » au lieu de « Quel Julien ? » (le même texte pour « Claire » ; la page ne connaît pas le genre).
 - Vérifié : verif-prenoms195 (14 vérifications dans Chrome, le cas exact de l'atelier avec les exemples de la démonstration chargés ; 11 rouges sur la page d'avant), dans verifier.sh après verif-reunion194 ; 2 phrases dans phrases-charles (12 essais, 12 rouges avant) ; les 1217 réponses des 207 phrases d'avant identiques avant et après. API non touchée.
 - Non vérifié : un vrai téléphone ; l'ordre des prénoms dans la carte suit le carnet, pas la phrase (comme avant).
+
+## 11/12/2026 — Mission 197 : « préviens mon prochain rendez-vous » prend un vrai rendez-vous et une vraie personne (session Codeur)
+- Chef, 11/12 (vidéo « retard ») : sur un compte d'essai, exemples de la démonstration gardés, vers 3h20, « Préviens mon prochain rendez-vous que j'aurai 15 minutes de retard. » répondait « … je préviens Emma et Chez Marguerite, pour « Café avec Emma, Chez Marguerite » à 4h00. … Je leur envoie ? ».
+- Cause du 4h00 : la démonstration place toujours un café « Café avec Emma, Chez Marguerite » 25 à 40 minutes après son ouverture (pour la vidéo du retard, mission 175), relié à Emma et au restaurant. Ouverte vers 3h20, elle l'a mis à 4h00 ; « Garder les exemples » l'a gardé à cette heure. Ni l'heure ni le fuseau ne sont faux. L'agenda commence à 8h : on ne le voyait pas.
+- Maintenant, hors de la démonstration ouverte :
+  - « le prochain rendez-vous » est le prochain d'aujourd'hui qui a une vraie personne à prévenir. Un exemple n'est jamais pris quand un vrai existe. Un rendez-vous sans personne passe son tour. S'il n'y a que des exemples : « Ton prochain rendez-vous est « Café avec Emma, Chez Marguerite », aujourd’hui vendredi 11 décembre à 4h00. C’est un exemple : rien n’est envoyé. », sans envoi proposé ;
+  - un lieu n'est jamais prévenu (tcEstUnLieu197) : une fiche d'un restaurant, d'un bar…, une fiche « Chez … », « Restaurant … », ou « Le/La … » dont l'adresse est le lieu du rendez-vous. Un collègue au même bureau reste une personne ;
+  - la carte redit le jour : « … je préviens Claire et Antoine, pour « Point commercial de la semaine », aujourd’hui vendredi 11 décembre à 9h30. Voici le message : » ;
+  - après « Oui, envoie », une ligne par personne (« • Claire Morel : ton message est dans sa messagerie TimeCool. »), puis « Pour corriger, écris-leur dans la messagerie TimeCool : un message envoyé ne se retire pas. ».
+- Dans la démonstration ouverte, rien ne change : la vidéo 2 validée prévient Emma et le restaurant (« C’est noté, nous gardons votre table. »), et la carte dit l'heure sans le jour.
+- Accusé de lecture : il n'en existe pas qui revienne à l'expéditeur. « Non lu » n'existe que sur l'appareil qui reçoit. Rien n'est codé.
+- Vérifié :
+  - verif-retard197 : 10 vérifications dans Chrome, le cas exact de l'atelier (exemples gardés, 3h30), 9 rouges sur la page d'avant. Elle est dans verifier.sh après verif-prenoms195 ;
+  - 2 phrases dans phrases-charles : 14 essais, la démonstration inchangée ;
+  - les 1229 réponses des 209 phrases d'avant sont identiques avant et après. API non touchée.
+- Non vérifié : un vrai téléphone ; un rendez-vous d'un autre jour (un retard ne s'annonce que pour aujourd'hui, règle de la mission 45, inchangée).
+- Suites mises à jour pour le nouveau texte demandé (hors de la démonstration : le jour dans la carte, le bilan nom par nom) : verif-phrases-boutons, verif-retard130, verif-demo-pro131b, verif-onglets-charly, verif-imprevu. Rien d'autre n'y change.

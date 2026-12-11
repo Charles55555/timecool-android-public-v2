@@ -298,3 +298,8 @@ Rendez-vous chez le dentiste la semaine prochaine |  | texte:^Quel jour exacteme
 # (Le cas exact de l'atelier, avec les exemples de la démonstration gardés à côté des vrais contacts, est dans verif-prenoms195.)
 La semaine prochaine, avec Alice, Chloé et Kevin, pour le lancement du nouveau projet. | Aide-moi à créer une réunion. | texte:Je n’ai pas trouvé Kevin dans tes contacts && texte:Par téléphone, en personne ou en visio && sans:Quel jour
 Réunion avec Alice, Chloé, Virginie et Kevin. |  | texte:Je n’ai pas trouvé Kevin dans tes contacts && texte:Par téléphone, en personne ou en visio
+
+# --- Mission 197 (chef, 11/12) : « mon prochain rendez-vous » en retard. Ce banc joue dans la démonstration ouverte : le texte validé ne change pas
+#     (l'heure, sans le jour). Le cas de l'atelier (exemples gardés à côté d'un vrai rendez-vous, café d'exemple à 4h00) est dans verif-retard197. ---
+Préviens mon prochain rendez-vous que j’aurai 15 minutes de retard. |  | texte:Ok, tu es en retard de 15 minutes : je préviens Paul, pour « Café avec Paul Virtuel » à \d+h\d\d\. Voici le message : && sans:aujourd’hui && sans:Marguerite
+Préviens mon prochain rendez-vous que j’aurai 15 minutes de retard. | Préviens que je vais être en retard. | texte:je préviens Paul, pour « Café avec Paul Virtuel » && sans:Marguerite

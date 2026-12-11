@@ -1,4 +1,5 @@
 // Les quatre onglets de Charly, et « Prévenir d'un retard ».
+// Mission 197 (chef, 11/12) : la carte du retard redit le jour ; le bilan dit chaque personne, puis comment corriger.
 //
 // Charles, 04/10 : retirer Calculer trajet et Réserver ; garder Créer
 // mon agenda, Créer un nouveau rdv, Gérer un imprévu, et ajouter
@@ -132,7 +133,7 @@ const prevenance = async (t) => ctx.tcGererPrevenance(t, ctx.tcDetecterPrevenanc
   // Retouche de Charles (15/11) : trois lignes : qui je préviens, le message des Paramètres (avec l heure d arrivée), « Je lui envoie ? ».
   // Mission 175 : la première ligne reprend la demande : « Ok, tu es en retard de 20 minutes : je préviens Marc, pour « Dentiste » à 11h00. Voici le message : »
   const heureRdv175 = (min, arrivee) => { const t = Number(arrivee.split('h')[0]) * 60 + Number(arrivee.split('h')[1]) - min; return Math.floor(t / 60) + 'h' + String(t % 60).padStart(2, '0'); };
-  const carteRetard = (min, titreRdv, arrivee, prenom) => 'Ok, tu es en retard de ' + min + ' minutes : je préviens ' + prenom + ', pour « ' + titreRdv + ' » à ' + heureRdv175(min, arrivee) + '. Voici le message :\n« Bonjour ' + prenom + ', je te préviens que j\'aurai environ ' + min + ' minutes de retard. Merci de ta patience ! Je serai là vers ' + arrivee + '. »\nJe lui envoie ?';
+  const carteRetard = (min, titreRdv, arrivee, prenom) => 'Ok, tu es en retard de ' + min + ' minutes : je préviens ' + prenom + ', pour « ' + titreRdv + ' », aujourd’hui jeudi 15 octobre à ' + heureRdv175(min, arrivee) + '. Voici le message :\n« Bonjour ' + prenom + ', je te préviens que j\'aurai environ ' + min + ' minutes de retard. Merci de ta patience ! Je serai là vers ' + arrivee + '. »\nJe lui envoie ?';
   const fige = () => JSON.stringify(ctx.events.map((x) => x.id + ':' + x.startH + 'h' + x.startM));
   const AGENDA_FIGE = '["a:8h0","v:0h0","b:11h0","p:14h0","c:15h0","k:17h30","d:10h0"]';
 
@@ -147,7 +148,7 @@ const prevenance = async (t) => ctx.tcGererPrevenance(t, ctx.tcDetecterPrevenanc
   await taper('oui');
   verifie('« oui » : rien ne bouge dans l agenda, rien n est sauvegardé', fige() === AGENDA_FIGE && trace.saves === 0, fige());
   verifie('Marc (TimeCool) reçoit le message du retard : 20 minutes, « Je serai là vers 11h20 »', trace.envois.length === 1 && trace.envois[0][0] === 'Marc Dupont' && /environ 20 minutes de retard/.test(trace.envois[0][1]) && /Je serai là vers 11h20\.$/.test(trace.envois[0][1]), JSON.stringify(trace.envois));
-  verifie('« C’est fait. », la ligne du retard, Marc prévenu, aucun « Déplacé », questionnaire fini', /^C’est fait\.\n• Retard d’environ 20 minutes pour « Dentiste » \([^)]*\)\. Arrivée vers 11h20\.\n• Prévenu par la messagerie TimeCool : Marc Dupont$/.test(dc()) && !/Déplacé/.test(dc()) && enCours() === null, dc());
+  verifie('« C’est fait. », la ligne du retard, Marc prévenu, aucun « Déplacé », questionnaire fini', /^C’est fait\.\n• Retard d’environ 20 minutes pour « Dentiste » \([^)]*\)\. Arrivée vers 11h20\.\n• Marc Dupont : ton message est dans sa messagerie TimeCool\.\nPour corriger, écris-lui dans la messagerie TimeCool : un message envoyé ne se retire pas\.$/.test(dc()) && !/Déplacé/.test(dc()) && enCours() === null, dc());
 
   reinit();
   await ctx.tcPrevenirRetard('Je vais être en retard');
@@ -188,7 +189,7 @@ const prevenance = async (t) => ctx.tcGererPrevenance(t, ctx.tcDetecterPrevenanc
   await ctx.tcPrevenirRetard('Je vais être en retard');
   verifie('plus rien aujourd’hui mais un rendez-vous demain : « Tu n’as plus de rendez-vous aujourd’hui… », le contact de demain n est pas prévenu, rien ne part', dc() === 'Tu n’as plus de rendez-vous aujourd’hui, je n’ai personne à prévenir.' && enCours() === null && trace.envois.length === 0, dc());
   await prevenance('je suis en retard pour la banque'); await taper('10');
-  verifie('mais un rendez-vous visé par la phrase garde son jour : « Banque » demain, arrivée vers 10h10', enCours() && enCours().reponses._retardRdv.id === 'd' && /^Ok, tu es en retard de 10 minutes : je préviens Marc, pour « Banque » à 10h00\. Voici le message :\n« .*10 minutes de retard.* Je serai là vers 10h10\. »/.test(carte()._questionnaire.question), textes());
+  verifie('mais un rendez-vous visé par la phrase garde son jour : « Banque » demain, arrivée vers 10h10', enCours() && enCours().reponses._retardRdv.id === 'd' && /^Ok, tu es en retard de 10 minutes : je préviens Marc, pour « Banque », \S+ \d+ \S+ à 10h00\. Voici le message :\n« .*10 minutes de retard.* Je serai là vers 10h10\. »/.test(carte()._questionnaire.question), textes());
 
   titre('5. Les phrases tapées suivent le même parcours, avec ce qu elles disent déjà');
   reinit();

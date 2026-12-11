@@ -1,4 +1,5 @@
 // « Gérer un imprévu » (mission 44, chef, 15/10, validée par Charles) : le bouton passe sur le moteur de questionnaire de
+// Mission 197 (chef, 11/12) : la carte du retard redit le jour ; le bilan dit chaque personne, puis comment corriger.
 // la mission 43. Quoi (retard / partir plus tôt / rendez-vous qui s ajoute / je ne peux pas venir) → ça touche quoi
 // (prochain / reste de la journée / un rendez-vous précis) → la solution du cas (prévenir avec la nouvelle heure ;
 // décaler ou supprimer ; faire de la place) avec créneaux proposés → qui prévient → récap « Oui, vas-y » → « C’est fait. »
@@ -108,7 +109,7 @@ const memoire = () => vm.runInContext('_tcMarcheArriere', ctx);
   await taper('oui');
   verifie('le message « Je serai en retard » des Paramètres, avec les minutes et la nouvelle heure, part par la messagerie TimeCool', trace.envois.length === 1 && trace.envois[0][0] === 'Marc Dupont' && /environ 15 minutes de retard/.test(trace.envois[0][1]) && /Je serai là vers 11h15\.$/.test(trace.envois[0][1]) && !/désolé/.test(trace.envois[0][1]), JSON.stringify(trace.envois));
   verifie('l agenda ne bouge pas (le rendez-vous reste à 11h), pas de marche arrière à proposer', ctx.events.find((e) => e.id === 'b').startH === 11 && trace.saves === 0 && memoire() === null && !/remets/.test(dc()));
-  verifie('« C’est fait. » puis le bilan : le retard annoncé, Marc prévenu', /^C’est fait\.\n• Retard d’environ 15 minutes pour « Dentiste » \(/.test(dc()) && /\)\. Arrivée vers 11h15\./.test(dc()) && /• Prévenu par la messagerie TimeCool : Marc Dupont/.test(dc()) && enCours() === null, dc());
+  verifie('« C’est fait. » puis le bilan : le retard annoncé, Marc prévenu', /^C’est fait\.\n• Retard d’environ 15 minutes pour « Dentiste » \(/.test(dc()) && /\)\. Arrivée vers 11h15\./.test(dc()) && /• Marc Dupont : ton message est dans sa messagerie TimeCool\./.test(dc()) && enCours() === null, dc());
   reinit();
   await ctx.tcDemarrerImprevu('j’ai un imprévu, je suis en retard');
   verifie('« je suis en retard » dans la phrase : la première question est sautée', carte()._questionnaire.etape === 'quand' && enCours().reponses.quoi === 'retard');
