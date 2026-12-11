@@ -319,6 +319,8 @@ lancer verif-trajet188 "$PAGE"
 lancer verif-heure-apres-midi189 "$PAGE"
 # Mission 194 (chef, 11/12) : la réunion à plusieurs (réponse à « Aide-moi à créer une réunion. », la semaine prochaine, l heure dite, le sujet en titre).
 lancer verif-reunion194 "$PAGE" "$API"
+# Mission 195 (chef, 11/12) : un prénom dit n est jamais abandonné (exemples de la démonstration, « Quel contact « Julien » ? », introuvables dits).
+lancer verif-prenoms195 "$PAGE"
 lancer verif-langue-contact   "$PAGE"
 lancer verif-noms-langues     "$PAGE"
 lancer verif-original         "$PAGE"

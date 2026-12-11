@@ -19243,6 +19243,7 @@ function renderChatMessage(m) {
   if (m && m._questionType) return tcRendreQuestionType(m);
   if (m && m._questionnaire) return tcRendreQuestionnaire(m);
   if (m && m._envois) return tcRendreBilanQuestionnaire(m);
+  if (m && m._prenom195 && typeof tcRendrePrenom195 === 'function') return tcRendrePrenom195(m);   // mission 195
   if (m && m._reponseCreneau) return tcRendreReponseCreneau(m);
   if (m && m._boutonsEnvoi) return tcRendreBoutonsEnvoi(m);
   if (m && m._demande122) return tcRendreDemande122(m);   // mission 122
@@ -20854,7 +20855,7 @@ function tcQuestionDate154bis(texte, now) {
     const d = tcDateDemandee(brut, now);
     // Mission 194 : une réunion avec au moins deux contacts TimeCool « la semaine prochaine » : Charly cherche les créneaux communs.
     let _groupe194 = false;
-    try { _groupe194 = typeof tcComptesCitesDansTexte === 'function' && tcComptesCitesDansTexte(brut).length >= 2; } catch (e) { _groupe194 = false; }
+    try { _groupe194 = typeof tcComptesCitesDansTexte === 'function' && (typeof tcNbCites195 === 'function' ? tcNbCites195(brut) : tcComptesCitesDansTexte(brut).length) >= 2; } catch (e) { _groupe194 = false; }
     if (!(d && d.date) && creation && !_groupe194) {
       let lundi = new Date(jour0); do { lundi.setDate(lundi.getDate() + 1); } while (lundi.getDay() !== 1);
       return rep(m, 'Quel jour exactement ? Par exemple : ' + enLettres(lundi) + '.');
@@ -24301,6 +24302,8 @@ async function charlySendMessage() {
       return;
     }
   }
+  // Mission 195 : la réponse tapée à « Quel contact « Julien » ? » (« Roche », « le deuxième ») ; autre chose : la question tombe.
+  if (typeof tcRepondrePrenomTape195 === 'function' && await tcRepondrePrenomTape195(text)) return;
   // Mission 194 : la réponse à « Aide-moi à créer une réunion. » qui cite au moins deux contacts TimeCool prend le rendez-vous à
   // plusieurs, même sans le mot « réunion » (« La semaine prochaine, avec Claire, Antoine et Marc »), avant tout autre chemin.
   if (typeof tcApresAideReunion194 === 'function' && tcApresAideReunion194()) {
@@ -42240,16 +42243,172 @@ function tcPrenomEcritAvecMajuscule175(texte, mot) {
  * Les contacts cités dans la phrase qui ont un compte TimeCool : par leur
  * nom complet, ou par leur seul prénom quand il est unique parmi eux.
  */
+/* ── Mission 195 (chef, 11/12, tournage arrêté) : un prénom dit n'est jamais abandonné en silence ────────────────────────────
+   Cause : avec les exemples de la démonstration gardés sur l'appareil, « Julien Roux » et « Marc Dubois » (fiches d'exemple, avec
+   un faux compte DEMO-V-…) portaient le même prénom que les vrais Julien et Marc. tcComptesCitesDansTexte ne retenait un prénom
+   seul que s'il désignait une seule fiche : les deux disparaissaient sans un mot, et les créneaux étaient cherchés sans eux.
+   Maintenant : un prénom compte par personne (deux fiches du même compte n'en font qu'une) ; la vraie fiche passe devant la
+   fiche d'exemple ; entre deux vrais contacts, Charly demande « Quel contact « Julien » ? » (noms et postes) avant de chercher ;
+   une fiche d'exemple à côté de vrais contacts est dite et laissée de côté ; un prénom introuvable est dit. */
+
+/** Les choix faits à « Quel contact « Julien » ? » (prénom → référence), le temps de la demande. */
+let _tcChoixPrenoms195 = null;
+
+/** Une fiche de la démonstration (exemple gardé) ? */
+function tcExemple195(c) {
+  try { return typeof tcEstExemple === 'function' && !!tcEstExemple(c); } catch (e) { return false; }
+}
+
+/** Les prénoms dits seuls qui désignent au moins deux vrais contacts TimeCool, sans choix fait : [{ cle, prenom, fiches }]. */
+function tcPrenomsAmbigus195(texte) {
+  const t = tcMotsDuTexte(texte);
+  const parPrenom = {};
+  (typeof contactsList !== 'undefined' && Array.isArray(contactsList) ? contactsList : []).forEach(function (c) {
+    if (!c || !c.referenceCompte || c.blocked || !String(c.name || '').trim() || tcExemple195(c)) return;
+    const p = tcMotsDuTexte(c.name).trim().split(' ')[0];
+    if (!p || !(p.length >= 4 || (p.length === 3 && typeof tcPrenomEcritAvecMajuscule175 === 'function' && tcPrenomEcritAvecMajuscule175(texte, p)))) return;
+    if (t.indexOf(' ' + p + ' ') < 0) return;
+    (parPrenom[p] = parPrenom[p] || {})[c.referenceCompte] = parPrenom[p][c.referenceCompte] || c;
+  });
+  const choix = (typeof _tcChoixPrenoms195 !== 'undefined' && _tcChoixPrenoms195) || {};
+  const out = [];
+  Object.keys(parPrenom).forEach(function (p) {
+    const fiches = Object.keys(parPrenom[p]).map(function (r) { return parPrenom[p][r]; });
+    if (fiches.length < 2 || choix[p]) return;
+    // Un nom entier dit (« Julien Roche ») : pas de doute.
+    if (fiches.some(function (c) { const m = tcMotsDuTexte(c.name).trim().split(' ').filter(Boolean); return m.length >= 2 && m.every(function (w) { return t.indexOf(' ' + w + ' ') > -1; }); })) return;
+    out.push({ cle: p, prenom: String(fiches[0].name).trim().split(/\s+/)[0], fiches: fiches });
+  });
+  return out;
+}
+
+/** Combien de personnes la phrase cite (contacts TimeCool retenus, et prénoms en attente de « Quel contact … ? »). */
+function tcNbCites195(texte) {
+  let n = 0;
+  try { n = tcComptesCitesDansTexte(texte).length; } catch (e) { n = 0; }
+  try { n += tcPrenomsAmbigus195(texte).length; } catch (e) {}
+  return n;
+}
+
+/** Les noms de la liste « avec … » qu'aucune fiche ne porte (« Kevin ») : à dire, jamais oubliés. */
+function tcNomsIntrouvables195(texte) {
+  const brut = String(texte || '');
+  const i = brut.search(/\bavec\s/i);
+  if (i < 0) return [];
+  let s = brut.slice(i).replace(/^avec\s+/i, '');
+  const coupe = s.search(/\s*(?:[.;:!?()]|\bpour\b|\bcette semaine\b|\bla semaine\b|\bsemaine prochaine\b|\bdemain\b|\baujourd|\b(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\b|\bà\s*\d|\ben visio\b|\ben personne\b|\bpar t[ée]l[ée]phone\b|\bpendant\b)/i);
+  if (coupe >= 0) s = s.slice(0, coupe);
+  const noms = (typeof contactsList !== 'undefined' && Array.isArray(contactsList) ? contactsList : []).filter(function (c) { return c && String(c.name || '').trim(); })
+    .map(function (c) { return ' ' + tcMotsDuTexte(c.name).trim() + ' '; });
+  const porte = function (w) { return noms.some(function (n) { return w.every(function (m) { return n.indexOf(' ' + m + ' ') > -1; }); }); };
+  const maj = function (x) { return x.split(/\s+/).map(function (m) { return m.charAt(0).toUpperCase() + m.slice(1); }).join(' '); };
+  const out = [];
+  s.split(/\s*,\s*|\s+et\s+/).map(function (x) { return x.trim(); }).filter(Boolean).forEach(function (x) {
+    if (!/^[\p{L}'’-]+(?:\s+[\p{L}'’-]+){0,3}$/u.test(x)) return;
+    const w = tcMotsDuTexte(x).trim().split(' ').filter(Boolean);
+    if (!w.length || porte(w)) return;
+    // Une équipe, « mon assistante », « l’équipe … », « moi » : pas un nom de contact.
+    if (/^(l|le|la|les|un|une|des|mon|ma|mes|ton|ta|tes|son|sa|ses|notre|nos|votre|vos|leur|leurs|equipe|moi|toi|lui|elle|eux|nous|vous)$/.test(w[0])) return;
+    if (typeof TC_FICHE_PAS_UN_NOM !== 'undefined' && TC_FICHE_PAS_UN_NOM.test(' ' + w.join(' ') + ' ')) return;
+    try { if (typeof tcEquipeCiteeDansTexte === 'function' && tcEquipeCiteeDansTexte(x)) return; } catch (e) {}
+    // Des prénoms collés sans virgule (« Alice Chloé Kevin ») : seuls les mots qu'aucune fiche ne porte, regroupés.
+    let cur = [];
+    x.split(/\s+/).forEach(function (m) {
+      const mw = tcMotsDuTexte(m).trim().split(' ').filter(Boolean);
+      if (mw.length && noms.some(function (n) { return mw.every(function (y) { return n.indexOf(' ' + y + ' ') > -1; }); })) { if (cur.length) { out.push(maj(cur.join(' '))); cur = []; } }
+      else cur.push(m);
+    });
+    if (cur.length) out.push(maj(cur.join(' ')));
+  });
+  return out;
+}
+
+/** « Quel contact « Julien » ? » : un bouton par vrai contact, avec son nom et son poste. */
+function tcDemanderPrenom195(texte, amb) {
+  charlyIA.history.push({ role: 'assistant', nature: 'question', content: 'Quel contact « ' + amb.prenom + ' » ?', _prenom195: {
+    id: 'p' + Date.now(), cle: amb.cle, prenom: amb.prenom, texte: texte, etat: 'choix',
+    choix: amb.fiches.map(function (c) { return { ref: c.referenceCompte, nom: String(c.name).trim(), poste: [c.metier, c.entreprise].map(function (x) { return String(x || '').trim(); }).filter(Boolean).join(' · ') }; })
+  } });
+  renderCharlyChat();
+}
+
+function tcRendrePrenom195(m) {
+  const q = m._prenom195;
+  const b = q.choix.map(function (c, i) {
+    return '<button ' + (q.etat === 'choix' ? '' : 'disabled ') + 'onclick="tcChoisirPrenom195(\'' + q.id + '\',' + i + ')" '
+      + 'style="display:block; width:100%; text-align:left; margin-top:6px; padding:10px 12px; background:' + (q.choisi === i ? '#1a73e8; color:#fff;' : '#e8f0fe; color:#1a3d6e;')
+      + ' border:1.5px solid #c6dafc; border-radius:10px; font-size:13.5px; font-weight:600; cursor:pointer;">' + (q.choisi === i ? '✓ ' : '') + escapeHTMLSafe(c.nom)
+      + (c.poste ? '<div style="font-weight:400; font-size:11.5px; margin-top:2px;">' + escapeHTMLSafe(c.poste) + '</div>' : '') + '</button>';
+  }).join('');
+  return tcBulleCharly(escapeHTMLSafe(m.content) + '<div style="margin-top:4px;">' + b + '</div>');
+}
+
+/** Un contact touché (ou tapé) : la demande reprend avec lui ; un autre doute : la question suivante. */
+async function tcChoisirPrenom195(id, i, tape) {
+  const m = charlyIA.history.find(function (x) { return x && x._prenom195 && x._prenom195.id === id; });
+  if (!m || m._prenom195.etat !== 'choix') return;
+  const q = m._prenom195, c = q.choix[i];
+  if (!c) return;
+  q.etat = 'fait'; q.choisi = i;
+  // Règle d'or 1 : le bouton touché se rappelle.
+  if (!tape) charlyIA.history.push({ role: 'user', content: tcBulleTapee(c.nom), _corrige: c.nom });
+  _tcChoixPrenoms195 = Object.assign({}, _tcChoixPrenoms195 || {});
+  _tcChoixPrenoms195[q.cle] = c.ref;
+  renderCharlyChat();
+  const autre = tcPrenomsAmbigus195(q.texte);
+  if (autre.length) { tcDemanderPrenom195(q.texte, autre[0]); return; }
+  try {
+    // (La phrase avait déjà pris le chemin à plusieurs : même sans contexte retrouvé, elle le garde.)
+    let intention = tcDetecterRdvGroupe(q.texte);
+    if (!intention) { const cs = tcComptesCitesDansTexte(q.texte); if (cs.length) intention = { contacts: cs, duree: 1 }; }
+    if (intention) await tcGererRdvGroupe(q.texte, intention, true);
+  } finally { _tcChoixPrenoms195 = null; }
+}
+
+/** La réponse tapée à « Quel contact « Julien » ? » : « Roche », « le deuxième », « 2 », « marketing ». Autre chose : la question tombe. */
+async function tcRepondrePrenomTape195(text) {
+  const h = (typeof charlyIA !== 'undefined' && Array.isArray(charlyIA.history)) ? charlyIA.history : [];
+  const m = h.slice().reverse().find(function (x) { return x && x.role !== 'user'; });
+  if (!m || !m._prenom195 || m._prenom195.etat !== 'choix') return false;
+  const q = m._prenom195;
+  const t = tcMotsDuTexte(text);
+  const n = q.choix.length;
+  const rangs = [[/ (1|un|le premier|la premiere|premier|premiere) /, 0], [/ (2|deux|le deuxieme|la deuxieme|deuxieme|le second|la seconde|second|seconde) /, 1], [/ (3|trois|le troisieme|la troisieme|troisieme) /, 2], [/ (le dernier|la derniere|dernier|derniere) /, n - 1]];
+  let i = -1;
+  rangs.forEach(function (r) { if (i < 0 && r[1] < n && r[0].test(t) && t.trim().split(' ').length <= 3) i = r[1]; });
+  if (i < 0) {
+    const trouves = q.choix.map(function (c, k) {
+      const mots = tcMotsDuTexte(c.nom + ' ' + c.poste).trim().split(' ').filter(function (w) { return w.length >= 3 && w !== tcMotsDuTexte(q.prenom).trim(); });
+      return mots.some(function (w) { return t.indexOf(' ' + w + ' ') > -1; }) ? k : -1;
+    }).filter(function (k) { return k > -1; });
+    if (trouves.length === 1 && t.trim().split(' ').length <= 5) i = trouves[0];
+  }
+  if (i < 0) { q.etat = 'abandon'; renderCharlyChat(); return false; }
+  tcPousserMessageUtilisateur(text);
+  await tcChoisirPrenom195(q.id, i, true);
+  return true;
+}
+
 function tcComptesCitesDansTexte(texte) {
   const t = tcMotsDuTexte(texte);
   const avecCompte = (Array.isArray(contactsList) ? contactsList : []).filter(function (c) {
     return c && c.referenceCompte && !c.blocked && String(c.name || '').trim();
   });
-  const prenoms = {};
+  // Mission 195 : un prénom compte par personne (référence), et à part sans les fiches d'exemple.
+  const prenoms = {}, reels = {};
   avecCompte.forEach(function (c) {
     const p = tcMotsDuTexte(c.name).trim().split(' ')[0];
-    prenoms[p] = (prenoms[p] || 0) + 1;
+    (prenoms[p] = prenoms[p] || {})[c.referenceCompte] = true;
+    if (!(typeof tcExemple195 === 'function' && tcExemple195(c))) (reels[p] = reels[p] || {})[c.referenceCompte] = true;
   });
+  const nbRefs = function (o, p) { return o[p] ? Object.keys(o[p]).length : 0; };
+  const choix195 = (typeof _tcChoixPrenoms195 !== 'undefined' && _tcChoixPrenoms195) || {};
+  // Le prénom seul désigne-t-il cette personne ? Seule à le porter ; ou seule vraie fiche à côté d'exemples ; ou choisie.
+  const seulePourCePrenom = function (c, p) {
+    if (choix195[p]) return choix195[p] === c.referenceCompte;
+    const exemple = typeof tcExemple195 === 'function' && tcExemple195(c);
+    return nbRefs(prenoms, p) === 1 || (!exemple && nbRefs(reels, p) === 1);
+  };
   const trouves = [], vus = {};
   avecCompte.forEach(function (c) {
     if (vus[c.referenceCompte]) return;
@@ -42257,7 +42416,7 @@ function tcComptesCitesDansTexte(texte) {
     const nomComplet = mots.length >= 2 && mots.every(function (w) { return t.indexOf(' ' + w + ' ') > -1; })
       && !(typeof tcCouvertParAutres181 === 'function' && tcCouvertParAutres181(texte, c));   // mission 181
     // Mission 175 (règle d'or 6) : un prénom de trois lettres compte s'il est écrit avec sa majuscule (« Emma, Léa et Inès »).
-    const prenomSeul = (mots[0].length >= 4 || (mots[0].length === 3 && tcPrenomEcritAvecMajuscule175(texte, mots[0]))) && prenoms[mots[0]] === 1 && t.indexOf(' ' + mots[0] + ' ') > -1;
+    const prenomSeul = (mots[0].length >= 4 || (mots[0].length === 3 && tcPrenomEcritAvecMajuscule175(texte, mots[0]))) && seulePourCePrenom(c, mots[0]) && t.indexOf(' ' + mots[0] + ' ') > -1;
     // Mission 131 : « mon assistante », « mon prothésiste » : un mot du nom (pas le prénom) dit juste après « mon / ma / notre ».
     // Examen 131 : seulement un rôle écrit entre parenthèses dans le nom (« Sophie Virtuelle (assistante) »), jamais un nom de famille.
     const _par = String(c.name || '').match(/\(([^)]+)\)/);
@@ -42319,7 +42478,7 @@ function tcSansMotReunion194(texte) {
   if (/\?/.test(brut)) return false;
   if (/ (message|messages|sms|mail|mails|email|ecris|ecrire|envoie|envoyer|appelle|appeler|dis a|dis lui|previens|prevenir|annule|annuler|supprime|supprimer|tache|taches|rappelle|rappeler|rappel|anniversaire|cadeau|numero|adresse|fiche|contact|contacts|bloque|bloquer) /.test(t)) return false;
   if (!tcApresAideReunion194() && !(/ avec /.test(t) && tcMomentDansTexte194(brut))) return false;
-  try { return tcComptesCitesDansTexte(brut).length >= 2; } catch (e) { return false; }
+  try { return (typeof tcNbCites195 === 'function' ? tcNbCites195(brut) : tcComptesCitesDansTexte(brut).length) >= 2; } catch (e) { return false; }
 }
 
 /** L'heure dite (et son jour : celui de la phrase, sinon aujourd'hui ou demain si l'heure est passée) : { date, h, m }, ou null. */
@@ -42450,7 +42609,9 @@ function tcDetecterRdvGroupe(texte) {
   // (« cherche mon rdv avec Hugo », « trouve le rendez-vous avec Gaëlle de la semaine dernière » : une consultation de l'agenda, jamais une prise de rendez-vous ; chef.)
   const unSeulOk = contacts.length === 1 && /\b(prends?|prendre|trouve|trouver|trouvons|cherche|chercher|propose|proposer|fixe|fixer|cale|caler|organise|organiser)\b/.test(t) && !/\?/.test(String(texte || '')) && !tcHeureDansTexte(t) && !/\b(annul|supprim|deplac|decal)/.test(t)
     && !/\b(mon|mes|le|la|les|notre|nos|ce|cet|cette) (rdv|rendez-?vous|creneau|moment|point|reunion)\b/.test(t) && !/\b(derniere?|passee?|hier|precedente?)\b/.test(t) && !/\bou (est|sont)\b/.test(t);
-  if (contacts.length < 2 && !unSeulOk && !(typeof tcEquipeCiteeDansTexte === 'function' && tcEquipeCiteeDansTexte(texte))) return null;   // mission 172
+  // Mission 195 : un prénom en doute (deux vrais contacts) compte : « Quel contact « Julien » ? » viendra avant la recherche.
+  const _amb195 = typeof tcPrenomsAmbigus195 === 'function' ? tcPrenomsAmbigus195(texte).length : 0;
+  if (contacts.length + _amb195 < 2 && !unSeulOk && !(typeof tcEquipeCiteeDansTexte === 'function' && tcEquipeCiteeDansTexte(texte))) return null;   // mission 172
   let duree = 1;
   const chiffre = t.match(/(?:pendant|duree(?: de)?)\s*(\d)\s*(?:h|heures?)\b/) || t.match(/\bde\s*(\d)\s*heures?\b/);
   if (chiffre) duree = parseInt(chiffre[1], 10);
@@ -42507,8 +42668,23 @@ function tcMotifEstUnMoment111(motif) {
   return false;
 }
 
-async function tcGererRdvGroupe(texte, intention) {
-  tcPousserMessageUtilisateur(texte);
+async function tcGererRdvGroupe(texte, intention, suite195) {
+  // Mission 195 : reprise après « Quel contact « Julien » ? » : la bulle de la phrase est déjà là.
+  if (!suite195) tcPousserMessageUtilisateur(texte);
+  if (typeof tcPrenomsAmbigus195 === 'function') {
+    const _a195 = tcPrenomsAmbigus195(texte);
+    if (_a195.length) { tcDemanderPrenom195(texte, _a195[0]); return; }
+    // Une fiche d'exemple à côté de vrais contacts ne reçoit rien : dite, puis laissée de côté. Un nom introuvable est dit.
+    const _ex195 = (intention.contacts || []).filter(tcExemple195), _vrais195 = (intention.contacts || []).filter(function (c) { return !tcExemple195(c); });
+    const _liste195 = function (l) { return l.length <= 1 ? l.join('') : l.slice(0, -1).join(', ') + ' et ' + l[l.length - 1]; };
+    if (_ex195.length && _vrais195.length) {
+      intention = Object.assign({}, intention, { contacts: _vrais195 });
+      const _n = _ex195.map(function (c) { return String(c.name).trim(); });
+      charlyIA.history.push({ role: 'assistant', content: _liste195(_n) + (_n.length > 1 ? ' sont des fiches d’exemple : rien ne leur est envoyé.' : ' est une fiche d’exemple : rien ne lui est envoyé.') + ' Je cherche avec les autres.' });
+    }
+    const _intr195 = tcNomsIntrouvables195(texte);
+    if (_intr195.length) charlyIA.history.push({ role: 'assistant', content: 'Je n’ai pas trouvé ' + _liste195(_intr195) + ' dans tes contacts.' });
+  }
   // Groupe 5 (chef, 18/11) : les contacts cités qui n’ont pas TimeCool : Charly prépare leur invitation (avant, ils disparaissaient).
   let _dejaPris = false;
   {

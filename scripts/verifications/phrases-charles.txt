@@ -293,3 +293,8 @@ Réunion avec Alice, Chloé et Virginie. |  | texte:Par téléphone, en personne
 Mardi prochain à 10 heures, une réunion de lancement du nouveau projet avec Alice, Chloé et Virginie. |  | texte:Par téléphone, en personne ou en visio && sans:Quel jour
 # (Ce qui ne change pas : un seul rendez-vous « la semaine prochaine » demande toujours le jour.)
 Rendez-vous chez le dentiste la semaine prochaine |  | texte:^Quel jour exactement \?
+
+# --- Mission 195 (chef, 11/12, tournage arrêté) : un prénom dit n'est jamais abandonné en silence ---
+# (Le cas exact de l'atelier, avec les exemples de la démonstration gardés à côté des vrais contacts, est dans verif-prenoms195.)
+La semaine prochaine, avec Alice, Chloé et Kevin, pour le lancement du nouveau projet. | Aide-moi à créer une réunion. | texte:Je n’ai pas trouvé Kevin dans tes contacts && texte:Par téléphone, en personne ou en visio && sans:Quel jour
+Réunion avec Alice, Chloé, Virginie et Kevin. |  | texte:Je n’ai pas trouvé Kevin dans tes contacts && texte:Par téléphone, en personne ou en visio
