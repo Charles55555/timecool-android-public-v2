@@ -5044,3 +5044,27 @@ Charles, 06/12 : pour présenter TimeCool aux entreprises, un dirigeant doit pou
   - les 1229 réponses des 209 phrases d'avant sont identiques avant et après. API non touchée.
 - Non vérifié : un vrai téléphone ; un rendez-vous d'un autre jour (un retard ne s'annonce que pour aujourd'hui, règle de la mission 45, inchangée).
 - Suites mises à jour pour le nouveau texte demandé (hors de la démonstration : le jour dans la carte, le bilan nom par nom) : verif-phrases-boutons, verif-retard130, verif-demo-pro131b, verif-onglets-charly, verif-imprevu. Rien d'autre n'y change.
+
+## 11/12/2026 (soir) — Mission 198 : « Photo → rendez-vous » : le titre lu, l'adresse recopiée, le doublon, la date passée
+
+Capture de Charles (compte d'essai, vendredi 11/12 vers 23h) : la capture de son agenda TimeCool, fenêtre du détartrage de 14h30
+ouverte. Charly a proposé « Rendez-vous » (titre perdu), avec une adresse où deux villes étaient fondues en une, sans dire que 14h30
+était passé ; « Valider » a parlé de « conflit » avec le même rendez-vous, et « Ajouter quand même » l'a dupliqué.
+- Causes : la consigne de lecture demandait « un titre court » (Haiku rendait « Rendez-vous ») ; l'adresse lue était prise telle
+  quelle, sans regarder les rendez-vous et contacts existants ; la date passée n'était regardée qu'au jour près (« aujourd'hui à
+  14h30 » à 23h passait) ; le doublon n'était reconnu qu'à l'identique (même titre exact).
+- Le titre lu = l'objet et le professionnel (consigne changée) ; un mot vague ne compte pas : « Je lis un rendez-vous …, mais pas son
+  titre. Quel titre je mets ? (ex. : Dentiste) ».
+- L'adresse : recopiée sans rien corriger ; si elle correspond (mots en commun ; deux numéros de rue différents exigent bien plus) à
+  celle d'un contact ou d'un rendez-vous, c'est celle-là ; un doute (lieu_doute) est dit dans la phrase de la date.
+- Date ou heure passée (à la minute) : « Vendredi 11 décembre à 14h30, c'est déjà passé. », « Le garder quand même, comme souvenir » /
+  « Changer la date » ; sans réponse, rien n'est créé. Pour toute carte validée (photo ou phrase). Règles déjà là, gardées : la
+  phrase disait déjà « … c'est déjà passé. Je te propose … » (campagne 4) ; le formulaire « Créer un nouveau rdv » refuse tout moment
+  passé. « hier à 10h » demandait « Pour quel jour ? » : il dit maintenant que c'est passé. Gardé comme souvenir : à sa vraie date.
+- Le même rendez-vous déjà là (même jour, mêmes heures, même objet ou même lieu) : « Tu as déjà ce rendez-vous dans ton agenda : « … »,
+  vendredi 11 décembre à 14h30. Je n'ajoute rien. » + « Voir dans mon agenda » ; un lieu différent : « Je mets à jour ton
+  rendez-vous ? ». Le vrai conflit garde son bandeau. Ordre : d'abord « déjà passé », ensuite doublon ou conflit.
+- « ✓ Ajouté à ton agenda » ne venait déjà qu'après l'ajout réel (vérifié) ; « Ajouter quand même » touché deux fois n'ajoute plus
+  qu'une fois.
+- Suites : verif-photo198 (23, au vendredi 11/12 23h), verif-lecture163 (date passée), batterie de dates (aujourd'hui et hier à
+  une heure passée). API non touchée.

@@ -86,6 +86,8 @@ const PARCOURS = [];
   });
 });
 CHARLES.forEach((c) => PARCOURS.push(Object.assign({}, c)));
+// Mission 198 (Charles, vendredi 11/12 vers 23h) : une heure déjà passée, aujourd'hui ou hier : Charly le dit et propose le prochain jour à la même heure.
+['aujourd’hui', 'hier'].forEach((e) => PARCOURS.push({ n: '2026-12-11', h: 23, mi: 0, e, phrase: 'Crée-moi un nouveau rendez-vous ' + e + ' de 14h à 16h pour jouer au foot', att: '2026-12-12', passe: true }));
 
 const js = `<script>window.addEventListener('load', function () { setTimeout(async function () {
   var attendre = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };

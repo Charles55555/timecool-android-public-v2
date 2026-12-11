@@ -19249,6 +19249,7 @@ function renderChatMessage(m) {
   if (m && m._demande122) return tcRendreDemande122(m);   // mission 122
   if (m && m._visio149 && typeof tcRendreVisio149 === 'function') return tcRendreVisio149(m);   // mission 149
   if (m && (m._carte163 || m._rdv163) && typeof tcRendreQuestion163 === 'function') return tcRendreQuestion163(m);   // mission 163
+  if (m && m._q198 && typeof tcRendre198 === 'function') return tcRendre198(m);   // mission 198
   if (m && m._m183 && typeof tcRendreMessage183 === 'function') return tcRendreMessage183(m);   // mission 183
   if (m && m._noms181 && typeof tcRendreNoms181 === 'function') return tcRendreNoms181(m);   // mission 181
   // Mission 120 : la réponse d'un contact (bulle verte), et les citations d'un message de Charly.
@@ -19405,7 +19406,7 @@ function renderChatMessage(m) {
                 </div>
               `;
             }).join('')}
-            ${m._ajoute176 ? '<div class="tc-ajoute176" style="margin-top:10px; font-size:12.5px; font-weight:600; color:var(--g-green);">✓ Ajouté à ton agenda</div>' : m._abandonne ? '<div class="tc-laissee163" style="margin-top:10px; font-size:12px; color:var(--text-sec);">⏸️ Proposition laissée de côté.</div>' : `<div style="margin-top:12px; display:flex; gap:6px; flex-wrap:wrap;">
+            ${m._deja198 ? '<div class="tc-deja198" style="margin-top:10px; font-size:12.5px; font-weight:600; color:var(--g-green);">✓ Déjà dans ton agenda</div>' : m._ajoute176 ? '<div class="tc-ajoute176" style="margin-top:10px; font-size:12.5px; font-weight:600; color:var(--g-green);">✓ Ajouté à ton agenda</div>' : m._abandonne ? '<div class="tc-laissee163" style="margin-top:10px; font-size:12px; color:var(--text-sec);">⏸️ Proposition laissée de côté.</div>' : `<div style="margin-top:12px; display:flex; gap:6px; flex-wrap:wrap;">
               <button onclick="validateAgendaProposal('${m.tempId || ''}')" style="flex:1; min-width:120px; padding:10px; background:var(--g-green); color:white; border:none; border-radius:10px; font-size:12px; font-weight:600; cursor:pointer;">✅ Valider mon agenda</button>
               <button onclick="charlyQuickReply('Modifie : ')" style="flex:1; min-width:80px; padding:10px; background:#fef7e0; color:#8a6500; border:1px solid #fbd784; border-radius:10px; font-size:12px; font-weight:600; cursor:pointer;">✏️ Modifier</button>
               <button onclick="tcRecommencer176('${m.tempId || ''}')" style="flex:1; min-width:80px; padding:10px; background:#f1f3f4; color:var(--text); border:1.5px solid var(--border); border-radius:10px; font-size:12px; font-weight:600; cursor:pointer;">↻ Recommencer</button>
@@ -19501,6 +19502,7 @@ function extractAgendaProposals(content) {
   // Fonction de sécurité : si Charly propose une date dans le passé (>30j), on corrige l'année
   function fixPastYear(dateStr) {
     if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return dateStr;
+    if (typeof _tcGardes198 !== 'undefined' && _tcGardes198 && _tcGardes198.has(content)) return dateStr;   // mission 198 : gardé comme souvenir, à sa vraie date
     const [y, mo, d] = dateStr.split('-').map(Number);
     // Si l'année est ancienne (avant l'année courante), on corrige
     if (y < currentYear) {
@@ -20242,6 +20244,7 @@ function tcQuestionJourManquant(reply, texte, precedents, now) {
   const t = tcSansAccents(texte);
   if (/\b(deplac|decal|repouss|report|avanc|boug|chang|modif|remplac|annul|supprim|efface|tous les jours|chaque jour)/.test(t)) return null;
   if (!tcHeureDansTexte(t)) return null;
+  if (/\bhier\b/.test(t)) return null;   // mission 198 : « hier » est un jour (passé) : le filtre suivant dit « c'est déjà passé »
   const aUnJour = function (x) { return !!tcDateDemandee(x, now) || tcJoursCites(x, now).length > 0; };
   if (aUnJour(texte)) return null;
   if (/ (semaine|week-?end|mois|vacances|prochain|prochaine|bientot|maintenant|tout de suite) /.test(' ' + t.replace(/[’']/g, ' ') + ' ')) return null;
@@ -20984,6 +20987,8 @@ function tcCorrigerPropositionsCharly(reply, texte, now) {
   let titre = m[7].trim();
   const reste = m[8] ? ' ' + m[8].trim() : '';
   if (demande && !m[2] && !tcPlusieursDatesOuRelatif(t) && tcISO(demande.date) !== date) date = tcISO(demande.date);
+  // Mission 198 : « hier », « avant-hier » : ce jour-là (passé), quoi que dise le modèle ; la suite dit « c'est déjà passé ».
+  else if (!demande && !m[2] && /\bhier\b/.test(t)) { const veille = new Date(ref); veille.setDate(veille.getDate() - (/avant[\s-]*hier/.test(t) ? 2 : 1)); date = tcISO(veille); }
   const titreDemande = tcTitreDepuisDemande(texte);
   if (titreDemande && /^(activit[ée]s?|rendez-?vous|rdv|[ée]v[ée]nement)?$/i.test(titre)) titre = titreDemande;
   const h = Number(m[3]), mi = Number(m[4]);
@@ -28506,9 +28511,9 @@ const TC_MODELE163 = 'claude-haiku-4-5';
 const TC_CONSIGNE163 = 'Lis ce document (carte de visite, convocation, carton de rendez-vous, ordonnance, ou autre chose). Réponds UNIQUEMENT par un objet JSON, '
   + 'sans habillage ni texte autour : {"type":"carte"|"rendez-vous"|"autre","prenom":"","nom":"le nom de famille","fonction":"","societe":"","telephone":"","email":"","adresse":"",'
   + '"designation":"le mot courant pour cette personne, au singulier et sans article : banquier, dentiste, médecin, avocat, notaire, kiné, coiffeur… ou vide",'
-  + '"titre":"pour un rendez-vous : un titre court (ex. Dentiste Dr Martin)","resume":"en une phrase, ce que montre le document",'
-  + '"rdv":{"date":"AAAA-MM-JJ ou vide","jour_ecrit":"le jour de la semaine tel qu\'il est écrit, ou vide","annee_ecrite":true,"heure":"HH:MM ou vide","lieu":""}}. '
-  + 'Recopie exactement ce qui est écrit ; laisse vide ce qui n\'y est pas ; n\'invente rien.';
+  + '"titre":"pour un rendez-vous : son objet et le nom du professionnel, tels qu\'ils sont écrits (ex. Détartrage — Dr Martin) ; vide si on ne les lit pas ; jamais un mot vague comme Rendez-vous","resume":"en une phrase, ce que montre le document",'
+  + '"rdv":{"date":"AAAA-MM-JJ ou vide","jour_ecrit":"le jour de la semaine tel qu\'il est écrit, ou vide","annee_ecrite":true,"heure":"HH:MM ou vide","lieu":"l\'adresse recopiée lettre par lettre, sans rien corriger ni compléter","lieu_doute":false}}. '
+  + 'Recopie exactement ce qui est écrit ; laisse vide ce qui n\'y est pas ; n\'invente rien. lieu_doute vaut true si une partie de l\'adresse est difficile à lire.';
 let _tcLecture163 = null;    // la question en attente (contact à créer, fiche à compléter, rendez-vous à caler, date à confirmer)
 let _tcPersonne163 = null;   // la personne qu'on vient de lire : { nom, contactId, adresse, quand }
 let _tcLien163 = null;       // la demande en cours pour cette personne : { nom, contactId, depuis } (la proposition est reliée à sa fiche)
@@ -28672,25 +28677,39 @@ function tcProposerRdv163(lu) {
   const doutes = [];
   if (!valide) doutes.push('date');
   if (valide && ecrit && JOURS.indexOf(ecrit) > -1 && ecrit !== vrai) doutes.push('jour');
-  if (valide && d < auj) doutes.push('passe');
+  // Mission 198 : une date passée n'est plus un doute de lecture : « … c'est déjà passé. » vient une fois la lecture confirmée.
   if (r.annee_ecrite === false) doutes.push('annee');
   if (!heure) doutes.push('heure');
-  const titre = lu.titre || ('Rendez-vous' + (lu.nomComplet ? ' ' + lu.nomComplet : ''));
+  // Mission 198 : le titre lu sur l'image (l'objet, le professionnel) ; jamais « Rendez-vous » inventé : illisible, Charly le demande.
+  const titre = tcTitreLu198(lu);
   const heureDite = heure ? Number(heure.slice(0, 2)) + 'h' + (heure.slice(3) === '00' ? '' : heure.slice(3)) : '';
-  const lieu = String(r.lieu || lu.adresse || '').replace(/\s+/g, ' ').replace(/\|/g, ' ').trim();
+  // Mission 198 : l'adresse lue n'est jamais corrigée ni complétée ; celle d'un contact ou d'un rendez-vous qui lui correspond prime.
+  const lieuLu = String(r.lieu || lu.adresse || '').replace(/\s+/g, ' ').replace(/\|/g, ' ').trim();
+  const lieuConnu = tcLieuConnu198(lieuLu);
+  const lieu = lieuConnu || lieuLu;
+  if (lieu && !lieuConnu && (r.lieu_doute === true || r.lieu_doute === 'true')) doutes.push('lieu');
   if (!valide) {
-    charlyIA.history.push({ role: 'assistant', nature: 'question', content: 'J’ai lu : ' + titre + ', mais je ne lis pas la date avec certitude. Dis-moi le jour et l’heure : je le crée tout de suite.' });
+    charlyIA.history.push({ role: 'assistant', nature: 'question', content: 'J’ai lu : ' + (titre || 'un rendez-vous') + ', mais je ne lis pas la date avec certitude. Dis-moi le jour et l’heure : je le crée tout de suite.' });
     renderCharlyChat();
     return;
   }
   const iso = an + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  if (!titre) {
+    const mq = { role: 'assistant', nature: 'question', content: 'Je lis un rendez-vous ' + tcFormaterDateHumaine(iso).toLowerCase() + (heure ? ' à ' + heureDite : '') + ', mais pas son titre. Quel titre je mets ? (ex. : Dentiste)', _q163: 'titre', _lu198: lu };
+    _tcLecture163 = mq;
+    charlyIA.history.push(mq);
+    renderCharlyChat();
+    return;
+  }
   const fin = heure ? (function () { const t = Number(heure.slice(0, 2)) * 60 + Number(heure.slice(3)) + 60; const f = Math.min(t, 23 * 60 + 59); return String(Math.floor(f / 60)).padStart(2, '0') + ':' + String(f % 60).padStart(2, '0'); })() : '';
   const carte = titre + ', ' + tcFormaterDateHumaine(iso).toLowerCase() + (heure ? ' à ' + heureDite : '') + ' : je te propose ceci.'
     + (lieu ? '\n📍 ' + lieu : '') + '\n[AGENDA]\n' + iso + ' | ' + (heure ? heure + '-' + fin : '09:00-10:00') + ' | ' + titre.replace(/\|/g, ' ') + ' | rdv' + (lieu ? ' | ' + lieu : '') + '\n[/AGENDA]';
-  if (!doutes.length) { charlyIA.history.push({ role: 'assistant', content: carte }); renderCharlyChat(); return; }
+  const p198 = heure ? { date: iso, startH: Number(heure.slice(0, 2)), startM: Number(heure.slice(3)), endH: Number(fin.slice(0, 2)), endM: Number(fin.slice(3)), title: titre, lieu: lieu || null, category: 'rdv' } : null;
+  if (!doutes.length) { tcMontrerCarte198(carte, p198); return; }
   const lecture = tcFormaterDateHumaine(iso).toLowerCase() + ' ' + an + (heure ? ' à ' + heureDite : ', sans heure lisible');
-  const note = doutes.indexOf('jour') > -1 ? ' (il est écrit « ' + r.jour_ecrit + ' », mais ce jour-là est un ' + vrai + ')' : (doutes.indexOf('passe') > -1 ? ' (cette date est passée)' : '');
-  const m = { role: 'assistant', nature: 'question', content: 'Je lis ' + lecture + note + ' : c’est bien ça ?', _rdv163: { carte: heure ? carte : null, repondu: false }, _cle163: 'l163_' + Date.now() };
+  const note = doutes.indexOf('jour') > -1 ? ' (il est écrit « ' + r.jour_ecrit + ' », mais ce jour-là est un ' + vrai + ')' : '';
+  const adresseDite = doutes.indexOf('lieu') > -1 ? ', à l’adresse « ' + lieu + ' »' : '';
+  const m = { role: 'assistant', nature: 'question', content: 'Je lis ' + lecture + note + adresseDite + ' : c’est bien ça ?', _rdv163: { carte: heure ? carte : null, p198: p198, adresse198: !!adresseDite, repondu: false }, _cle163: 'l163_' + Date.now() };
   _tcLecture163 = m;
   charlyIA.history.push(m);
   renderCharlyChat();
@@ -28729,12 +28748,11 @@ function tcRepondre163(cle, oui) {
     return true;
   }
   if (!oui || !m._rdv163.carte) {
-    charlyIA.history.push({ role: 'assistant', nature: 'question', content: 'D’accord : dis-moi le bon jour et l’heure, je le crée tout de suite.' });
+    charlyIA.history.push({ role: 'assistant', nature: 'question', content: !oui && m._rdv163.adresse198 ? 'D’accord : dis-moi le bon jour, l’heure et l’adresse, je le crée tout de suite.' : 'D’accord : dis-moi le bon jour et l’heure, je le crée tout de suite.' });
     renderCharlyChat();
     return true;
   }
-  charlyIA.history.push({ role: 'assistant', content: m._rdv163.carte });
-  renderCharlyChat();
+  tcMontrerCarte198(m._rdv163.carte, m._rdv163.p198);   // mission 198 : déjà passé, doublon, ou la carte
   return true;
 }
 
@@ -28774,6 +28792,8 @@ function tcDemandePourPersonne163(P, reste) {
  */
 function tcEntree163(text) {
   _tcLien163 = null;
+  const _r198 = tcEntree198(text);   // mission 198 : le titre demandé, la nouvelle date
+  if (_r198) return _r198;
   const att = _tcLecture163;
   const rep = tcOuiNon163(text);
   if (att && att._q163 === 'rdv') {
@@ -28847,6 +28867,211 @@ function tcRendreQuestion163(m) {
   return base + '<div style="display:flex; gap:8px; flex-wrap:wrap; margin:-4px 0 12px 40px;">'
     + '<button onclick="tcRepondre163(\'' + cle + '\', true)" style="' + style + '">' + escapeHTML(texteOui) + '</button>'
     + '<button onclick="tcRepondre163(\'' + cle + '\', false)" style="' + style + '">' + escapeHTML(TC_TEXTES163.non) + '</button></div>';
+}
+
+/* ═══ Mission 198 (Charles, 11/12, capture d'un compte d'essai) : « Photo → rendez-vous », doublon et date passée ═══
+   1. Le titre est celui lu sur l'image (l'objet et le professionnel) ; illisible : Charly le demande, jamais « Rendez-vous » inventé.
+   2. L'adresse lue est recopiée telle quelle ; si elle correspond à celle d'un contact ou d'un rendez-vous, c'est celle-là ; un doute
+      est dit dans la phrase de la date (« Je lis …, à l'adresse « … » : c'est bien ça ? »).
+   3. Le même rendez-vous déjà dans l'agenda (même jour, mêmes heures, même objet ou même lieu) : « Tu as déjà ce rendez-vous dans ton
+      agenda : « … », vendredi 11 décembre à 14h30. Je n'ajoute rien. » et « Voir dans mon agenda » ; un lieu différent : Charly le
+      dit et propose de mettre à jour l'existant. Un vrai conflit (deux rendez-vous différents) garde son bandeau.
+   4. Une date ou une heure déjà passée (à la minute, heure du téléphone) : « Vendredi 11 décembre à 14h30, c'est déjà passé. », puis
+      « Le garder quand même, comme souvenir » et « Changer la date » ; sans réponse, rien n'est créé. Vaut pour toute proposition
+      validée (photo, phrase) ; la phrase avait déjà son refus calme (« … c'est déjà passé. Je te propose … »), et le formulaire « Créer
+      un nouveau rdv » n'accepte aucun moment passé. Ordre : d'abord « déjà passé », ensuite le doublon ou le conflit. */
+const TC_MOTS_VIDES198 = ['rendez', 'vous', 'avec', 'chez', 'pour', 'dans', 'avenue', 'boulevard', 'place', 'chemin', 'route', 'allee', 'impasse', 'sous', 'cedex', 'docteur'];
+let _tcChanger198 = null;   // « Changer la date » : la proposition qui attend son nouveau jour et sa nouvelle heure
+
+/** Les mots qui comptent (4 lettres ou plus, ou un nombre de 2 chiffres ou plus), sans accents ni mots vides. */
+function tcMots198(s) {
+  return tcSansAccents(String(s || '').toLowerCase()).split(/[^a-z0-9]+/).filter(function (w) { return (w.length >= 4 || /^\d{2,}$/.test(w)) && TC_MOTS_VIDES198.indexOf(w) < 0; });
+}
+
+/** Le numéro dans la rue (« 8 rue Oberkampf » → « 8 »), ou ''. */
+function tcNumeroRue198(s) {
+  const m = tcSansAccents(String(s || '').toLowerCase()).match(/(?:^|[^0-9])(\d{1,4})\s*(?:bis|ter)?\s*,?\s*(?:rue|avenue|av|bd|boulevard|place|chemin|route|allee|impasse|quai|cours)\b/);
+  return m ? m[1] : '';
+}
+
+/** Deux adresses qui désignent le même endroit, même écrites un peu différemment (assez de mots en commun). Deux numéros de rue
+    différents (« 8 » et « 5 rue Oberkampf ») : il faut bien plus de mots en commun (le nom du lieu, pas seulement la rue). */
+function tcLieuxProches198(a, b) {
+  const A = Array.from(new Set(tcMots198(a))), B = new Set(tcMots198(b));
+  if (!A.length || !B.size) return false;
+  const na = tcNumeroRue198(a), nb = tcNumeroRue198(b);
+  const communs = A.filter(function (w) { return B.has(w); }).length;
+  const ratio = communs / Math.min(A.length, B.size);
+  if (na && nb && na !== nb) return communs >= 5 && ratio >= 0.6;
+  if (A.join(' ') === Array.from(B).join(' ')) return true;
+  return (communs >= 3 && ratio >= 0.75) || (communs >= 4 && ratio >= 0.6);
+}
+
+/** L'adresse d'un contact ou d'un rendez-vous de l'utilisateur qui correspond à l'adresse lue ; '' sinon. */
+function tcLieuConnu198(lieu) {
+  if (!lieu) return '';
+  const vus = [];
+  (Array.isArray(contactsList) ? contactsList : []).forEach(function (c) { if (c && !c.exemple && c.address) vus.push(String(c.address)); });
+  (Array.isArray(events) ? events : []).forEach(function (e) { if (e && e.lieu) vus.push(String(e.lieu)); });
+  const lus = tcMots198(lieu);
+  let meilleur = '', score = 0;
+  vus.forEach(function (v) {
+    if (!tcLieuxProches198(lieu, v)) return;
+    const B = new Set(tcMots198(v));
+    const s = lus.filter(function (w) { return B.has(w); }).length;
+    if (s > score) { score = s; meilleur = v.replace(/\s+/g, ' ').trim(); }
+  });
+  return meilleur;
+}
+
+/** Le titre lu : l'objet et le professionnel ; un mot vague (« Rendez-vous ») ne compte pas. '' : Charly le demande. */
+function tcTitreLu198(lu) {
+  const t = String(lu.titre || '').replace(/\|/g, ' ').replace(/\s+/g, ' ').trim();
+  if (t && !/^(?:un |le )?(?:rendez-?vous|rdv|consultation|rendez-?vous m[ée]dical|[ée]v[ée]nement)\.?$/i.test(t)) return t;
+  return lu.nomComplet ? 'Rendez-vous ' + lu.nomComplet : '';
+}
+
+/** « vendredi 11 décembre à 14h30 » (avec l'année si ce n'est pas celle-ci). */
+function tcQuandDit198(p) {
+  const an = Number(String(p.date).slice(0, 4));
+  return tcFormaterDateHumaine(p.date).toLowerCase() + (an !== new Date().getFullYear() ? ' ' + an : '') + ' à ' + Number(p.startH) + 'h' + (Number(p.startM) ? String(p.startM).padStart(2, '0') : '');
+}
+
+/** Le début est déjà passé (à la minute, heure du téléphone). Une période en cours (avec une date de fin) n'est pas « passée ». */
+function tcDebutPasse198(p) {
+  if (!p || p.dateFin || !/^\d{4}-\d{2}-\d{2}$/.test(String(p.date || ''))) return false;
+  const debut = new Date(Number(p.date.slice(0, 4)), Number(p.date.slice(5, 7)) - 1, Number(p.date.slice(8, 10)), Number(p.startH) || 0, Number(p.startM) || 0);
+  return debut.getTime() < new Date().getTime();
+}
+
+/** Le même rendez-vous déjà dans l'agenda : même jour, mêmes heures, et même objet (un mot du titre) ou même lieu. */
+function tcMemeRdvExistant198(p) {
+  if (!p || !p.date) return null;
+  const mn = function (h, m) { return Number(h) * 60 + Number(m || 0); };
+  const motsP = tcMots198(p.title);
+  return (Array.isArray(events) ? events : []).find(function (e) {
+    if (!e || e.date !== p.date || (typeof tcEstBandeau === 'function' && tcEstBandeau(e))) return false;
+    if (mn(e.startH, e.startM) !== mn(p.startH, p.startM) || mn(e.endH, e.endM) !== mn(p.endH, p.endM)) return false;
+    const motsE = tcMots198(e.title);
+    return motsP.some(function (w) { return motsE.indexOf(w) > -1; }) || tcLieuxProches198(p.lieu, e.lieu);
+  }) || null;
+}
+
+/** « Tu as déjà ce rendez-vous dans ton agenda : « … », vendredi 11 décembre à 14h30. Je n'ajoute rien. » (+ un lieu différent). */
+function tcDireDoublon198(ev, p) {
+  let texte = 'Tu as déjà ce rendez-vous dans ton agenda : « ' + ev.title + ' », ' + tcQuandDit198(ev) + '. Je n’ajoute rien.';
+  const lieu = p && p.lieu ? String(p.lieu).replace(/\s+/g, ' ').trim() : '';
+  const autre = lieu && !(ev.lieu && (String(ev.lieu).replace(/\s+/g, ' ').trim() === lieu || tcLieuxProches198(lieu, ev.lieu)));
+  if (!autre) { charlyIA.history.push({ role: 'assistant', content: texte, _voir: [ev.id] }); renderCharlyChat(); return; }
+  texte += ev.lieu ? ' Le lieu n’est pas le même : j’ai lu « ' + lieu + ' ». Je mets à jour ton rendez-vous ?' : ' Il n’a pas de lieu ; j’ai lu « ' + lieu + ' ». Je l’ajoute à ton rendez-vous ?';
+  charlyIA.history.push({ role: 'assistant', nature: 'question', content: texte, _q198: { type: 'lieu', ev: ev.id, lieu: lieu, repondu: false }, _cle198: 'q198_' + Date.now() });
+  renderCharlyChat();
+}
+
+/** « Vendredi 11 décembre à 14h30, c'est déjà passé. » et deux boutons ; suite : { msg } (une carte déjà montrée) ou { carte } (photo). */
+function tcDireDejaPasse198(p, suite) {
+  const q = tcQuandDit198(p);
+  charlyIA.history.push({ role: 'assistant', nature: 'question', content: q.charAt(0).toUpperCase() + q.slice(1) + ', c’est déjà passé.',
+    _q198: Object.assign({ type: 'passe', p: p, repondu: false }, suite), _cle198: 'q198_' + Date.now() });
+  renderCharlyChat();
+}
+
+/** La carte d'une photo lue : déjà passé d'abord ; sinon le doublon, ou la carte. */
+function tcMontrerCarte198(carte, p) {
+  if (p && tcDebutPasse198(p)) { tcDireDejaPasse198(p, { carte: carte }); return; }
+  tcSuiteCarte198(carte, p, false);
+}
+
+/** Après « déjà passé » (ou sans) : le doublon (rien n'est ajouté), sinon la carte ; « garder » l'ajoute aussitôt (doublon et conflit vérifiés). */
+function tcSuiteCarte198(carte, p, garder) {
+  const ev = p ? tcMemeRdvExistant198(p) : null;
+  if (ev) { tcDireDoublon198(ev, p); return; }
+  const msg = { role: 'assistant', content: carte };
+  charlyIA.history.push(msg);
+  if (garder) { _tcGardes198.add(carte); msg._garde198 = true; msg._validated = true; validateAgendaProposalFromMsg(msg); return; }
+  renderCharlyChat();
+}
+
+/** Les questions de la mission 198, avec leurs deux boutons tant qu'elles attendent. */
+function tcRendre198(m) {
+  const q = m._q198;
+  const base = renderChatMessage(Object.assign({}, m, { _q198: null }));
+  if (!q || q.repondu) return base;
+  const cle = String(m._cle198 || '').replace(/[^\w-]/g, '');
+  const style = 'padding:8px 14px; border-radius:18px; border:1.5px solid var(--g-blue); background:#fff; color:var(--g-blue); font-size:13.5px; font-weight:600; cursor:pointer;';
+  const libelles = q.type === 'passe' ? ['Le garder quand même, comme souvenir', 'Changer la date'] : ['Oui, mets à jour', 'Non'];
+  return base + '<div style="display:flex; gap:8px; flex-wrap:wrap; margin:-4px 0 12px 40px;">'
+    + libelles.map(function (l, i) { return '<button class="tc-choix198" onclick="tcChoix198(\'' + cle + '\', ' + i + ')" style="' + style + '">' + escapeHTML(l) + '</button>'; }).join('') + '</div>';
+}
+
+/** Un bouton touché : 0 = « Le garder quand même » / « Oui, mets à jour » ; 1 = « Changer la date » / « Non ». */
+function tcChoix198(cle, n) {
+  const m = (Array.isArray(charlyIA.history) ? charlyIA.history : []).find(function (x) { return x && x._cle198 === cle; });
+  const q = m && m._q198;
+  if (!q || q.repondu) return;
+  q.repondu = true;
+  if (q.type === 'lieu') {
+    const ev = (Array.isArray(events) ? events : []).find(function (e) { return e && String(e.id) === String(q.ev); });
+    if (n === 0 && ev) {
+      const avant = ev.lieu || '';
+      ev.lieu = q.lieu;
+      try { saveEventsToStorage(); } catch (e) {}
+      charlyIA.history.push({ role: 'assistant', content: 'C’est fait : le lieu de « ' + ev.title + ' » est maintenant « ' + q.lieu + ' ». Pour revenir en arrière : ouvre le rendez-vous dans ton agenda et '
+        + (avant ? 'remets « ' + avant + ' »' : 'efface le lieu') + '.', _voir: [ev.id] });
+    } else charlyIA.history.push(Object.assign({ role: 'assistant', content: 'D’accord, je n’y touche pas.' }, ev ? { _voir: [ev.id] } : {}));
+    renderCharlyChat();
+    return;
+  }
+  if (n === 0) {
+    if (q.msg) { _tcGardes198.add(q.msg.content); q.msg._garde198 = true; q.msg._validated = true; validateAgendaProposalFromMsg(q.msg); return; }
+    tcSuiteCarte198(q.carte, q.p, true);
+    return;
+  }
+  if (q.msg) q.msg._abandonne = true;   // la carte d'avant perd ses boutons : une seule suite
+  _tcChanger198 = { p: q.p };
+  charlyIA.history.push({ role: 'assistant', nature: 'question', content: 'Quel jour, et à quelle heure ? (ex. : demain à 10h)' });
+  renderCharlyChat();
+}
+
+/** À l'entrée de tcEntree163 : le titre demandé, ou le nouveau jour et la nouvelle heure après « Changer la date ». */
+function tcEntree198(text) {
+  const att = _tcLecture163;
+  if (att && att._q163 === 'titre' && att._lu198) {
+    _tcLecture163 = null;
+    const t = String(text || '').replace(/\s+/g, ' ').trim().replace(/[.!]+$/, '');
+    tcPousserMessageUtilisateur(text);
+    if (!t || tcOuiNon163(t) === 'non') { charlyIA.history.push({ role: 'assistant', content: 'D’accord, je ne crée rien.' }); renderCharlyChat(); return true; }
+    att._lu198.titre = t.charAt(0).toUpperCase() + t.slice(1);
+    tcProposerRdv163(att._lu198);
+    return true;
+  }
+  const C = _tcChanger198;
+  if (!C) return null;
+  _tcChanger198 = null;
+  const now = new Date();
+  let d = null, h = null;
+  try { d = tcDateDemandee(text, now, { suivantSiPasse: true }); } catch (e) {}
+  try { h = tcHeureDansTexte(String(text || '').toLowerCase()); } catch (e) {}
+  if (!(d && d.date && !d.invalide && h)) {
+    if (!tcAJourOuHeure163(text)) return null;   // une autre demande : elle suit son chemin
+    _tcChanger198 = C;
+    tcPousserMessageUtilisateur(text);
+    charlyIA.history.push({ role: 'assistant', nature: 'question', content: 'Il me faut le jour et l’heure (ex. : demain à 10h).' });
+    renderCharlyChat();
+    return true;
+  }
+  tcPousserMessageUtilisateur(text);
+  const p = C.p;
+  const duree = Math.max(15, (Number(p.endH) * 60 + Number(p.endM)) - (Number(p.startH) * 60 + Number(p.startM)));
+  const debut = h.h * 60 + (h.m || 0), fin = Math.min(23 * 60 + 59, debut + duree);
+  const hh = function (x) { return String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0'); };
+  const iso = tcISO(d.date);
+  const np = Object.assign({}, p, { date: iso, startH: Math.floor(debut / 60), startM: debut % 60, endH: Math.floor(fin / 60), endM: fin % 60, dateFin: null });
+  const titre = String(p.title || '').replace(/\|/g, ' ');
+  const carte = titre + ', ' + tcQuandDit198(np) + ' : je te propose ceci.' + (p.lieu ? '\n📍 ' + p.lieu : '') + '\n[AGENDA]\n' + iso + ' | ' + hh(debut) + '-' + hh(fin)
+    + ' | ' + titre + ' | ' + (p.category && p.category !== 'green' ? p.category : 'rdv') + (p.lieu ? ' | ' + p.lieu : '') + '\n[/AGENDA]';
+  tcMontrerCarte198(carte, np);
+  return true;
 }
 
 async function handleCharlyFileSelected(event, sourceType) {
@@ -29046,10 +29271,15 @@ function tcEstUneCorrection(msg) {
   return /\b(deplace[rsz]?|decale[rsz]?|modifie[rsz]?|change[rsz]?|repousse[rsz]?|avance[rsz]?|trompee?|corrige[rsz]?|erreur)\b|\bpas a\b/.test(t);
 }
 
+// Mission 198 : les propositions gardées « comme souvenir » : leur date passée reste telle quelle (var : lue avant cette ligne au chargement).
+var _tcGardes198 = new Set();
 const _origValidateAgendaProposalFromMsg = validateAgendaProposalFromMsg;
 validateAgendaProposalFromMsg = function(msg) {
   const proposals = extractAgendaProposals(msg.content);
   if (!proposals || !proposals.length) { showToast('Aucune proposition à valider'); return; }
+  // Mission 198 : une date ou une heure déjà passée n'est jamais ajoutée en silence : « … c'est déjà passé. » d'abord, puis deux boutons.
+  const passee198 = msg._garde198 ? null : proposals.find(tcDebutPasse198);
+  if (passee198) { msg._validated = false; tcDireDejaPasse198(passee198, { msg: msg }); return; }
 
   // Une correction (« non, pas à 10h ») ou pas : seule la demande qui a provoqué CETTE proposition compte (campagne 7, 11/10).
   const isModif = tcEstUneCorrection(msg);
@@ -29079,6 +29309,10 @@ validateAgendaProposalFromMsg = function(msg) {
     renderCharlyChat();
     return;
   }
+
+  // Mission 198 : le même rendez-vous déjà dans l'agenda (même jour, mêmes heures, même objet ou même lieu) : pas de conflit, rien d'ajouté.
+  const meme198 = proposals.length === 1 ? tcMemeRdvExistant198(proposals[0]) : null;
+  if (meme198) { msg._deja198 = true; tcDireDoublon198(meme198, proposals[0]); return; }
 
   // Détection de conflits avant ajout (cas normal)
   const conflicts = detectConflicts(proposals);
@@ -39600,7 +39834,7 @@ function showConflictWarning(conflicts, msg) {
 function forceAddDespiteConflict() {
   // Trouver le dernier conflictData
   const lastConflict = [...charlyIA.history].reverse().find(m => m.conflictData);
-  if (!lastConflict) return;
+  if (!lastConflict || lastConflict._resolu) return;   // mission 198 : deux touchers n'ajoutent qu'un seul rendez-vous
   // Repondu : un « oui » tape ensuite ne doit pas ajouter une 2e fois.
   lastConflict._resolu = true;
   // Ajouter quand même les événements

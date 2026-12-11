@@ -185,7 +185,7 @@ async function dansLaPage() {
     // 14. Date passée ; sans heure ; illisible ; année non écrite.
     charlyIA.history.length = 0; reponse = { type: 'rendez-vous', titre: 'Ophtalmo', rdv: { date: '2026-11-20', jour_ecrit: 'vendredi', annee_ecrite: true, heure: '10:00', lieu: '' } };
     await importer(await photo('convoc-ophtalmo.jpg'));
-    R.passe = { texte: dernier().content, carte: /\[AGENDA\]/.test(dernier().content) };
+    R.passe = { texte: dernier().content, carte: /\[AGENDA\]/.test(dernier().content), boutons: boutons().slice(-2) };
     charlyIA.history.length = 0; reponse = { type: 'rendez-vous', titre: 'Radio', rdv: { date: '2026-12-15', jour_ecrit: 'mardi', annee_ecrite: true, heure: '', lieu: '' } };
     await importer(await photo('convoc-radio.jpg'));
     R.sansHeure = { texte: dernier().content };
@@ -296,7 +296,8 @@ else {
   verifie('une convocation sans doute : la proposition habituelle (jeudi 10 décembre à 11h, le lieu) ; validée, le rendez-vous avec son lieu', !T.convoc.question && /^Dentiste Dr Lemaire, jeudi 10 décembre à 11h : je te propose ceci\.\n📍 8 rue Oberkampf, 75011 Paris\n\[AGENDA\]\n2026-12-10 \| 11:00-12:00 \| Dentiste Dr Lemaire \| rdv \| 8 rue Oberkampf, 75011 Paris\n\[\/AGENDA\]$/.test(T.convoc.texte || '')
     && c.date === '2026-12-10' && c.h === 11 && c.lieu === '8 rue Oberkampf, 75011 Paris', j([T.convoc, T.convocEv]));
   verifie('date piégée (« jeudi » écrit, le 11/12 est un vendredi) : Charly demande, sans proposer ; « oui » → la proposition du vendredi 11', /^Je lis vendredi 11 décembre 2026 à 9h30 \(il est écrit « jeudi », mais ce jour-là est un vendredi\) : c’est bien ça \?$/.test(T.piegeJour.texte) && !T.piegeJour.carte && j(T.piegeJour.boutons) === j(['Oui, c’est ça', 'Non']) && T.piegeJourOui, j([T.piegeJour, T.piegeJourOui]));
-  verifie('date passée : Charly demande', /^Je lis vendredi 20 novembre 2026 à 10h \(cette date est passée\) : c’est bien ça \?$/.test(T.passe.texte) && !T.passe.carte, j(T.passe));
+  // Mission 198 : une date passée n'est plus une question de lecture : Charly dit qu'elle est passée, et propose de la garder ou de la changer.
+  verifie('date passée : « Vendredi 20 novembre à 10h, c’est déjà passé. », « Le garder quand même, comme souvenir » / « Changer la date », sans carte', /^Vendredi 20 novembre à 10h, c’est déjà passé\.$/.test(String(T.passe.texte).replace(/\u00A0/g, ' ')) && !T.passe.carte && JSON.stringify(T.passe.boutons) === JSON.stringify(['Le garder quand même, comme souvenir', 'Changer la date']), j(T.passe));
   verifie('sans heure lisible : Charly demande ; « oui » ne crée rien, il demande le jour et l’heure', /^Je lis mardi 15 décembre 2026, sans heure lisible : c’est bien ça \?$/.test(T.sansHeure.texte) && !T.sansHeureOui.carte && /dis-moi le bon jour et l’heure/.test(T.sansHeureOui.texte), j([T.sansHeure, T.sansHeureOui]));
   verifie('une date illisible : Charly ne devine pas, il demande', /je ne lis pas la date avec certitude/.test(T.illisible), T.illisible);
   verifie('année non écrite et date passée (5 janvier) → « Je lis mardi 5 janvier 2027… », pas 2026', /^Je lis mardi 5 janvier 2027 à 9h30/.test(T.annee || '') && !/2026/.test(T.annee || ''), T.annee);
