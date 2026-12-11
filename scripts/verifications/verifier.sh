@@ -317,6 +317,8 @@ lancer verif-itineraire       "$PAGE"
 lancer verif-trajet188 "$PAGE"
 # Mission 189 (chef, 10/12) : « dentiste à 2h » = 14h ; « 2h du matin », « 2h de la nuit », « 02h00 » restent la nuit.
 lancer verif-heure-apres-midi189 "$PAGE"
+# Mission 194 (chef, 11/12) : la réunion à plusieurs (réponse à « Aide-moi à créer une réunion. », la semaine prochaine, l heure dite, le sujet en titre).
+lancer verif-reunion194 "$PAGE" "$API"
 lancer verif-langue-contact   "$PAGE"
 lancer verif-noms-langues     "$PAGE"
 lancer verif-original         "$PAGE"

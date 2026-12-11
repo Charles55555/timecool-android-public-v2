@@ -101,6 +101,27 @@ const J = (x) => JSON.stringify(x);
   const sansLieu = (await groupeDe(B)).map((e) => e.contenu).find((c) => c.date === s2.date && c.startH === s2.heure) || {};
   verifie('sans lieu donné, aucun lieu inventé', sansLieu.date === s2.date && !sansLieu.lieu, J(sansLieu));
 
+  // Mission 194 (chef, 11/12) : le sujet dit à Charly devient le titre entier chez tout le monde (titre_seul), et le message reçu le
+  // cite ; sans titre_seul (questionnaire « Créer un nouveau rdv »), comme avant : « RDV … : sujet », message sans sujet.
+  console.log('-- sujet dit (mission 194) --');
+  r = await appel('POST', '/rdv/groupe/proposer', O.jeton, { references: [A.ref], combien: 6 });
+  const pris194 = new Set([s1, s2].map((s) => s.date + ' ' + s.heure));
+  const libres194 = ((r.data || {}).creneaux || []).filter((s) => !s.manquants.length && !pris194.has(s.date + ' ' + s.heure));
+  const s3 = libres194[0] || {}, s4 = libres194[1] || {};
+  r = await appel('POST', '/rdv/groupe/confirmer', O.jeton, { references: [A.ref], date: s3.date, heure: s3.heure, duree: 1, titre: 'lancement du nouveau projet', titre_seul: true, type: 'visio' });
+  verifie('titre_seul : HTTP 200', r.status === 200, r.status + ' ' + J(r.brut));
+  for (const [qui, nom] of [[O, 'Olivia'], [A, 'Alice']]) {
+    const c = ((await groupeDe(qui)).map((e) => e.contenu).find((x) => x.date === s3.date && x.startH === s3.heure)) || {};
+    verifie(nom + ' : le titre est le sujet, avec sa majuscule (« Lancement du nouveau projet »)', c.title === 'Lancement du nouveau projet', J(c.title));
+  }
+  const msg194 = (await elementsDe(A, 'conversation')).map((e) => J(e.contenu)).join(' ');
+  verifie('le message reçu cite le sujet : « Rendez-vous confirmé en visio : « Lancement du nouveau projet », … »', msg194.indexOf('Rendez-vous confirmé en visio : « Lancement du nouveau projet », ') > -1, msg194.slice(0, 400));
+  r = await appel('POST', '/rdv/groupe/confirmer', O.jeton, { references: [A.ref], date: s4.date, heure: s4.heure, duree: 1, titre: 'Réunion projet' });
+  const c4 = ((await groupeDe(A)).map((e) => e.contenu).find((x) => x.date === s4.date && x.startH === s4.heure)) || {};
+  verifie('sans titre_seul (questionnaire), comme avant : « RDV Olivia Sonde1 : Réunion projet »', r.status === 200 && /^RDV .+ : Réunion projet$/.test(c4.title || ''), r.status + ' ' + J(c4.title));
+  const msg194b = (await elementsDe(A, 'conversation')).map((e) => J(e.contenu)).join(' ');
+  verifie('et son message ne cite pas le sujet, comme avant', !/« Réunion projet »/.test(msg194b));
+
   console.log('-- garde-fous --');
   r = await appel('POST', '/rdv/groupe/confirmer', O.jeton, { references: [A.ref], date: '2020-01-01', heure: 10, duree: 1 });
   verifie('une date passée est refusée (400)', r.status === 400, r.status);

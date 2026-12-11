@@ -18999,7 +18999,8 @@ function tcPoserLieu118() {
 
 function tcOptionsConfirmerGroupe118(g) {
   const o = {};
-  if (g.options && g.options.titre) o.titre = g.options.titre;
+  // Mission 194 : le sujet dit devient le titre entier chez tout le monde (titre_seul) ; le message reçu le cite.
+  if (g.options && g.options.titre) { o.titre = g.options.titre; o.titre_seul = true; }
   if (g.options && g.options.lieu) o.lieu = g.options.lieu;
   return Object.keys(o).length ? o : undefined;
 }
@@ -20851,7 +20852,10 @@ function tcQuestionDate154bis(texte, now) {
   // Une création trop vague : Charly demande le jour.
   if (!/\?/.test(brut) && (m = cherche(/(^|[^a-z])(la semaine prochaine|le mois prochain|bientot|un de ces jours|prochainement|dans les prochains jours)(?![a-z])/))) {
     const d = tcDateDemandee(brut, now);
-    if (!(d && d.date) && creation) {
+    // Mission 194 : une réunion avec au moins deux contacts TimeCool « la semaine prochaine » : Charly cherche les créneaux communs.
+    let _groupe194 = false;
+    try { _groupe194 = typeof tcComptesCitesDansTexte === 'function' && tcComptesCitesDansTexte(brut).length >= 2; } catch (e) { _groupe194 = false; }
+    if (!(d && d.date) && creation && !_groupe194) {
       let lundi = new Date(jour0); do { lundi.setDate(lundi.getDate() + 1); } while (lundi.getDay() !== 1);
       return rep(m, 'Quel jour exactement ? Par exemple : ' + enLettres(lundi) + '.');
     }
@@ -24296,6 +24300,12 @@ async function charlySendMessage() {
       renderCharlyChat();
       return;
     }
+  }
+  // Mission 194 : la réponse à « Aide-moi à créer une réunion. » qui cite au moins deux contacts TimeCool prend le rendez-vous à
+  // plusieurs, même sans le mot « réunion » (« La semaine prochaine, avec Claire, Antoine et Marc »), avant tout autre chemin.
+  if (typeof tcApresAideReunion194 === 'function' && tcApresAideReunion194()) {
+    const _g194 = tcDetecterRdvGroupe(text);
+    if (_g194) { await tcGererRdvGroupe(text, _g194); return; }
   }
   // Mission 159 : la réponse à « Tu parles de la semaine à venir ou de cette fin de semaine ? » (avec ses mots, sans bouton) :
   // les créneaux de la période dite. Une réponse qui ne parle pas de période suit son chemin habituel ; la question tombe.
@@ -42269,10 +42279,171 @@ function tcComptesCitesDansTexte(texte) {
  * dans la même phrase, et un mot de rendez-vous. Sinon, rien : le message
  * suit son chemin habituel.
  */
+/* ── Mission 194 (chef, 11/12 ; vidéo « entreprises ») : la réunion à plusieurs ─────────────────────────────────────────────
+   1-2) Après « Aide-moi à créer une réunion. », ou dans une phrase « avec » au moins deux contacts TimeCool et un moment (« la
+        semaine prochaine », « mardi »), la suite prend le rendez-vous à plusieurs même sans le mot « réunion » ; « la semaine
+        prochaine » y cherche les créneaux communs de la semaine prochaine (jamais « Quel jour exactement ? »).
+   3)   Une heure dite n'est jamais oubliée : libre pour tous, elle est proposée en premier ; sinon Charly dit qui est pris
+        (« Nadia n’est pas libre mardi 15 décembre à 10h. »), puis les créneaux communs les plus proches.
+   4)   Le sujet dit (« réunion de lancement du nouveau projet », « pour le lancement du nouveau projet ») devient le titre du
+        rendez-vous chez tout le monde (titre_seul), la confirmation et le message reçu le citent. Sans sujet : comme avant. */
+
+/** La dernière demande est-elle « Aide-moi à créer une réunion. » (sans personne ni moment), et Charly y a-t-il répondu ? */
+function tcApresAideReunion194() {
+  const h = (typeof charlyIA !== 'undefined' && charlyIA && Array.isArray(charlyIA.history)) ? charlyIA.history : [];
+  let reponses = 0;
+  for (let i = h.length - 1; i >= 0 && reponses < 4; i--) {
+    const m = h[i];
+    if (!m) continue;
+    if (m.role !== 'user') { reponses++; continue; }
+    const t = ' ' + tcSansAccents(String(m._corrige || m.content || '').replace(/<[^>]+>/g, ' ')).toLowerCase()
+      .replace(/[’'-]/g, ' ').replace(/[.!?…]/g, ' ').replace(/\s+/g, ' ').trim() + ' ';
+    return reponses >= 1 && / (cree[rsz]?|creer|organise[rsz]?|organiser|planifie[rsz]?|planifier|prepare[rsz]?|preparer|fixe[rsz]?|fixer|cale[rsz]?|caler) (une|un) (reunion|rendez vous|rdv) $/.test(t);
+  }
+  return false;
+}
+
+/** La phrase dit-elle un moment (heure, jour, période) ? */
+function tcMomentDansTexte194(texte) {
+  const t = tcSansAccents(String(texte || '')).toLowerCase();
+  try { if (tcHeureDansTexte(t)) return true; } catch (e) {}
+  try { if (typeof tcPeriodeAgenda === 'function' && tcPeriodeAgenda(texte)) return true; } catch (e) {}
+  try { if (typeof tcJoursCites === 'function' && tcJoursCites(texte, new Date()).length) return true; } catch (e) {}
+  return / (semaine|week end|weekend|mois|matin|apres midi|soir|soiree|demain)( |$)/.test(' ' + t.replace(/[’'-]/g, ' '));
+}
+
+/** Sans mot de rendez-vous : au moins deux contacts TimeCool cités, et la réponse à « Aide-moi à créer une réunion. » ou « avec » + un moment. */
+function tcSansMotReunion194(texte) {
+  const brut = String(texte || '');
+  const t = ' ' + tcSansAccents(brut).toLowerCase().replace(/[’'-]/g, ' ').replace(/[,.;!]/g, ' ').replace(/\s+/g, ' ') + ' ';
+  if (/\?/.test(brut)) return false;
+  if (/ (message|messages|sms|mail|mails|email|ecris|ecrire|envoie|envoyer|appelle|appeler|dis a|dis lui|previens|prevenir|annule|annuler|supprime|supprimer|tache|taches|rappelle|rappeler|rappel|anniversaire|cadeau|numero|adresse|fiche|contact|contacts|bloque|bloquer) /.test(t)) return false;
+  if (!tcApresAideReunion194() && !(/ avec /.test(t) && tcMomentDansTexte194(brut))) return false;
+  try { return tcComptesCitesDansTexte(brut).length >= 2; } catch (e) { return false; }
+}
+
+/** L'heure dite (et son jour : celui de la phrase, sinon aujourd'hui ou demain si l'heure est passée) : { date, h, m }, ou null. */
+function tcMomentDit194(texte, now) {
+  const n = now ? new Date(now) : new Date();
+  // Une durée (« pendant 2 heures », « une réunion de 2 heures ») n'est pas une heure.
+  const t = tcSansAccents(String(texte || '')).toLowerCase().replace(/[’']/g, ' ')
+    .replace(/\b(?:pendant|durant|duree(?: de)?)\s*(?:[1-3]|une|deux|trois)\s*(?:h|heures?)\b/g, ' ')
+    .replace(/\bde\s*(?:[1-3]|deux|trois)\s*heures?\b(?!\s*(?:a |-|jusqu))/g, ' ');
+  let h = null;
+  try { h = tcHeureDansTexte(t); } catch (e) { h = null; }
+  if (!h || !(h.h >= 0 && h.h <= 23)) return null;
+  const mn = Number(h.m) || 0;
+  let d = null;
+  try { const x = tcDateDemandee(texte, n, { suivantSiPasse: true }); if (x && !x.invalide && x.date) d = new Date(x.date); } catch (e) { d = null; }
+  if (!d) {
+    d = new Date(n.getFullYear(), n.getMonth(), n.getDate());
+    if (h.h * 60 + mn <= n.getHours() * 60 + n.getMinutes()) d.setDate(d.getDate() + 1);
+  }
+  return { date: tcISO(d), h: h.h, m: mn };
+}
+
+/** « mardi 15 décembre à 10h » */
+function tcQuandDit194(mo) {
+  const d = new Date(mo.date + 'T12:00:00');
+  return TC_JOURS_FR[d.getDay()] + ' ' + (d.getDate() === 1 ? '1er' : d.getDate()) + ' ' + TC_MOIS_FR[d.getMonth()] + ' à ' + mo.h + 'h' + (mo.m ? String(mo.m).padStart(2, '0') : '');
+}
+
+/** Ai-je moi-même quelque chose à ce moment-là ? (le serveur ne propose jamais un moment où l'organisateur est pris) */
+function tcOccupeMoi194(mo, duree) {
+  const deb = mo.h * 60 + (mo.m || 0), fin = deb + (Number(duree) || 1) * 60;
+  return (typeof events !== 'undefined' && Array.isArray(events) ? events : []).some(function (e) {
+    if (!e || e.date !== mo.date) return false;
+    if (e.allDay) return true;
+    const a = (Number(e.startH) || 0) * 60 + (Number(e.startM) || 0), b = (Number(e.endH) || 0) * 60 + (Number(e.endM) || 0);
+    return a < fin && b > deb;
+  });
+}
+
+/** La phrase courte quand l'heure dite ne va pas : qui est pris (jamais pourquoi), ou ce qui l'empêche. */
+function tcPasLibre194(mo, exact, invites, duree) {
+  const quand = tcQuandDit194(mo);
+  const liste = function (l) { return l.length <= 1 ? l.join('') : l.slice(0, -1).join(', ') + ' et ' + l[l.length - 1]; };
+  const pas = function (l) { return liste(l) + (l.length > 1 ? ' ne sont pas libres ' : ' n’est pas libre ') + quand + '.'; };
+  if (exact && Array.isArray(exact.manquants) && exact.manquants.length) return pas(exact.manquants);
+  const debut = new Date(mo.date + 'T00:00:00'); debut.setHours(mo.h, mo.m || 0, 0, 0);
+  if (debut <= new Date()) return quand.charAt(0).toUpperCase() + quand.slice(1) + ', c’est déjà passé.';
+  if (mo.m) return 'À plusieurs, je cherche des heures pleines : ' + quand + ' n’en est pas une.';
+  if (mo.h < 8 || mo.h + (Number(duree) || 1) > 20) return 'À plusieurs, je cherche entre 8h et 20h : ' + quand + ', c’est en dehors.';
+  if (tcOccupeMoi194(mo, duree)) return 'Tu n’es pas libre ' + quand + '.';
+  return Array.isArray(invites) && invites.length ? pas(invites.slice()) : 'Personne n’est libre ' + quand + '.';
+}
+
+/** La recherche quand une heure est dite : ce jour-là heure par heure, et les créneaux communs autour (3 jours avant, 7 après). */
+async function tcDemandeAvecHeure194(references, duree, type, options) {
+  const mo = options.moment194;
+  const base = Object.assign({}, options);
+  ['moment194', 'depuis', 'jusqua', 'combien', 'par_jour', 'des'].forEach(function (k) { delete base[k]; });
+  const plus = function (iso, n) { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return tcISO(d); };
+  const res = await Promise.all([
+    TC_BACKEND.proposerRdvGroupe(references, duree, type, Object.assign({}, base, { depuis: mo.date, jusqua: mo.date, combien: 12, par_jour: 12 })),
+    TC_BACKEND.proposerRdvGroupe(references, duree, type, Object.assign({}, base, { depuis: plus(mo.date, -3), jusqua: plus(mo.date, 7), combien: 40, par_jour: 12 }))
+  ]);
+  const jour = res[0] || {}, autour = res[1] || {};
+  const t0 = new Date(mo.date + 'T00:00:00'); t0.setHours(mo.h, mo.m || 0, 0, 0);
+  const debut = function (c) { const d = new Date(c.date + 'T00:00:00'); d.setHours(c.heure, c.minute || 0, 0, 0); return d.getTime(); };
+  const exact = mo.m ? null : (Array.isArray(jour.creneaux) ? jour.creneaux : []).find(function (c) { return c.date === mo.date && c.heure === mo.h; }) || null;
+  const libres = (Array.isArray(autour.creneaux) ? autour.creneaux : []).filter(function (c) {
+    return Array.isArray(c.manquants) && !c.manquants.length && !(exact && c.date === exact.date && c.heure === exact.heure);
+  });
+  const proches = libres.slice().sort(function (a, b) { return (Math.abs(debut(a) - t0) - Math.abs(debut(b) - t0)) || (debut(a) - debut(b)); });
+  const parDate = function (a, b) { return debut(a) - debut(b); };
+  let creneaux, phrase = '';
+  if (exact && !exact.manquants.length) creneaux = [exact].concat(proches.slice(0, 2).sort(parDate));
+  else {
+    phrase = tcPasLibre194(mo, exact, autour.invites || jour.invites, duree);
+    creneaux = proches.length ? proches.slice(0, 3).sort(parDate) : (Array.isArray(autour.creneaux) ? autour.creneaux.slice(0, 3) : []);
+  }
+  return Object.assign({}, autour, { creneaux: creneaux, _preambule194: phrase });
+}
+
+/** « la réunion de lancement du nouveau projet », « un point sur le budget », « réunion d’équipe » : le titre, ou null. */
+function tcSujetReunion194(texte) {
+  const brut = String(texte || '').replace(/’/g, '\'');
+  const m = brut.match(/\b(r[ée]union|rendez-vous|rdv|point|rencontre|s[ée]ance)\s+(de|d'|sur|pour|à propos d[eu]|au sujet d[eu])\s*([\s\S]+)$/i);
+  if (!m) return null;
+  let s = m[3];
+  const coupe = s.search(/\s*(?:[,.;:!?()]|\bavec\b|\bcette semaine\b|\bla semaine\b|\bsemaine prochaine\b|\bdemain\b|\bapr[eè]s-demain\b|\baujourd|\bce soir\b|\bce matin\b|\bcet apr[eè]s-midi\b|\b(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\b|\b(?:le |du |au )?\d|\bà \d|\ben visio\b|\ben personne\b|\bpar t[ée]l[ée]phone\b|\bpendant\b|\bdurant\b)/i);
+  if (coupe >= 0) s = s.slice(0, coupe);
+  s = s.replace(/\s+/g, ' ').trim();
+  const sujet = s.replace(/^(?:le|la|les)\s+|^l'/i, '');
+  if (!sujet || sujet.length > 60 || sujet.split(' ').length > 8) return null;
+  if (/^(?:une|un|deux|trois|quatre|\d+)\s*(?:h|heures?|minutes?|min|demi)\b/i.test(sujet)) return null;
+  if (typeof tcMotifEstUnMoment111 === 'function' && tcMotifEstUnMoment111(sujet)) return null;
+  if (typeof tcPhraseNommeUnContact110 === 'function' && tcPhraseNommeUnContact110(sujet)) return null;
+  const maj = function (x) { return x.charAt(0).toUpperCase() + x.slice(1); };
+  // Un seul mot (« équipe », « budget ») : « Réunion d’équipe », « Point sur le budget ».
+  if (sujet.split(' ').length === 1) {
+    const tete = /^rdv$/i.test(m[1]) ? 'Rendez-vous' : maj(m[1].toLowerCase());
+    return tete + ' ' + (m[2] === 'd\'' ? 'd’' : m[2].toLowerCase() + ' ') + s.replace(/'/g, '’');
+  }
+  return maj(sujet.replace(/'/g, '’'));
+}
+
+/** Mission 194 : « pour le lancement du nouveau projet » (mission 111) : sans l'article quand il reste au moins deux mots, avec sa majuscule. */
+function tcSansArticle194(motif) {
+  const m = String(motif || '').match(/^(?:le|la|les)\s+([\s\S]+)$|^l['’]([\s\S]+)$/i);
+  const reste = m ? (m[1] || m[2]).trim() : '';
+  if (!reste || reste.split(/\s+/).length < 2) return motif;
+  return reste.charAt(0).toUpperCase() + reste.slice(1);
+}
+
+/** « « Lancement du nouveau projet », » devant le jour de la confirmation, quand un sujet a été dit ; sinon rien. */
+function tcTitreDit194(g) {
+  const t = g && g.options && g.options.titre ? String(g.options.titre).trim() : '';
+  return t ? '« ' + t.charAt(0).toUpperCase() + t.slice(1) + ' », ' : '';
+}
+
 function tcDetecterRdvGroupe(texte) {
   const t = tcSansAccents(String(texte || '').toLowerCase());
   // « Trouve-nous un moment avec… », « Propose un déjeuner à Hugo et Gaëlle » : un moment, un repas, un café, une visio comptent (mission 51).
-  if (!/(rendez-?vous|\brdv\b|creneau|reunion|se voir|se retrouver|nous voir|se rencontrer|disponibilit|\bmoment\b|dejeuner|diner|\bcafe\b|\bverre\b|visio|\bappel\b|\bpoint\b|\bensemble\b)/.test(t)) return null;
+  // Mission 194 : sans ces mots, la réponse à « Aide-moi à créer une réunion. » ou « avec » deux contacts TimeCool et un moment.
+  if (!/(rendez-?vous|\brdv\b|creneau|reunion|se voir|se retrouver|nous voir|se rencontrer|disponibilit|\bmoment\b|dejeuner|diner|\bcafe\b|\bverre\b|visio|\bappel\b|\bpoint\b|\bensemble\b)/.test(t)
+    && !(typeof tcSansMotReunion194 === 'function' && tcSansMotReunion194(texte))) return null;
   if (/(annul|supprim|deplac|decal|retard|previen|avertis)/.test(t)) return null;
   const contacts = tcComptesCitesDansTexte(texte);
   // Un seul contact avec compte : seulement une recherche de creneau commun (prends / trouve / propose / fixe / cale… + rendez-vous, creneau, moment), sans heure ni question (chef, mission 56).
@@ -42308,13 +42479,18 @@ function tcOptionsGroupeDepuisTexte(texte, options) {
     const _repas = String(texte || '').match(/\b(?:un|une) ((?:dîner|diner|déjeuner|dejeuner|brunch|apéro|apero)(?: entre [a-zà-ÿ]+)?)/i);
     if (_repas) o.titre = _repas[1].charAt(0).toUpperCase() + _repas[1].slice(1);
   }
+  // Mission 194 : « une réunion de lancement du nouveau projet » : « Lancement du nouveau projet ».
+  if (!o.titre && typeof tcSujetReunion194 === 'function') {
+    const _s194 = tcSujetReunion194(texte);
+    if (_s194) o.titre = _s194;
+  }
   // Mission 111 : le motif (« pour aller boire un verre ») : « RDV Alice, Chloé, Virginie : boire un verre ».
   if (!o.titre) {
     const mm = String(texte || '').match(/\bpour (?:aller )?(.+)$/i);
     if (mm) {
       const motif = mm[1].replace(/\s*(?:,\s*)?\b(?:après (?:le |la |mon |ma )?(?:boulot|travail|taf|bureau|job|journée)|ce soir|le soir|en soirée|en fin de journée|cette semaine|la semaine prochaine|demain|aujourd['’]hui|après-demain|ce week-end)\b/gi, '').replace(/[\s,.;!?]+$/, '').trim();
       if (motif && motif.length <= 40 && motif.split(/\s+/).length <= 6 && !(typeof tcPhraseNommeUnContact110 === 'function' && tcPhraseNommeUnContact110(motif))
-        && !(typeof tcMotifEstUnMoment111 === 'function' && tcMotifEstUnMoment111(motif))) o.titre = motif;
+        && !(typeof tcMotifEstUnMoment111 === 'function' && tcMotifEstUnMoment111(motif))) o.titre = typeof tcSansArticle194 === 'function' ? tcSansArticle194(motif) : motif;
     }
   }
   return Object.keys(o).length ? o : null;
@@ -42352,6 +42528,11 @@ async function tcGererRdvGroupe(texte, intention) {
     }
   }
   if (typeof tcOptionsGroupeDepuisTexte === 'function') intention = Object.assign({}, intention, { options: tcOptionsGroupeDepuisTexte(texte, intention.options) });
+  // Mission 194 : l'heure dite (« mardi prochain à 10 heures ») est vérifiée chez tout le monde, jamais oubliée.
+  {
+    const _m194 = typeof tcMomentDit194 === 'function' ? tcMomentDit194(texte) : null;
+    if (_m194) intention = Object.assign({}, intention, { options: Object.assign({}, intention.options || {}, { moment194: _m194 }) });
+  }
   // Chef, 18/11 : un seul « Je m’en occupe » : l’invitation l’a dit, la carte de la 122 commence par « Chez … ».
   if (_dejaPris) intention = Object.assign({}, intention, { options: Object.assign({}, intention.options || {}, { _dejaPris: true }) });
   const references = intention.contacts.map(function (c) { return c.referenceCompte; });
@@ -42398,7 +42579,11 @@ async function tcProposerRdvGroupe(references, duree, preambule, type, options) 
   renderCharlyChat();
   let r;
   // Mission 113 : la demande part tout de suite ; pendant ce temps, la bulle dit chaque personne consultée, puis la comparaison.
-  const _demande = Promise.resolve().then(function () { return TC_BACKEND.proposerRdvGroupe(references, duree, type, options || undefined); })
+  const _demande = Promise.resolve().then(function () {
+    // Mission 194 : une heure dite : ce jour-là heure par heure, et les créneaux communs les plus proches.
+    if (options && options.moment194 && typeof tcDemandeAvecHeure194 === 'function') return tcDemandeAvecHeure194(references, duree, type, options);
+    return TC_BACKEND.proposerRdvGroupe(references, duree, type, options || undefined);
+  })
     .then(function (v) { return { v: v }; }, function (e) { return { e: e }; });
   if (typeof tcEtapesConsultation113 === 'function') await tcEtapesConsultation113(_noms);
   else typeof tcEtapeAttente === 'function' && await tcEtapeAttente(tcTexteAttente('agendaDe', _noms));
@@ -42406,7 +42591,9 @@ async function tcProposerRdvGroupe(references, duree, preambule, type, options) 
     const _rep = await _demande;
     if (_rep.e) throw _rep.e;
     r = _rep.v;
-    if (options && options.des && r && Array.isArray(r.creneaux) && !r.creneaux.length) {
+    // Mission 194 : « Nadia n’est pas libre mardi 15 décembre à 10h. », en tête de la carte.
+    if (r && r._preambule194) preambule = r._preambule194 + (preambule ? ' ' + preambule : '');
+    if (options && options.des && !options.moment194 && r && Array.isArray(r.creneaux) && !r.creneaux.length) {
       const sansSoir = Object.assign({}, options), _des = options.des; delete sansSoir.des;
       const r2 = await TC_BACKEND.proposerRdvGroupe(references, duree, type, sansSoir);
       if (r2 && Array.isArray(r2.creneaux) && r2.creneaux.length) {
@@ -42620,7 +42807,7 @@ function tcRendreGroupe(m) {
   // Mission 176 : depuis la 176, la confirmation est un message sous la bulle du créneau (règle d'or 2) ; la carte garde ses créneaux.
   if (g.etat === 'fait' && g.resultat && !g._confirme176) {
     const r = g.resultat;
-    h += '✅ C’est noté : <b>' + escapeHTMLSafe(r.libelle || '') + ' à ' + escapeHTMLSafe((r.heure || '').replace(':', 'h'))
+    h += '✅ C’est noté : ' + escapeHTMLSafe(typeof tcTitreDit194 === 'function' ? tcTitreDit194(g) : '') + '<b>' + escapeHTMLSafe(r.libelle || '') + ' à ' + escapeHTMLSafe((r.heure || '').replace(':', 'h'))
       + '</b>, avec ' + tcListeDePrenoms(r.inclus) + '. Chacun l’a dans son agenda.'
       + ((r.lieu || (g.options && g.options.lieu)) ? '<div style="margin-top:6px;">📍 ' + escapeHTMLSafe(r.lieu || g.options.lieu) + '</div>' : '');
     if (r.exclus && r.exclus.length) h += '<div style="margin-top:6px; color:#8a6500;">Pas ajouté chez ' + tcListeDePrenoms(r.exclus) + ' : déjà pris à ce moment-là.</div>';
@@ -42701,7 +42888,7 @@ async function tcConfirmerRdvGroupe(id, i) {
   g._confirme176 = true; g.choisi = i;
   // (Démonstration : la confirmation dit déjà « Chacun l’a dans son agenda » : pas de « C’est calé » en plus, ni un second bouton.)
   if (typeof _tcDemo !== 'undefined' && _tcDemo && _tcDemo.valerie) _tcDemo.cale = false;
-  charlyIA.history.push({ role: 'assistant', nature: 'reponse', content: '✅ C’est noté : ' + (r.libelle || '') + ' à ' + String(r.heure || '').replace(':', 'h') + ', avec ' + tcListeDePrenoms(r.inclus) + '. Chacun l’a dans son agenda.'
+  charlyIA.history.push({ role: 'assistant', nature: 'reponse', content: '✅ C’est noté : ' + (typeof tcTitreDit194 === 'function' ? tcTitreDit194(g) : '') + (r.libelle || '') + ' à ' + String(r.heure || '').replace(':', 'h') + ', avec ' + tcListeDePrenoms(r.inclus) + '. Chacun l’a dans son agenda.'
     + ((r.lieu || (g.options && g.options.lieu)) ? '\n📍 ' + (r.lieu || g.options.lieu) : '')
     + (r.exclus && r.exclus.length ? '\nPas ajouté chez ' + tcListeDePrenoms(r.exclus) + ' : déjà pris à ce moment-là.' : '') });
   renderCharlyChat();
@@ -43544,6 +43731,8 @@ const TC_BACKEND = {
     if (tcTypeRdvValide(type)) corps.type = type;
     // Mission 46 : le titre et la catégorie du rendez-vous créé par le questionnaire ; sans eux, comme avant (les prénoms).
     if (options && options.titre) corps.titre = options.titre;
+    // Mission 194 : le sujet dit à Charly est le titre entier (sans « RDV … : »).
+    if (options && options.titre && options.titre_seul) corps.titre_seul = true;
     if (options && options.cat) corps.cat = options.cat;
     // Mission 118 : le lieu dit dans la phrase, inscrit chez tout le monde.
     if (options && options.lieu) corps.lieu = String(options.lieu).slice(0, 255);

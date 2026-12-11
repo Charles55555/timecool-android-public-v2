@@ -5079,6 +5079,10 @@ switch ($route) {
         // Mission 46 : le titre et la catégorie du questionnaire « Créer un nouveau rdv » ; sans eux, comme avant (les prénoms, Travail).
         $titreDonne = Entree::texte('titre', 120);
         $titreDonne = $titreDonne === null ? null : (texteSur($titreDonne) !== '' ? texteSur($titreDonne) : null);
+        // Mission 194 (chef, 11/12) : le sujet dit à Charly (« lancement du nouveau projet ») devient le titre entier du rendez-vous
+        // chez tout le monde, et le message reçu le cite. Sans titre_seul (questionnaire « Créer un nouveau rdv »), comme avant.
+        $titreSeul = $titreDonne !== null && !empty($corps['titre_seul']);
+        $titreCap = $titreDonne === null ? '' : mb_strtoupper(mb_substr($titreDonne, 0, 1)) . mb_substr($titreDonne, 1);
         $catDonnee = Entree::texte('cat', 20);
         if ($catDonnee !== null && !in_array($catDonnee, ['travail', 'sante', 'famille', 'amis', 'sport', 'voyages', 'personnel', 'perso'], true)) {
             $catDonnee = null;
@@ -5131,9 +5135,9 @@ switch ($route) {
             // retrouve pour les prévenir (un rendez-vous à plusieurs n'a pas de fiche contact unique).
             // Mission 149 : en visio, le lien de celui qui organise, joint chez tout le monde.
             $lienVisio = $typeRdv === 'visio' ? lienVisioDuCompte((int) $moi['id']) : null;
-            $entree = static function (string $noms, array $avec = []) use ($jour, $heure, $duree, $uid, $typeRdv, $titreDonne, $catDonnee, $lieuDonne, $lienVisio): array {
+            $entree = static function (string $noms, array $avec = []) use ($jour, $heure, $duree, $uid, $typeRdv, $titreDonne, $catDonnee, $lieuDonne, $lienVisio, $titreSeul, $titreCap): array {
                 // Mission 111 : « RDV Michel Martin », « RDV Alice, Chloé : boire un verre ».
-                $titre = 'RDV ' . $noms . ($titreDonne !== null ? ' : ' . $titreDonne : '');
+                $titre = $titreSeul ? $titreCap : 'RDV ' . $noms . ($titreDonne !== null ? ' : ' . $titreDonne : '');
                 return [
                     'invites' => $avec,
                     ...visioDuRdv($typeRdv, $lienVisio, false),
@@ -5175,7 +5179,7 @@ switch ($route) {
                 $autres = array_values(array_filter($prenomsInclus, static fn(string $p): bool => $p !== $inv['prenom']));
                 messagePoser(
                     $moi, $inv['compte'],
-                    'Rendez-vous confirmé' . motTypeMessage($typeRdv) . ' : ' . $libelle . ' à ' . date('H\hi', $debutTs)
+                    'Rendez-vous confirmé' . motTypeMessage($typeRdv) . ' : ' . ($titreSeul ? '« ' . $titreCap . ' », ' : '') . $libelle . ' à ' . date('H\hi', $debutTs)
                         . ', avec ' . implode(', ', array_merge([$moiNom], $autres)) . '.',
                     null, null, null, null, null, false,
                     $lienVisio !== null ? ['visio' => $lienVisio] : null   // mission 149

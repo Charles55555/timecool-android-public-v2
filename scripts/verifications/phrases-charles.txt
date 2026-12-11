@@ -284,3 +284,12 @@ Décale à 2h | Ajoute dentiste demain à 15h | texte:^D’accord : la propositi
 Décale à 2h du matin | Ajoute dentiste demain à 15h | texte:^D’accord : la proposition est maintenant mercredi .* à 2h\. Tu la valides \? && sans:14h
 Décale le coiffeur de demain à 2h |  | texte:rendez-vous déplacé && texte:« Coiffeur » : Mercredi 25 novembre 14h à 15h && sans:Je ne trouve pas && sans:pas bien compris
 Décale le coiffeur de demain à 2h du matin |  | texte:rendez-vous déplacé && texte:« Coiffeur » : Mercredi 25 novembre 02h à 03h && sans:14h && sans:Je ne trouve pas
+
+# --- Mission 194 (chef, 11/12) : la réunion à plusieurs, phrases de la nuit du 11/12 (compte de Lucas, rejouées avec Alice, Chloé et Virginie) ---
+La semaine prochaine, avec Alice, Chloé et Virginie, pour le lancement du nouveau projet. | Aide-moi à créer une réunion. | texte:Par téléphone, en personne ou en visio && sans:Quel jour
+Alice, Chloé et Virginie. | Aide-moi à créer une réunion. | texte:Par téléphone, en personne ou en visio && sans:Quel jour
+Une réunion la semaine prochaine avec Alice, Chloé et Virginie, pour le lancement du nouveau projet. |  | texte:Par téléphone, en personne ou en visio && sans:Quel jour exactement
+Réunion avec Alice, Chloé et Virginie. |  | texte:Par téléphone, en personne ou en visio
+Mardi prochain à 10 heures, une réunion de lancement du nouveau projet avec Alice, Chloé et Virginie. |  | texte:Par téléphone, en personne ou en visio && sans:Quel jour
+# (Ce qui ne change pas : un seul rendez-vous « la semaine prochaine » demande toujours le jour.)
+Rendez-vous chez le dentiste la semaine prochaine |  | texte:^Quel jour exactement \?
