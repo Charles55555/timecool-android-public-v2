@@ -55,7 +55,9 @@ function Appareil(stock, compte, serveur, journal) {
   ['const TC_SYNC_VERSION_KEY = [^;]*;', 'const TC_SYNC_EMPREINTES_KEY = [^;]*;', 'const TC_COMPTE_LOCAL_KEY = [^;]*;', 'const TC_NETTOYAGE_KEY = [^;]*;', 'const TC_NETTOYAGE_VERSION = [^;]*;', 'const TC_JETON_CLE = [^;]*;', 'const TC_BOUCLE_MAX = [^;]*;', 'const TC_BOUCLE_FENETRE_MS = [^;]*;', 'const TC_SYNC_FILET = [^;]*;']
     .forEach((re) => { const c = constante(re); if (c) vm.runInContext(c, ctx); else { ko++; console.log('  KO  introuvable : ' + re); } });
   vm.runInContext('let _tcSyncEnCours = false; let _tcSyncMinuteur = null; let _tcSyncBientot = null; let _tcDernierTourComplet = 0; let _tcSonde = null; let _tcOngletARecharger = false; let _tcRechargementsComplets = []; let _tcSyncBloquee = false; let _tcDernierTirage = null;', ctx);
-  ['tcSyncCompte', 'tcSyncEtat', 'tcSyncPoserVersion', 'tcCompteDuStockage', 'tcOngletARechargerMaintenant', 'tcOngletPerime', 'tcNoterRechargementComplet', 'tcReparerDonneesLocales', 'tcSyncTirer', 'tcSyncTour', 'tcSyncSonde']
+  // Mission 199 : la version de l'onglet et ce qu'il connaît (relu du stockage).
+  if (/function tcSyncConnuDepuisAppareil199\(/.test(page)) vm.runInContext('let _tcSyncVersionIci = null; const _tcSyncConnuIci = {};', ctx);
+  ['tcSyncCompte', 'tcSyncEtat', 'tcSyncPoserVersion', 'tcCompteDuStockage', 'tcOngletARechargerMaintenant', 'tcOngletPerime', 'tcNoterRechargementComplet', 'tcReparerDonneesLocales', 'tcSyncTirer', 'tcSyncTour', 'tcSyncSonde'].concat(/function tcSyncConnuDepuisAppareil199\(/.test(page) ? ['tcSyncEmpreintes', 'tcSyncConnuDepuisAppareil199'] : [])
     .forEach((n) => { const f = fonction(page, n); if (f) vm.runInContext(f, ctx); else { ko++; console.log('  KO  ' + n + ' introuvable'); } });
   return ctx;
 }

@@ -71,9 +71,11 @@ function Appareil(serveur) {
   const reglage = bloc('  reglage: {');
   if (reglage) vm.runInContext('const TC_SYNC_TYPES = { reglage: ' + reglage + ' };', ctx); else { ko++; console.log('  KO  TC_SYNC_TYPES.reglage introuvable'); }
   vm.runInContext('let _tcSyncVusIci = {}; let _tcSyncEnCours = false; let _tcSyncBloquee = false; let _tcOngletARecharger = false; let _tcRechargementsComplets = []; let _tcSonde = null; let _tcDernierTirage = null; let _tcDernierTourComplet = 0; let _tcSyncBientot = null; let _tcSuppressionEnAttente = null; let _tcDeplacementEnAttente = null; let _tcImprevuEnAttente = 0; let _tcGroupeEnAttente = 0; let _isolatedCalendarId = null;', ctx);
+  // Mission 199 : ce que l'onglet a reçu ou envoyé, sa version, les questions en attente.
+  { const m199 = page.match(/const _tcSyncConnuIci = [\s\S]*?let _tcSyncFile199 = Promise\.resolve\(\);/); if (m199) vm.runInContext(m199[0], ctx); }
   ['tcJeton', 'tcCleTransferable', 'tcCleReglage', 'tcSyncCanon', 'tcSyncEmpreinte', 'tcSyncCompte', 'tcSyncEtat', 'tcSyncPoserVersion', 'tcSyncEmpreintes', 'tcSyncPoserEmpreintes', 'tcAssainirRecu',
    'tcSyncModifieIci', 'tcSyncAppliquer', 'tcSyncTirer', 'tcSyncPousser', 'tcSyncTour', 'tcCompteDuStockage', 'tcOngletARechargerMaintenant', 'tcOngletPerime', 'tcNoterRechargementComplet', 'tcPreparerAppareilPourCompte', 'tcViderDonneesDuCompte', 'loadCustomCalendars', 'saveCustomCalendars',
-   'savePreference', 'applyTheme', 'selectLanguageFromSettings', 'tcAppliquerLangueRecue', 'tcViderChampsConnexion', 'logoutUser']
+   'savePreference', 'applyTheme', 'selectLanguageFromSettings', 'tcAppliquerLangueRecue', 'tcViderChampsConnexion', 'logoutUser'].concat(/function tcSyncRetirer199\(/.test(page) ? ['tcSyncRetirer199', 'tcSyncConnuDepuisAppareil199', 'tcSyncNom199', 'tcSyncSupprimeAilleurs199'] : [])
     .forEach((n) => { if (n === 'tcJeton') { vm.runInContext('function tcJeton() { return jeton; }', ctx); return; } const f = fonction(page, n); if (f) vm.runInContext(f, ctx); else { ko++; console.log('  KO  ' + n + ' introuvable'); } });
   // tcSyncBientot : le vrai programme un tour a 1,5 s ; ici il est note, et le tour est joue a la main quand le scenario le dit.
   vm.runInContext('let _bientot = 0; function tcSyncBientot() { _bientot++; }', ctx);

@@ -5068,3 +5068,22 @@ ouverte. Charly a proposé « Rendez-vous » (titre perdu), avec une adresse où
   qu'une fois.
 - Suites : verif-photo198 (23, au vendredi 11/12 23h), verif-lecture163 (date passée), batterie de dates (aujourd'hui et hier à
   une heure passée). API non touchée.
+
+## 12/12/2026 (nuit) — Mission 199 : une suppression faite sur un appareil n'est plus ressuscitée par un autre resté ouvert
+
+Cas réel (compte d'essai, 11/12) : un rendez-vous retiré revenait 3 à 9 s après, renvoyé par un navigateur resté ouvert.
+Reproduit avec deux navigateurs sans tête (A, B) et un deuxième onglet de B (B2), compte jetable, API locale. Trois causes :
+1. Son propre écho : le curseur n'avance pas après un envoi (nos écritures nous reviennent) ; A crée puis supprime avant son tour
+   suivant : sa création lui revenait au tirage, était remise (objet absent ici = « pas modifié ici »), puis renvoyée.
+2. Le deuxième onglet : curseur et empreintes sont partagés par les onglets, la liste ne l'est pas. B1 reçoit la suppression,
+   avance le curseur commun et efface l'empreinte ; B2, en retard, ne reçoit jamais la suppression et renvoie l'objet comme neuf.
+3. Un objet vraiment modifié ici puis supprimé ailleurs : gardé et renvoyé sans rien dire.
+Correction, page : chaque onglet retient ce qu'il a lui-même reçu ou envoyé (_tcSyncConnuIci, relu avec le stockage) et la
+version que sa mémoire a atteinte (_tcSyncVersionIci) ; il tire depuis elle ; son propre écho ou une copie inchangée ne remet
+pas un objet supprimé ici ; une suppression reçue pour un objet inchangé s'applique ; un objet vraiment modifié :
+« Ce rendez-vous a été supprimé sur un autre appareil. » « Le garder » / « Le supprimer ici aussi » (ni clic à côté ni Échap ne
+décident, rien ne part avant la réponse). Un objet sans aucune empreinte (créé ou remis ici, « remets-le » du 15/10) tient comme
+avant. API : POST /sync porte « base » (la version de l'onglet) ; un objet supprimé après elle n'est pas recréé (refuses), la
+page retire sa copie ou demande ; « garder » le recrée. Sans base (vieille page) : comme avant. Aucune table ni colonne : la
+trace est la ligne gardée avec supprime = 1. Aucune requête de plus. La page seule corrige les trois cas, même avec l'API
+d'avant ; l'API est le filet. Suite verif-sync-deux-appareils199 (18) ; verif-sync-local-gagne, verif-boucle-compte et verif-reglages-compte-simule complétées (variables 199).

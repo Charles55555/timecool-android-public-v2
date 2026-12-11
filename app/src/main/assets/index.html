@@ -9569,12 +9569,14 @@ function tcModale(options) {
     ov.appendChild(boite);
 
     // Un clic hors de la boite equivaut a annuler, comme partout ailleurs
-    // dans l'application.
+    // dans l'application. Mission 199 : sauf quand les deux boutons sont deux vrais choix (horsBoite: false) :
+    // ni un clic à côté ni Échap ne décident à la place de l'utilisateur.
     ov.onclick = function (e) {
-      if (e.target === ov) fermer(options.saisie ? null : false);
+      if (e.target === ov && options.horsBoite !== false) fermer(options.saisie ? null : false);
     };
 
     function auClavier(e) {
+      if (e.key === 'Escape' && options.horsBoite === false) { e.preventDefault(); return; }
       if (e.key === 'Escape') { e.preventDefault(); fermer(options.saisie ? null : false); }
       else if (e.key === 'Enter' && (options.saisie || !champ)) { e.preventDefault(); oui.click(); }
     }
@@ -44253,10 +44255,11 @@ const TC_BACKEND = {
     return d.version || 0;
   },
 
-  /** Ce que cet appareil a modifié. Un contenu nul vaut suppression. */
-  async syncPousser(elements) {
-    const d = await tcAppel('POST', '/sync', { elements: elements });
-    return { version: d.version || 0 };
+  /** Ce que cet appareil a modifié. Un contenu nul vaut suppression. Mission 199 : base = la version que la mémoire de
+   *  l'onglet a atteinte ; refuses = ce que le serveur n'a pas recréé (supprimé ailleurs après cette version). */
+  async syncPousser(elements, base) {
+    const d = await tcAppel('POST', '/sync', typeof base === 'number' ? { elements: elements, base: base } : { elements: elements });
+    return { version: d.version || 0, refuses: Array.isArray(d.refuses) ? d.refuses : [] };
   },
 
   // ─── Espace administrateur ───────────────────────────────────
@@ -46102,6 +46105,58 @@ function tcSyncModifieIci(t, local, empreinte, neuf) {
   return tcSyncEmpreinte(local) !== empreinte;
 }
 
+/* ═══ Mission 199 (chef, 11/12) : un élément supprimé sur un appareil n'est plus ressuscité par un autre resté ouvert ═══
+   Trois causes, reproduites avec deux navigateurs et un deuxième onglet (verif-sync-deux-appareils199) :
+   1. son propre écho : créé puis supprimé ici avant le tour suivant, l'objet revenait au tirage (le curseur n'avance pas après
+      un envoi : nos écritures nous reviennent) et était remis, puis renvoyé ;
+   2. un deuxième onglet : curseur et empreintes sont partagés par les onglets, la liste ne l'est pas ; l'onglet resté en retard
+      ne recevait jamais la suppression, ne trouvait plus l'empreinte, et renvoyait l'objet comme neuf ; une suppression reçue
+      sans empreinte passait aussi pour « modifié ici » ;
+   3. un objet vraiment modifié ici puis supprimé ailleurs : gardé et renvoyé sans rien dire.
+   Désormais : chaque onglet retient ce qu'il a lui-même reçu ou envoyé (_tcSyncConnuIci) et la version que sa mémoire a atteinte
+   (_tcSyncVersionIci, envoyée au serveur comme « base ») ; « modifié ici » = l'objet a réellement changé depuis ; une
+   suppression reçue pour un objet inchangé est appliquée ; un objet vraiment modifié : « Ce rendez-vous a été supprimé sur un
+   autre appareil. », « Le garder » / « Le supprimer ici aussi », rien ne part avant la réponse. Le serveur refuse de recréer
+   un objet supprimé après la base (refuses) : la page retire alors sa copie, ou demande si elle l'avait modifiée. */
+const _tcSyncConnuIci = {};      // cle → empreinte reçue ou envoyée en dernier par CET onglet
+let _tcSyncVersionIci = null;    // version que la mémoire de cet onglet a atteinte (son dernier tirage)
+const _tcSyncSuspens199 = {};    // cle → en attente de « Le garder » / « Le supprimer ici aussi » : rien ne part
+const _tcSyncGarder199 = {};     // cle → « Le garder » : renvoyé avec garder (le serveur le recrée)
+const TC_SYNC_DEMANDE199 = { rdv: 'Ce rendez-vous', tache: 'Cette tâche', anniversaire: 'Cet anniversaire', contact: 'Ce contact' };
+let _tcSyncFile199 = Promise.resolve();
+
+/** Le nom de l'objet, pour la question (« « Dentiste », dimanche 20 décembre à 10h »). */
+function tcSyncNom199(type, o) {
+  const nom = String((o && (o.title || o.name || o.nom || o.text || o.texte)) || '').trim();
+  if (type === 'rdv' && o && o.date && typeof tcQuandDit198 === 'function') { try { return '« ' + nom + ' », ' + tcQuandDit198(o); } catch (e) {} }
+  return nom ? '« ' + nom + ' »' : '';
+}
+
+/** Vraiment modifié ici puis supprimé ailleurs : la question, une à la fois ; rien ne part avant la réponse. */
+function tcSyncSupprimeAilleurs199(type, uid, o) {
+  const cle = type + ':' + uid;
+  if (_tcSyncSuspens199[cle]) return;
+  _tcSyncSuspens199[cle] = { type: type, uid: uid };
+  _tcSyncFile199 = _tcSyncFile199.then(async function () {
+    const t = TC_SYNC_TYPES[type];
+    const local = (t.lire() || []).find(function (x) { return t.id(x) === uid; }) || o;
+    const nom = tcSyncNom199(type, local);
+    const garder = await tcModale({ icone: '🔄', titre: (TC_SYNC_DEMANDE199[type] || 'Cet élément') + ' a été supprimé sur un autre appareil.',
+      texte: (nom ? nom + '. ' : '') + 'Tu l’avais modifié ici.', libelleAnnuler: 'Le garder', libelleValider: 'Le supprimer ici aussi', horsBoite: false });
+    delete _tcSyncSuspens199[cle];
+    if (garder) {   // « Le supprimer ici aussi » (le bouton de droite)
+      delete _tcSyncConnuIci[cle];
+      await t.poser((t.lire() || []).filter(function (x) { return t.id(x) !== uid; }));
+      if (typeof showToast === 'function') showToast('🗑️ Supprimé ici aussi' + (nom ? ' : ' + nom : '') + '. Il n’est plus sur aucun de tes appareils.');
+    } else {
+      _tcSyncGarder199[cle] = true;
+      if (typeof showToast === 'function') showToast('✅ Gardé' + (nom ? ' : ' + nom : '') + '. Il revient sur tes autres appareils. Pour l’enlever : ouvre-le, puis 🗑️ Supprimer.');
+    }
+    if (typeof render === 'function') { try { render(); } catch (e) {} }
+    if (typeof tcSyncBientot === 'function') tcSyncBientot();
+  }).catch(function () {});
+}
+
 async function tcSyncAppliquer(elements) {
   const parType = {};
   elements.forEach(function (e) {
@@ -46126,18 +46181,44 @@ async function tcSyncAppliquer(elements) {
     parType[type].forEach(function (e) {
       const cle = type + ':' + e.uid;
       const i = rang[e.uid];
-      // Modifie ici depuis le dernier tour : on garde la valeur locale et son ancienne empreinte, elle sera poussee.
-      if (tcSyncModifieIci(t, i === undefined ? undefined : liste[i], empreintes[cle], etatNeuf)) { recus++; return; }
+      const local = i === undefined ? undefined : liste[i];
+      // Mission 199 : ce que CET onglet a reçu ou envoyé en dernier ; à défaut, ce que l'appareil connaît.
+      const connu = _tcSyncConnuIci[cle] !== undefined ? _tcSyncConnuIci[cle] : empreintes[cle];
+      if (_tcSyncSuspens199[cle]) { recus++; return; }   // la question est posée : rien ne bouge avant la réponse
       if (e.supprime) {
+        // Mission 199 : une suppression reçue s'applique, sauf si l'objet a VRAIMENT changé ici depuis (alors on demande).
+        // Ce que l'onglet connaît vient désormais de sa propre mémoire (relue avec le stockage, ou reçue) : un onglet en retard
+        // ne prend plus l'empreinte effacée par un autre onglet pour un « modifié ici ». Sans aucune empreinte, l'objet a été
+        // créé (ou remis, « remets-le ») ici et jamais envoyé : il tient, et part au tour de poussée (comme avant).
+        if (local !== undefined && local !== null && !t.lectureSeule) {
+          if (connu === undefined && !etatNeuf) { recus++; return; }
+          if (connu !== undefined && tcSyncEmpreinte(local) !== connu) {
+            if (TC_SYNC_DEMANDE199[type]) tcSyncSupprimeAilleurs199(type, e.uid, local);
+            recus++;
+            return;
+          }
+        }
         if (i !== undefined) { liste[i] = null; touche = true; }
         delete empreintes[cle];
-      } else if (e.contenu) {
+        delete _tcSyncConnuIci[cle];
+        delete _tcSyncGarder199[cle];
+        recus++;
+        return;
+      }
+      // Mission 199 : supprimé ici et pas encore annoncé (connu, vu dans cet onglet, absent) : son propre écho, ou une copie
+      // inchangée, ne le remet pas ; la suppression part au tour de poussée.
+      if (local === undefined && e.contenu && !t.lectureSeule && _tcSyncVusIci[cle] && connu !== undefined
+        && tcSyncEmpreinte(tcAssainirRecu(type, e.contenu)) === connu) { recus++; return; }
+      // Modifie ici depuis le dernier tour : on garde la valeur locale et son ancienne empreinte, elle sera poussee.
+      if (tcSyncModifieIci(t, local, connu, etatNeuf)) { recus++; return; }
+      if (e.contenu) {
         const contenuSur = tcAssainirRecu(type, e.contenu);
         if (i !== undefined) liste[i] = contenuSur; else liste.push(contenuSur);
         // Pas d'empreinte pour un objet en lecture seule : elle servirait
         // uniquement à détecter une modification locale, qui n'existe pas.
         if (!t.lectureSeule) empreintes[cle] = tcSyncEmpreinte(contenuSur);
         _tcSyncVusIci[cle] = true;
+        if (!t.lectureSeule) _tcSyncConnuIci[cle] = empreintes[cle];   // mission 199 : connu de cet onglet
         touche = true;
       }
       recus++;
@@ -46153,8 +46234,18 @@ async function tcSyncAppliquer(elements) {
 }
 
 /** Récupère tout ce qui a changé depuis le dernier passage. */
+/** Mission 199 : ce que CET onglet sait = ce que l'appareil sait, à l'instant où sa mémoire a été (re)lue depuis le stockage. */
+function tcSyncConnuDepuisAppareil199() {
+  Object.keys(_tcSyncConnuIci).forEach(function (k) { delete _tcSyncConnuIci[k]; });
+  Object.assign(_tcSyncConnuIci, tcSyncEmpreintes());
+}
+
 async function tcSyncTirer() {
-  let version = tcSyncEtat().version;
+  // Mission 199 : chaque onglet tire depuis SA version (celle que sa mémoire a atteinte), jamais au-delà : un autre onglet a pu
+  // avancer le curseur commun sur une suppression que celui-ci n'a pas encore appliquée.
+  const etat0 = tcSyncEtat();
+  if (_tcSyncVersionIci === null || etat0.neuf) { _tcSyncVersionIci = etat0.version; tcSyncConnuDepuisAppareil199(); }
+  let version = Math.min(etat0.version, _tcSyncVersionIci);
   const compteTirage = tcSyncCompte();
   // Garde-fou (mission 41) : le curseur de ce compte etait avance ici, et le voila a zero. Trois fois en 30 s, passe ; au-dela, boucle.
   if (version === 0 && _tcDernierTirage && _tcDernierTirage.compte === compteTirage && _tcDernierTirage.version > 0 && tcNoterRechargementComplet()) return 0;
@@ -46168,15 +46259,29 @@ async function tcSyncTirer() {
     tcSyncPoserVersion(version);
     if (!d.suite) break;
   }
+  _tcSyncVersionIci = version;   // mission 199 : la mémoire de cet onglet est à jour jusque-là (la « base » envoyée au serveur)
   _tcDernierTirage = { compte: compteTirage, version: version };
   return recus;
 }
 
 /** Envoie ce qui a changé ici. */
+/** Mission 199 : retire de la mémoire (et du stockage) les objets supprimés ailleurs, inchangés ici. */
+async function tcSyncRetirer199(liste) {
+  const parType = {};
+  (liste || []).forEach(function (x) { (parType[x.type] = parType[x.type] || {})[x.uid] = true; delete _tcSyncConnuIci[x.type + ':' + x.uid]; });
+  for (const type of Object.keys(parType)) {
+    const t = TC_SYNC_TYPES[type];
+    if (!t || t.lectureSeule) continue;
+    await t.poser((t.lire() || []).filter(function (o) { return !parType[type][t.id(o)]; }));
+  }
+  if (Object.keys(parType).length && typeof render === 'function') { try { render(); } catch (e) {} }
+}
+
 async function tcSyncPousser() {
   const connues = tcSyncEmpreintes();
   const presentes = {};
   const aEnvoyer = [];
+  const aRetirer199 = [];
 
   Object.keys(TC_SYNC_TYPES).forEach(function (type) {
     const t = TC_SYNC_TYPES[type];
@@ -46189,9 +46294,23 @@ async function tcSyncPousser() {
       presentes[cle] = emp;
       _tcSyncVusIci[cle] = true;
       if (type === 'rdv' && typeof tcEstGoogle171b === 'function' && tcEstGoogle171b(o)) return;   // mission 171b : il descend de Google, il ne remonte pas
+      // Mission 199 : la question « supprimé sur un autre appareil » attend sa réponse : rien ne part, et l'empreinte d'avant reste
+      // (un autre onglet voit lui aussi l'objet modifié, il n'applique pas la suppression en silence).
+      if (_tcSyncSuspens199[cle]) { if (connues[cle] !== undefined) presentes[cle] = connues[cle]; else delete presentes[cle]; return; }
+      // « Le garder » : il repart, et le serveur le recrée.
+      if (_tcSyncGarder199[cle]) { aEnvoyer.push({ type: type, uid: uid, contenu: o, garder: true }); return; }
+      // Mission 199 : connu de CET onglet mais plus de l'appareil : un autre onglet a reçu (ou fait) sa suppression. Inchangé
+      // ici : on le retire aussi ; vraiment modifié ici : on demande. Jamais renvoyé comme neuf.
+      if (connues[cle] === undefined && _tcSyncConnuIci[cle] !== undefined && !t.lectureSeule) {
+        delete presentes[cle];
+        if (_tcSyncConnuIci[cle] === emp || !TC_SYNC_DEMANDE199[type]) aRetirer199.push({ type: type, uid: uid });
+        else tcSyncSupprimeAilleurs199(type, uid, o);
+        return;
+      }
       if (connues[cle] !== emp) aEnvoyer.push({ type: type, uid: uid, contenu: o });
     });
   });
+  await tcSyncRetirer199(aRetirer199);
 
   /*
    * Connu au tour précédent et absent maintenant : supprimé ici. On
@@ -46241,9 +46360,38 @@ async function tcSyncPousser() {
 
   // Par lots : le serveur en refuse plus de 500, et un envoi plus court
   // repart de moins loin après une coupure.
+  const refuses199 = [];
   for (let i = 0; i < aEnvoyer.length; i += 200) {
-    await TC_BACKEND.syncPousser(aEnvoyer.slice(i, i + 200));
+    // Mission 199 : la base (la version que la mémoire de cet onglet a atteinte) ; le serveur refuse de recréer ce qui a été
+    // supprimé après elle.
+    const r = await TC_BACKEND.syncPousser(aEnvoyer.slice(i, i + 200), _tcSyncVersionIci);
+    if (r && Array.isArray(r.refuses)) r.refuses.forEach(function (x) { refuses199.push(x); });
   }
+  // Ce qui est refusé : supprimé ailleurs après ce que cet onglet savait. Inchangé depuis ce que cet onglet (ou, à défaut,
+  // l'appareil) connaissait : un écho, un onglet en retard : retiré ; vraiment modifié ici : on demande.
+  const refuse = {};
+  const aRetirerRefuses = [];
+  refuses199.forEach(function (x) {
+    const cle = x.type + ':' + x.uid;
+    refuse[cle] = true;
+    const t = TC_SYNC_TYPES[x.type];
+    const o = t ? (t.lire() || []).find(function (y) { return t.id(y) === x.uid; }) : null;
+    const avant = _tcSyncConnuIci[cle] !== undefined ? _tcSyncConnuIci[cle] : connues[cle];
+    delete presentes[cle];
+    delete _tcSyncConnuIci[cle];
+    delete _tcSyncGarder199[cle];
+    if (!o) return;
+    if (avant === undefined || avant === tcSyncEmpreinte(o) || !TC_SYNC_DEMANDE199[x.type]) aRetirerRefuses.push(x);
+    else tcSyncSupprimeAilleurs199(x.type, x.uid, o);
+  });
+  // Ce qui a été envoyé est désormais connu de cet onglet tel quel.
+  aEnvoyer.forEach(function (x) {
+    const cle = x.type + ':' + x.uid;
+    if (refuse[cle]) return;
+    if (x.contenu === null) delete _tcSyncConnuIci[cle]; else _tcSyncConnuIci[cle] = presentes[cle];
+    if (x.garder) delete _tcSyncGarder199[cle];
+  });
+  await tcSyncRetirer199(aRetirerRefuses);
 
   /*
    * Le curseur n'avance PAS ici, volontairement.
@@ -46647,6 +46795,7 @@ function tcSyncDemarrer() {
         if (cles.indexOf(TC_MESSAGES_KEY) > -1 && typeof loadMessagesFromStorage === 'function') loadMessagesFromStorage();
         const charly = cles.indexOf(tcCleHistoriqueCharly()) > -1 && tcRelireCharlyAutreOnglet153();
         tcSyncNoterVus();
+        tcSyncConnuDepuisAppareil199();   // mission 199 : la mémoire relue vaut ce que l'appareil connaît
         if (typeof render === 'function') render();
         if (typeof updateBadges === 'function') updateBadges();
         if (typeof currentPage !== 'undefined') {

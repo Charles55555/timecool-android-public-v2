@@ -5736,7 +5736,14 @@ switch ($route) {
      */
     case 'POST /sync':
         $compte = Auth::compte();
-        $entrants = Entree::corps()['elements'] ?? null;
+        $corpsSync = Entree::corps();
+        $entrants = $corpsSync['elements'] ?? null;
+        // Mission 199 : la version que la mémoire de l'appareil a atteinte (son dernier tirage). Un objet supprimé APRÈS elle
+        // n'est pas recréé : l'appareil ne savait pas encore qu'il avait été supprimé (onglet en retard, son propre écho…).
+        // Absente (page d'avant la mission 199 : APK pas à jour, onglet non rechargé) : le comportement d'avant, rien de refusé.
+        // « garder » sur un élément : l'utilisateur a choisi « Le garder » après « supprimé sur un autre appareil ».
+        $baseSync = isset($corpsSync['base']) && is_numeric($corpsSync['base']) ? (int) $corpsSync['base'] : null;
+        $refuses = [];
         if (!is_array($entrants)) {
             Rep::erreur(400, 'elements_manquants', 'Champ elements attendu.');
         }
@@ -5771,6 +5778,16 @@ switch ($route) {
                     Rep::erreur(413, 'element_trop_gros', 'Élément trop volumineux.');
                 }
 
+                // Mission 199 : supprimé après la version connue de l'appareil : pas de résurrection (la trace est la ligne
+                // elle-même, gardée avec supprime = 1 ; aucune table de plus).
+                if (!$supprime && $baseSync !== null && empty($e['garder'])) {
+                    $avant = Db::un('SELECT version, supprime FROM elements WHERE compte_id = ? AND type = ? AND uid = ?',
+                        [$compte['id'], $type, $uid]);
+                    if ($avant !== null && (int) $avant['supprime'] === 1 && (int) $avant['version'] > $baseSync) {
+                        $refuses[] = ['type' => $type, 'uid' => $uid, 'version' => (int) $avant['version']];
+                        continue;
+                    }
+                }
                 $version++;
                 Db::req(
                     'INSERT INTO elements (compte_id, type, uid, contenu, version, supprime)
@@ -5801,7 +5818,7 @@ switch ($route) {
             googleAgendaRecopierPlusTard((int) $compte['id']);
         }
 
-        Rep::ok(['version' => $version, 'appliques' => $appliques]);
+        Rep::ok(['version' => $version, 'appliques' => $appliques, 'refuses' => $refuses]);   // mission 199 : refuses
 
     // ═══════════════════════════════════════════════════════════
     // ESPACE ADMINISTRATEUR

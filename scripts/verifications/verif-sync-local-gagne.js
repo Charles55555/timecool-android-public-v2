@@ -49,8 +49,11 @@ function contexte() {
   const reglage = bloc('  reglage: {');
   if (reglage) vm.runInContext('const TC_SYNC_TYPES = { reglage: ' + reglage + ' };', ctx); else { ko++; console.log('  KO  TC_SYNC_TYPES.reglage introuvable'); }
   vm.runInContext('let _tcSyncVusIci = {};', ctx);
+  // Mission 199 : ce que l'onglet a reçu ou envoyé, sa version, les questions en attente.
+  const m199 = page.match(/const _tcSyncConnuIci = [\s\S]*?let _tcSyncFile199 = Promise\.resolve\(\);/);
+  if (m199) vm.runInContext(m199[0], ctx);
   ['tcCleTransferable', 'tcCleReglage', 'tcSyncCanon', 'tcSyncEmpreinte', 'tcSyncCompte', 'tcSyncEtat', 'tcSyncPoserVersion', 'tcSyncEmpreintes', 'tcSyncPoserEmpreintes',
-   'tcAssainirRecu', 'tcSyncModifieIci', 'tcSyncAppliquer', 'tcSyncPousser']
+   'tcAssainirRecu', 'tcSyncModifieIci', 'tcSyncAppliquer', 'tcSyncPousser'].concat(/function tcSyncRetirer199\(/.test(page) ? ['tcSyncRetirer199', 'tcSyncConnuDepuisAppareil199', 'tcSyncNom199', 'tcSyncSupprimeAilleurs199'] : [])
     .forEach((n) => { const f = fonction(page, n); if (f) vm.runInContext(f, ctx); else { ko++; console.log('  KO  ' + n + ' introuvable'); } });
   return ctx;
 }

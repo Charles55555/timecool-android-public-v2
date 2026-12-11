@@ -378,6 +378,8 @@ lancer verif-retour           "$PAGE" "$API"
 lancer verif-statistiques     "$PAGE" "$API"
 lancer verif-sync             "$PAGE" "$API"
 lancer verif-sync-e2e         "$PAGE" "$API"
+# Mission 199 (chef, 12/12) : une suppression faite sur un appareil n est plus ressuscitée par un autre resté ouvert (deux navigateurs, un 2e onglet).
+lancer verif-sync-deux-appareils199 "$PAGE" "$API"
 lancer verif-comptes-jetables "$PAGE" "$API"
 lancer verif-comptes-jetables-e2e "$PAGE" "$API"
 lancer verif-sms-inscription "$PAGE" "$API"
