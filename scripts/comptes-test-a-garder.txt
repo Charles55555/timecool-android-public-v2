@@ -13,3 +13,5 @@ ines.garnier@exemple-timecool.fr
 alice.bernard@exemple-timecool.fr
 bruno.inconnu@exemple-timecool.fr
 chloe.martin@exemple-timecool.fr
+# Compte des contrôleurs de Google Play (mission 203, 16/12/2026) : identifiants sur le PC de Charles seulement.
+controle.googleplay@exemple-timecool.fr

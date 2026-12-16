@@ -5108,3 +5108,9 @@ d'avant ; l'API est le filet. Suite verif-sync-deux-appareils199 (18) ; verif-sy
 - Rien d'autre ne change : build-apk.yml et ios.yml identiques (empreintes vérifiées).
 - Vérifié : suite verif-cle-play201 ; le script joué hors dépôt avec le vrai pepk.jar sur deux keystores jetables (PKCS12 et JKS à deux mots de passe), un mauvais mot de passe et un secret absent : export correct, aucun mot de passe affiché, keystore effacé.
 - Non vérifié : l'atelier lui-même sur GitHub (il ne peut être lancé qu'après le push) ; le vrai keystore ; l'acceptation du fichier par la Play Console.
+
+## 16/12/2026 — Mission 203 : compte des contrôleurs de Google Play (session Codeur)
+
+- Compte d’essai neuf en production (XT0Y3G856RQV, controle.googleplay@exemple-timecool.fr, « Contrôle Google Play »), créé par le code de test (numéro fictif, aucun SMS). Il s’ouvre par e-mail et mot de passe ; les identifiants sont seulement sur le PC de Charles (dossier TimeCool-Google-Play).
+- Vérifié dans un Chrome neuf sur https://timecool.fr/app/ : « J’ai déjà un compte », connexion, arrivée directe sur Charly (aucune étape d’accueil) ; « Voir la démonstration » puis « Lancer la démonstration » : 25 contacts et la semaine de Valérie.
+- Ajouté à scripts/comptes-test-a-garder.txt : purger-comptes-test.sh ne l’efface jamais.
