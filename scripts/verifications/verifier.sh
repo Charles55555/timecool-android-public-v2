@@ -391,6 +391,8 @@ lancer verif-admin-champs "$PAGE" "$API"
 lancer verif-admin-ranger-tests "$PAGE" "$API"
 # Mission 200 : page administrateur, les 5 dernières connexions à droite, « Inscrit le … » à gauche ; table connexions (022).
 lancer verif-connexions200 "$PAGE" "$API"
+# Mission 201 : atelier « Exporter la clé pour Google Play » (PEPK), à la main seulement.
+lancer verif-cle-play201
 # Mission 157 : page administrateur, comptes bloqués en bleu ciel et bouton « Comptes bloqués (N) ».
 lancer verif-comptes-bloques157 "$PAGE"
 # Mission 150 : « Petite IA de TimeCool (à venir) », page administrateur seulement.

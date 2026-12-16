@@ -1,0 +1,60 @@
+name: Exporter la clé pour Google Play
+
+# Mission 201 (Charles, 16/12) : TimeCool sur Google Play avec NOTRE clé, la même que l'APK du site, pour que personne
+# n'ait à désinstaller. Google demande la clé exportée par son outil officiel PEPK, chiffrée avec SA clé publique
+# (scripts/play/encryption_public_key.pem, téléchargée de la Play Console de com.timecool.app) : seul Google peut la lire.
+# Les mots de passe ne vivent que dans les secrets GitHub : c'est l'atelier qui lance PEPK, personne ne les manipule.
+# Lancé À LA MAIN seulement (jamais sur un push). Ne touche ni à l'APK, ni aux Releases.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  exporter:
+    name: Exporter la clé de signature (PEPK, chiffrée pour Google Play)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      # pepk.jar n'est pas dans le dépôt : il vient de l'adresse officielle donnée par la Play Console.
+      - name: Télécharger PEPK (adresse officielle de Google)
+        run: |
+          for essai in 1 2 3; do
+            curl -fsSL -o "$RUNNER_TEMP/pepk.jar" https://www.gstatic.com/play-apps-publisher-rapid/signing-tool/prod/pepk.jar && break
+            echo "Tentative $essai en echec, nouvelle tentative dans 20 s."
+            sleep 20
+          done
+          unzip -tq "$RUNNER_TEMP/pepk.jar"
+          sha256sum "$RUNNER_TEMP/pepk.jar"
+
+      # Le keystore est écrit dans RUNNER_TEMP (hors du workspace) et effacé par le script, même en cas d'échec.
+      - name: Exporter la clé chiffrée
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: bash scripts/play/exporter-cle-play.sh "$RUNNER_TEMP/pepk.jar" "$RUNNER_TEMP/cle-play/timecool-cle-play.zip"
+
+      # Un seul fichier part : le zip de PEPK (clé chiffrée pour Google et certificat public), gardé 1 jour.
+      - name: Upload de la clé chiffrée en artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: TimeCool-cle-play
+          path: ${{ runner.temp }}/cle-play/timecool-cle-play.zip
+          retention-days: 1
+          if-no-files-found: error
+
+      - name: Effacer les fichiers temporaires
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/timecool-export.jks" "$RUNNER_TEMP/pepk-export.log" "$RUNNER_TEMP/pepk.jar" "$RUNNER_TEMP/cle-play"
