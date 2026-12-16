@@ -411,6 +411,98 @@ function colonneRangeTests(): bool
     return $oui;
 }
 
+/* ═══════════════════════════════════════════════════════════════
+   Mission 200 (Charles, 16/12) : les 5 dernières connexions de chaque inscrit, sur la page administrateur.
+   Une connexion = une requête avec session qui arrive après au moins 30 minutes sans activité du compte : aucune
+   session du compte vue depuis 30 minutes (sessions.vu_le), ou, s'il n'y a jamais eu de passage, une inscription
+   vieille de plus de 30 minutes. Jamais une ligne par clic. Une session toute neuve (vu_le = cree_le, posés à la
+   connexion) ne compte pas comme activité : revenir après une longue absence fait bien une connexion.
+   Lu AVANT que Auth::compte() ne note le passage (lib.php n'est pas modifié). Table connexions (migration 022) ;
+   on garde les 5 plus récentes par compte. Sans la table (migration pas encore jouée), rien n'est noté et la page
+   montre le dernier passage connu. Rien ici ne fait échouer une requête.
+   ═══════════════════════════════════════════════════════════════ */
+const CONNEXION_PAUSE_MINUTES = 30;
+const CONNEXIONS_GARDEES = 5;
+
+/** La table connexions existe-t-elle (migration 022 jouée) ? Lu une fois par requête, et seulement quand il le faut. */
+function tableConnexions(): bool
+{
+    static $oui = null;
+    if ($oui === null) {
+        $l = Db::un("SELECT COUNT(*) AS n FROM information_schema.TABLES
+                      WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'connexions'");
+        $oui = (int) ($l['n'] ?? 0) > 0;
+    }
+    return $oui;
+}
+
+/** Note une connexion si le compte de la session revient après 30 minutes sans activité. Appelée avant chaque route. */
+function connexionNoter(): void
+{
+    $entete = $_SERVER['HTTP_AUTHORIZATION'] ?? '';
+    if ($entete === '' && function_exists('apache_request_headers')) {
+        $h = apache_request_headers();
+        $entete = $h['Authorization'] ?? $h['authorization'] ?? '';
+    }
+    if (!preg_match('/^Bearer\s+([0-9a-f]{64})$/i', $entete, $m)) {
+        return;
+    }
+    try {
+        $l = Db::un(
+            'SELECT c.id,
+                    COALESCE((SELECT MAX(s2.vu_le) FROM sessions s2
+                               WHERE s2.compte_id = c.id AND NOT (s2.id = s.id AND s2.vu_le <= s2.cree_le)), c.cree_le)
+                      < NOW() - INTERVAL ' . CONNEXION_PAUSE_MINUTES . ' MINUTE AS revient
+               FROM sessions s
+               JOIN comptes c ON c.id = s.compte_id
+              WHERE s.jeton_hash = ? AND s.revoque_le IS NULL AND s.expire_le > NOW() AND c.cloture_le IS NULL',
+            [Jeton::hacher(strtolower($m[1]))]
+        );
+        if ($l === null || (int) $l['revient'] !== 1 || !tableConnexions()) {
+            return;
+        }
+        $id = (int) $l['id'];
+        // Deux requêtes parties ensemble à l'ouverture ne font qu'une ligne.
+        Db::req(
+            'INSERT IGNORE INTO connexions (compte_id, le)
+             SELECT ?, NOW() FROM DUAL
+              WHERE NOT EXISTS (SELECT 1 FROM connexions WHERE compte_id = ? AND le > NOW() - INTERVAL ' . CONNEXION_PAUSE_MINUTES . ' MINUTE)',
+            [$id, $id]
+        );
+        $cinquieme = Db::un('SELECT le FROM connexions WHERE compte_id = ? ORDER BY le DESC LIMIT 1 OFFSET ' . (CONNEXIONS_GARDEES - 1), [$id]);
+        if ($cinquieme !== null) {
+            Db::req('DELETE FROM connexions WHERE compte_id = ? AND le < ?', [$id, $cinquieme['le']]);
+        }
+    } catch (Throwable $e) {
+        error_log('TimeCool connexions : non notee (' . $e->getMessage() . ')');
+    }
+}
+
+/** Mission 200 : ajoute à chaque inscrit ses connexions (5 au plus, la plus récente d'abord, heure UTC de la base). */
+function connexionsAjouter(array $utilisateurs): array
+{
+    $par = [];
+    try {
+        $lignes = tableConnexions()
+            ? Db::tous('SELECT c.reference, x.le FROM connexions x JOIN comptes c ON c.id = x.compte_id ORDER BY x.le DESC')
+            // Migration 022 pas encore jouée : le dernier passage connu, s'il vient plus de 30 minutes après l'inscription.
+            : Db::tous('SELECT c.reference, MAX(s.vu_le) AS le FROM sessions s JOIN comptes c ON c.id = s.compte_id
+                         WHERE s.vu_le > c.cree_le + INTERVAL ' . CONNEXION_PAUSE_MINUTES . ' MINUTE GROUP BY c.reference');
+        foreach ($lignes as $l) {
+            $r = (string) $l['reference'];
+            if (count($par[$r] ?? []) < CONNEXIONS_GARDEES) {
+                $par[$r][] = (string) $l['le'];
+            }
+        }
+    } catch (Throwable $e) {
+        error_log('TimeCool connexions : liste indisponible (' . $e->getMessage() . ')');
+    }
+    foreach ($utilisateurs as $i => $u) {
+        $utilisateurs[$i]['connexions'] = $par[(string) ($u['reference'] ?? '')] ?? [];
+    }
+    return $utilisateurs;
+}
+
 /** Les identifiants Twilio : ceux de l'administrateur (Configuration IA), sinon config.php ; null si rien n'est posé. */
 function smsIdentifiants(): ?array
 {
@@ -4170,6 +4262,9 @@ function bienvenueEnvoyerPlusTard(array $compte): void
     });
 }
 
+// Mission 200 : un passage après au moins 30 minutes sans activité du compte est une connexion (page administrateur).
+connexionNoter();
+
 switch ($route) {
 
     // ═══════════════════════════════════════════════════════════
@@ -5831,13 +5926,14 @@ switch ($route) {
         }
         Rep::ok([
             // Mission 103 : range_tests_le (rangé à la main dans l onglet « Tests ») ; NULL tant que la migration 020 n est pas jouée.
-            'utilisateurs' => Db::tous(
+            // Mission 200 : et ses 5 dernières connexions (« connexions », la plus récente d abord).
+            'utilisateurs' => connexionsAjouter(Db::tous(
                 'SELECT reference, prenom, nom, email, telephone, ville, code_postal,
                         provenance, provenance_detail, cree_le, derniere_connexion,
                         bloque_le, admin, ' . (colonneRangeTests() ? 'range_tests_le' : 'NULL AS range_tests_le') . '
                    FROM comptes
                   ORDER BY cree_le DESC'
-            ),
+            )),
             // Sa propre référence, pour que l écran sache quelle fiche est
             // la sienne : ni le blocage ni la suppression ne doivent lui
             // être proposés dessus.

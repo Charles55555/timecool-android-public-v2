@@ -48843,6 +48843,11 @@ function tcUserDepuisServeur(u, i) {
     registeredAt: tcDateServeurUTC(u.cree_le),
     blocked: !!u.bloque_le,
     rangeTests: !!u.range_tests_le,   // mission 103 : rangé à la main dans « Tests »
+    // Mission 200 : les 5 dernières connexions (heure UTC du serveur, comme cree_le), valides, la plus récente d'abord.
+    connexions: (Array.isArray(u.connexions) ? u.connexions : []).map(function (v) { return tcDateServeurUTC(v); })
+      .filter(function (s) { return s && !isNaN(new Date(s).getTime()); })
+      .sort(function (a, b) { return new Date(b).getTime() - new Date(a).getTime(); })
+      .slice(0, 5),
     admin: !!Number(u.admin),
     estMoi: !!_tcUsersMoi && u.reference === _tcUsersMoi
   };
@@ -49036,21 +49041,36 @@ function renderUsersTab() {
         const ref = String(u.reference || '').replace(/[^A-Za-z0-9_-]/g, '');
         const d = new Date(u.registeredAt);
         const paris = tcDateHeureParis(d);
-        const dateStr = paris.date + ' ' + paris.heure;
+        // Mission 200 (Charles, 16/12) : l'inscription passe à gauche, à côté du nom ; à droite, les 5 dernières connexions.
+        const aHeure = function (p) { return p.date + ' à ' + String(p.heure).replace(':', 'h'); };
+        const inscritLe = isNaN(d.getTime()) ? '' : 'Inscrit le ' + aHeure(paris);
+        const connexions = (u.connexions || []).length
+          ? u.connexions.map(function (iso) { return '<div style="font-size:12px; color:#3c4043; line-height:1.6; white-space:nowrap;">' + aHeure(tcDateHeureParis(new Date(iso))) + '</div>'; }).join('')
+          : '<div style="font-size:12px; color:#9aa0a6; line-height:1.6;">Jamais revenu depuis l’inscription</div>';
         const isBlocked = u.blocked === true;
         return `
           <div style="border:1px solid ${isBlocked ? '#a8cdf5' : '#e8eaed'}; border-radius:12px; padding:14px 16px; margin-bottom:10px; background:${isBlocked ? '#e3f1fd' : '#fff'};"${isBlocked ? ' data-bloque157="1"' : ''}>
-            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;">
+            <div style="display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
               <span style="background:#e8f0fe; color:#1a73e8; font-size:11px; font-weight:700; padding:3px 8px; border-radius:8px;">#${u.id}</span>
               ${isBlocked ? '<span style="background:#fce8e6; color:#ea4335; font-size:11px; font-weight:700; padding:3px 8px; border-radius:8px;">🚫 BLOQUÉ</span>' : ''}
               ${u.admin ? '<span style="background:#fff4e0; color:#a56a00; font-size:11px; font-weight:700; padding:3px 8px; border-radius:8px;">⭐ ADMIN</span>' : ''}
-              <span style="font-size:11px; color:#9aa0a6;">${dateStr}</span>
             </div>
-            <div style="font-size:15px; font-weight:600; color:#1a1a2e; margin-bottom:4px;">${h(u.firstname)} ${h(u.lastname)}</div>
-            <div style="font-size:13px; color:#5f6368; margin-bottom:2px;">📧 ${h(u.email) || '—'}</div>
-            <div style="font-size:13px; color:#5f6368; margin-bottom:2px;">📱 ${h(u.phone) || '—'}</div>
-            <div style="font-size:13px; color:#5f6368; margin-bottom:2px;">📍 ${u.zip ? h((u.zip + ' ' + (u.city || '')).trim()) : '<span style="opacity:.7;">Non renseigné</span>'}</div>
-            <div style="font-size:13px; color:#5f6368; margin-bottom:10px;">🧭 ${escapeHTMLSafe(tcLibelleProvenance(u))}</div>
+            <div style="display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:8px 16px; margin-bottom:10px;">
+              <div style="flex:1 1 190px; min-width:0; overflow-wrap:anywhere;">
+                <div style="display:flex; flex-wrap:wrap; align-items:baseline; column-gap:8px; margin-bottom:4px;">
+                  <div style="font-size:15px; font-weight:600; color:#1a1a2e;">${h(u.firstname)} ${h(u.lastname)}</div>
+                  ${inscritLe ? `<span data-inscrit200="1" style="font-size:12px; color:#5f6368; white-space:nowrap;">${inscritLe}</span>` : ''}
+                </div>
+                <div style="font-size:13px; color:#5f6368; margin-bottom:2px;">📧 ${h(u.email) || '—'}</div>
+                <div style="font-size:13px; color:#5f6368; margin-bottom:2px;">📱 ${h(u.phone) || '—'}</div>
+                <div style="font-size:13px; color:#5f6368; margin-bottom:2px;">📍 ${u.zip ? h((u.zip + ' ' + (u.city || '')).trim()) : '<span style="opacity:.7;">Non renseigné</span>'}</div>
+                <div style="font-size:13px; color:#5f6368;">🧭 ${escapeHTMLSafe(tcLibelleProvenance(u))}</div>
+              </div>
+              <div data-connexions200="1" style="flex:0 1 auto; min-width:0;">
+                <div style="font-size:11px; font-weight:700; color:#5f6368; margin-bottom:2px; white-space:nowrap;">Dernières connexions</div>
+                ${connexions}
+              </div>
+            </div>
             ${u.estMoi ? `
               <div style="text-align:center; padding:9px; background:#e8f0fe; color:#1a73e8; border-radius:8px; font-size:12.5px; font-weight:600;">C’est votre compte</div>
             ` : `

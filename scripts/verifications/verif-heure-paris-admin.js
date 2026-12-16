@@ -35,7 +35,8 @@ verifie('date absente : vide, rangée en dernier', ctx.f && vm.runInContext('tcU
 
 // Câblage : la liste et l'export CSV passent par l'heure de Paris.
 const liste = fonction('renderUsersTab');
-verifie('la liste : « JJ/MM/AAAA HH:MM » en heure de Paris', liste.includes("const paris = tcDateHeureParis(d);\n        const dateStr = paris.date + ' ' + paris.heure;") && !/toLocaleTimeString\('fr-FR', \{hour:'2-digit'/.test(liste));
+verifie('la liste (mission 200 : « Inscrit le JJ/MM/AAAA à HHhMM ») : en heure de Paris', liste.includes("const paris = tcDateHeureParis(d);\n")
+  && liste.includes("const inscritLe = isNaN(d.getTime()) ? '' : 'Inscrit le ' + aHeure(paris);") && !/toLocaleTimeString\('fr-FR', \{hour:'2-digit'/.test(liste));
 verifie('l export CSV : la date de Paris', page.includes("const dateStr = (d && !isNaN(d.getTime())) ? tcDateHeureParis(d).date : '';"));
 verifie('registeredAt passe par tcDateServeurUTC', fonction('tcUserDepuisServeur').includes('registeredAt: tcDateServeurUTC(u.cree_le),'));
 console.log((ko ? ko + ' anomalie(s)' : 'OK') + ' : ' + ok + ' vérifications');
