@@ -17436,6 +17436,61 @@ function tcDemoOccupationsMoi() {
   });
 }
 
+/**
+ * Mission 204 (Charles, 18/12) : comme categoriesOrganisateurGroupe et heuresOrganisateurDuJour (API), pour la démonstration.
+ * Les heures de début possibles de l'organisateur, jour par jour : les plages de la catégorie de ses invités classés, jusqu'à
+ * leur fin, sans son temps libre ; sans invité classé ou sans plage réglée pour eux, de 8h à 20h sans son temps libre.
+ */
+function tcHeuresOrganisateur204(references) {
+  if (typeof loadDispo === 'function' && !_dispoData) loadDispo();
+  const dispo = (typeof _dispoData !== 'undefined' && _dispoData) || {};
+  const OUVRANTES = ['travail', 'sante', 'famille', 'amis', 'sport'];
+  const ouvrantes = {};
+  let tousAutorises = true;
+  (Array.isArray(references) ? references : []).forEach(function (ref) {
+    const cats = {};
+    (Array.isArray(contactsList) ? contactsList : []).forEach(function (c) {
+      if (c && c.referenceCompte === ref && Array.isArray(c.categories)) c.categories.forEach(function (x) { if (typeof x === 'string') cats[x] = true; });
+    });
+    const o = OUVRANTES.filter(function (x) { return cats[x]; });
+    if (!o.length) return;
+    o.forEach(function (x) { ouvrantes[x] = true; });
+    if (!cats.personnel) tousAutorises = false;
+  });
+  const liste = Object.keys(ouvrantes);
+  const minutes = function (t) { const m = String(t || '').match(/^(\d{1,2}):(\d{2})$/); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+  const plagesDe = function (cat, jIso) {
+    return (Array.isArray(dispo[cat]) ? dispo[cat] : []).filter(function (p) { return p && Array.isArray(p.jours) && p.jours.map(Number).indexOf(jIso) > -1; })
+      .map(function (p) { return [minutes(p.debut), minutes(p.fin)]; }).filter(function (p) { return p[0] !== null && p[1] !== null && p[1] > p[0]; });
+  };
+  const retirer = function (plages, interdites) {
+    interdites.forEach(function (i) {
+      const reste = [];
+      plages.forEach(function (p) {
+        if (i[1] <= p[0] || i[0] >= p[1]) { reste.push(p); return; }
+        if (i[0] > p[0]) reste.push([p[0], i[0]]);
+        if (i[1] < p[1]) reste.push([i[1], p[1]]);
+      });
+      plages = reste;
+    });
+    return plages;
+  };
+  const avecPlages = liste.some(function (cat) { for (let j = 1; j <= 7; j++) if (plagesDe(cat, j).length) return true; return false; });
+  const protege = !(liste.length && tousAutorises);
+  return {
+    avecPlages: avecPlages,
+    // Les heures de début possibles ce jour-là (0 = dimanche).
+    heures: function (jsem) {
+      const jIso = jsem === 0 ? 7 : jsem;
+      let plages = avecPlages ? [].concat.apply([], liste.map(function (cat) { return plagesDe(cat, jIso); })) : [[8 * 60, 20 * 60]];
+      if (protege) plages = retirer(plages, plagesDe('personnel', jIso));
+      const h = {};
+      plages.forEach(function (p) { for (let m = Math.ceil(p[0] / 60) * 60; m + 60 <= p[1]; m += 60) h[m / 60] = true; });
+      return h;
+    }
+  };
+}
+
 /** Le serveur de la démonstration : les mêmes réponses que l'API (créneaux communs, confirmation), lues dans les agendas d'exemple. */
 function tcDemoServeur() {
   const prenomDe = function (ref) { const c = contactsList.find(function (x) { return x.referenceCompte === ref; }); return c ? (typeof tcPrenomOuNom === 'function' ? tcPrenomOuNom(c.name) : String(c.name).split(' ')[0]) : ''; };
@@ -17465,11 +17520,18 @@ function tcDemoServeur() {
       const moi = tcDemoOccupationsMoi(), now = new Date(), candidats = [];
       // Mission 131 : la démonstration du dentiste : du lundi au vendredi, à partir de 9h (le cabinet).
       const _cabinet = typeof tcDemoPro === 'function' && tcDemoPro();
+      // Mission 204 : les plages de l'organisateur pour ses invités (jamais son temps libre), comme l'API ; pas pour le cabinet.
+      const _org = !_cabinet && o.mes_plages !== false ? tcHeuresOrganisateur204(refs) : null;
+      const _des = Math.max(8, Math.min(19, o.des || 8));
       jours.forEach(function (d) {
         if (_cabinet && typeof tcDemoCabinetOuvert133 === 'function' ? !tcDemoCabinetOuvert133(d) : (_cabinet && (d.getDay() === 0 || d.getDay() === 6))) return;
         const date = tcISO(d), duJour = [];
-        for (let h = Math.max(_cabinet ? 9 : 8, Math.min(19, o.des || 8)); h + duree <= 20; h++) {
+        const _hOrg = _org ? _org.heures(d.getDay()) : null;
+        const _min = _cabinet ? Math.max(9, _des) : (_org && _org.avecPlages ? (_des > 8 ? _des : 0) : _des);
+        const _max = _org && _org.avecPlages ? 23 : 20;
+        for (let h = _min; h + duree <= _max; h++) {
           if (date === tcISO(now) && h <= now.getHours()) continue;
+          if (_hOrg) { let ok = true; for (let k = 0; k < duree; k++) if (!_hOrg[h + k]) ok = false; if (!ok) continue; }
           if (_cabinet && !(h + duree <= 13 || (h >= 14 && h + duree <= 18))) continue;   // mission 133 : 9h-13h, 14h-18h
           if (!tcDemoLibre(moi, date, h * 60, (h + duree) * 60)) continue;
           const manquants = refs.filter(function (r) { return !tcDemoLibre(_tcDemo.agendas[r], date, h * 60, (h + duree) * 60); }).map(prenomDe);
@@ -42851,7 +42913,8 @@ async function tcDemandeAvecHeure194(references, duree, type, options) {
   ['moment194', 'depuis', 'jusqua', 'combien', 'par_jour', 'des'].forEach(function (k) { delete base[k]; });
   const plus = function (iso, n) { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return tcISO(d); };
   const res = await Promise.all([
-    TC_BACKEND.proposerRdvGroupe(references, duree, type, Object.assign({}, base, { depuis: mo.date, jusqua: mo.date, combien: 12, par_jour: 12 })),
+    // Mission 204 : l'heure dite est son choix : vérifiée sans ses propres plages ; les créneaux autour les respectent.
+    TC_BACKEND.proposerRdvGroupe(references, duree, type, Object.assign({}, base, { depuis: mo.date, jusqua: mo.date, combien: 12, par_jour: 12, mes_plages: false })),
     TC_BACKEND.proposerRdvGroupe(references, duree, type, Object.assign({}, base, { depuis: plus(mo.date, -3), jusqua: plus(mo.date, 7), combien: 40, par_jour: 12 }))
   ]);
   const jour = res[0] || {}, autour = res[1] || {};
@@ -44210,6 +44273,8 @@ const TC_BACKEND = {
     if (tcTypeRdvValide(type)) corps.type = type;
     // Mission 46 : la période (depuis, jusqua), le nombre voulu et le nombre par jour ; sans eux, comme avant (demain + 14 jours, un par jour).
     if (options) ['depuis', 'jusqua', 'combien', 'par_jour', 'des'].forEach(function (k) { if (options[k] !== undefined && options[k] !== null) corps[k] = options[k]; });
+    // Mission 204 : une heure dite par soi-même (mission 194) : sans ses propres plages.
+    if (options && options.mes_plages === false) corps.mes_plages = false;
     return tcAppel('POST', '/rdv/groupe/proposer', corps);
   },
 

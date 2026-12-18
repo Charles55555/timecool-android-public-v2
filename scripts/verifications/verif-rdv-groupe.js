@@ -25,13 +25,18 @@ function fonction(texte, nom) {
 const PHP = ['/opt/plesk/php/8.3/bin/php', '/opt/plesk/php/8.2/bin/php', '/usr/bin/php'].find((p) => fs.existsSync(p));
 
 titre('1. Les creneaux communs, executes sous PHP');
-const noms = ['rdvPlagesParJour', 'rdvOccupation', 'creneauEstLibre', 'plagesDeCategorie', 'retirerPlages', 'dispoPlagesDuJour', 'dispoDuCompte', 'heuresPermisesDuJour', 'personneDisponible', 'creneauxCommuns'];
+const noms = ['rdvPlagesParJour', 'rdvOccupation', 'creneauEstLibre', 'plagesDeCategorie', 'retirerPlages', 'dispoPlagesDuJour', 'dispoDuCompte', 'heuresPermisesDuJour', 'personneDisponible',
+  'memeReference', 'fichesDe', 'categoriesToutesPourRdv', 'categoriesOrganisateurGroupe', 'organisateurAPlages', 'heuresOrganisateurDuJour', 'creneauxCommuns'];   // mission 204 : les heures de l organisateur
 const src = noms.map((n) => fonction(api, n));
 verifie('les fonctions existent dans l API', src.every(Boolean), noms.filter((n, i) => !src[i]).join(','));
 if (PHP && src.every(Boolean)) {
   const h = `<?php
 declare(strict_types=1);
 date_default_timezone_set('Europe/Paris');
+class Empreinte {
+  public static function normaliserTelephone(string $t): string { return preg_replace('/\\D+/', '', $t) ?? ''; }
+  public static function normaliserEmail(string $e): string { return strtolower(trim($e)); }
+}
 class Db {
   public static array $rdv = [];
   public static array $dispo = [];
@@ -127,7 +132,7 @@ echo json_encode($res);
 titre('2. Les routes : autorisation, verrous, verification a la confirmation');
 const prop = api.slice(api.indexOf("case 'POST /rdv/groupe/proposer':"), api.indexOf("case 'POST /rdv/groupe/confirmer':"));
 const conf = api.slice(api.indexOf("case 'POST /rdv/groupe/confirmer':"), api.indexOf('/* Message libre d un compte'));
-verifie('proposer : passe par invitesRdvGroupe (autorisation par fiche) et creneauxCommuns', /invitesRdvGroupe\(\$moi/.test(prop) && /creneauxCommuns\(\(int\) \$moi\['id'\], \$invites, \$duree, \$combien, \$depuis, \$jusqua, \$parJour(?:, \$des)?\)/.test(prop) && /\$combien = \(\$combien !== null && \$combien >= 1 && \$combien <= 40\) \? \$combien : 3;/.test(prop) && /\$parJour = \(\$parJour !== null && \$parJour >= 1 && \$parJour <= 12\) \? \$parJour : 1;/.test(prop));
+verifie('proposer : passe par invitesRdvGroupe (autorisation par fiche) et creneauxCommuns', /invitesRdvGroupe\(\$moi/.test(prop) && /creneauxCommuns\(\(int\) \$moi\['id'\], \$invites, \$duree, \$combien, \$depuis, \$jusqua, \$parJour(?:, \$des(?:, \$mesPlages)?)?\)/.test(prop) && /\$combien = \(\$combien !== null && \$combien >= 1 && \$combien <= 40\) \? \$combien : 3;/.test(prop) && /\$parJour = \(\$parJour !== null && \$parJour >= 1 && \$parJour <= 12\) \? \$parJour : 1;/.test(prop));
 verifie('proposer : duree bornee a 1-3 heures', /\$duree < 1 \|\| \$duree > 3/.test(prop));
 const inv = fonction(api, 'invitesRdvGroupe') || '';
 // Mission 165 (Charles, 06/12) : jusqu'à 30 personnes, comme les convocations.

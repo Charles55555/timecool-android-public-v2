@@ -5114,3 +5114,10 @@ d'avant ; l'API est le filet. Suite verif-sync-deux-appareils199 (18) ; verif-sy
 - Compte d’essai neuf en production (XT0Y3G856RQV, controle.googleplay@exemple-timecool.fr, « Contrôle Google Play »), créé par le code de test (numéro fictif, aucun SMS). Il s’ouvre par e-mail et mot de passe ; les identifiants sont seulement sur le PC de Charles (dossier TimeCool-Google-Play).
 - Vérifié dans un Chrome neuf sur https://timecool.fr/app/ : « J’ai déjà un compte », connexion, arrivée directe sur Charly (aucune étape d’accueil) ; « Voir la démonstration » puis « Lancer la démonstration » : 25 contacts et la semaine de Valérie.
 - Ajouté à scripts/comptes-test-a-garder.txt : purger-comptes-test.sh ne l’efface jamais.
+
+## 18/12/2026 — Mission 204 (ex-202) : créneaux communs dans les plages de l'organisateur (atelier vidéo, « réunion de famille »)
+
+- Constat de l'atelier : sur la démonstration, « réunion de famille … avec Camille, Hugo, Julien et Monique » proposait 8h-9h, y compris le dimanche, dans le temps libre protégé (dimanche 7h-12h).
+- Cause : creneauxCommuns (API, mission 91) et son double de la démonstration ne lisaient que l'agenda de l'organisateur, jamais ses plages ni son temps libre.
+- Correctif (API + page) : jamais dans le temps libre de l'organisateur ; ses invités classés dans son carnet : les plages de LEUR catégorie chez lui, jusqu'à leur fin (« Ma famille » 19h-21h donne 19h et 20h, confirmation acceptée jusqu'à 23h dans ces plages seulement). Choix du chef : sans invité classé ou sans plage réglée pour eux, 8h-20h comme avant sans le temps libre ; une heure dite (mission 194) est vérifiée sans ses plages (mes_plages = false) ; aucun moment commun : rien, comme avant. Les plages des invités comptent toujours. Pas pour la démonstration du cabinet.
+- Suite verif-creneaux-plages204 (règles sous PHP, phrase de l'atelier dans la démonstration) ; phrase ajoutée à phrases-charles.txt. API à déployer.

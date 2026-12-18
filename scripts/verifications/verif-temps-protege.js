@@ -29,7 +29,7 @@ const PHP = ['/opt/plesk/php/8.3/bin/php', '/opt/plesk/php/8.2/bin/php', '/usr/b
 titre('1. Les regles, executees sous PHP');
 const noms = ['memeReference', 'fichesDe', 'categoriesToutesPourRdv', 'categoriesPourPrendreRdv', 'rdvPlagesParJour', 'rdvOccupation', 'creneauEstLibre',
   'plagesDeCategorie', 'retirerPlages', 'dispoPlagesDuJour', 'dispoDuCompte', 'creneauDansTempsProtege', 'heuresPermisesDuJour',
-  'personneDisponible', 'creneauxLibres', 'creneauxCommuns'];
+  'personneDisponible', 'creneauxLibres', 'categoriesOrganisateurGroupe', 'organisateurAPlages', 'heuresOrganisateurDuJour', 'creneauxCommuns'];   // mission 204
 const src = noms.map((n) => fonction(api, n));
 verifie('les fonctions existent dans l API', src.every(Boolean), noms.filter((n, i) => !src[i]).join(','));
 if (PHP && src.every(Boolean)) {

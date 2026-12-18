@@ -1919,7 +1919,86 @@ function personneDisponible(array $occupes, array $permises, string $jour, int $
 }
 
 /**
+ * Mission 204 (Charles, 18/12) : les categories de ses invites dans le carnet de l organisateur, pour un rendez-vous a
+ * plusieurs. Toutes les fiches de chaque invite comptent (fichesDe). Les categories ouvrantes de tous les invites classes
+ * sont reunies ; « personnel » (peut deranger pendant le temps libre) n est garde que si TOUS les invites classes le portent.
+ * Aucun invite classe : [].
+ */
+function categoriesOrganisateurGroupe(int $organisateurId, array $invites): array
+{
+    $ouvrantes = [];
+    $tousAutorises = true;
+    foreach ($invites as $inv) {
+        $cats = [];
+        foreach (fichesDe($organisateurId, is_array($inv['compte'] ?? null) ? $inv['compte'] : []) as $c) {
+            foreach (is_array($c['categories'] ?? null) ? $c['categories'] : [] as $cat) {
+                if (is_string($cat)) {
+                    $cats[$cat] = true;
+                }
+            }
+        }
+        $o = array_values(array_intersect(array_keys($cats), categoriesToutesPourRdv()));
+        if ($o === []) {
+            continue;
+        }
+        foreach ($o as $cat) {
+            $ouvrantes[$cat] = true;
+        }
+        if (!isset($cats['personnel'])) {
+            $tousAutorises = false;
+        }
+    }
+    $liste = array_keys($ouvrantes);
+    if ($liste !== [] && $tousAutorises) {
+        $liste[] = 'personnel';
+    }
+    return $liste;
+}
+
+/** Mission 204 : l organisateur a-t-il regle au moins une plage, un jour de la semaine, pour l une de ces categories ? */
+function organisateurAPlages(array $dispo, array $categories): bool
+{
+    foreach ($categories as $cat) {
+        if ($cat === 'personnel') {
+            continue;
+        }
+        for ($j = 1; $j <= 7; $j++) {
+            if (plagesDeCategorie($dispo, (string) $cat, $j) !== []) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+/**
+ * Mission 204 : les heures de debut possibles de l organisateur un jour donne (0 = dimanche). Avec des plages pour les
+ * categories de ses invites : ces plages, jusqu a leur fin (« Ma famille » 19h-21h donne 19h et 20h), sans son temps
+ * libre. Sinon : de 8h a 20h comme avant, sans son temps libre protege (sauf « personnel » dans $categories).
+ */
+function heuresOrganisateurDuJour(array $dispo, array $categories, bool $avecPlages, int $jsem): array
+{
+    if ($avecPlages) {
+        return heuresPermisesDuJour($dispo, $categories, $jsem);
+    }
+    $plages = [[8 * 60, 20 * 60]];
+    if (!in_array('personnel', $categories, true)) {
+        $plages = retirerPlages($plages, plagesDeCategorie($dispo, 'personnel', $jsem === 0 ? 7 : $jsem));
+    }
+    $heures = [];
+    foreach ($plages as [$pd, $pf]) {
+        for ($m = (int) ceil($pd / 60) * 60; $m + 60 <= $pf; $m += 60) {
+            $heures[] = (int) ($m / 60);
+        }
+    }
+    return array_values(array_unique($heures));
+}
+
+/**
  * Les creneaux ou le plus de monde est libre, pour un rendez-vous a plusieurs.
+ *
+ * Mission 204 : jamais dans le temps libre protege de l organisateur ; ses invites classes, dans les plages de LEUR
+ * categorie chez lui (voir heuresOrganisateurDuJour). $mesPlages = false : une heure dite par lui-meme (mission 194).
  *
  * L agenda de l organisateur doit etre libre. Chaque invite est libre ou non :
  * seul ce booleen sort, jamais le contenu de son agenda. Un creneau par jour,
@@ -1928,11 +2007,18 @@ function personneDisponible(array $occupes, array $permises, string $jour, int $
  *
  * $invites : [ [ 'id' => int, 'prenom' => string, 'categories' => string[] ], ... ]
  */
-function creneauxCommuns(int $organisateurId, array $invites, int $duree, int $combien = 3, ?string $depuis = null, ?string $jusqua = null, int $parJour = 1, int $des = 8): array
+function creneauxCommuns(int $organisateurId, array $invites, int $duree, int $combien = 3, ?string $depuis = null, ?string $jusqua = null, int $parJour = 1, int $des = 8, bool $mesPlages = true): array
 {
     // Mission 110 : « après le boulot » : pas avant 18h ($des, de 8 à 19).
     $des = max(8, min(19, $des));
     $occOrg = rdvOccupation($organisateurId);
+    // Mission 204 : les heures de l'organisateur (ses plages pour la catégorie de ses invités, jamais son temps libre).
+    $dispoOrg = $mesPlages ? dispoDuCompte($organisateurId) : [];
+    $catsOrg = $mesPlages ? categoriesOrganisateurGroupe($organisateurId, $invites) : [];
+    $avecPlages = $catsOrg !== [] && organisateurAPlages($dispoOrg, $catsOrg);
+    // Ses plages font la fenêtre, jusqu'à leur fin (23h au plus) ; sans elles, de 8h à 20h comme avant.
+    $debutMin = $avecPlages ? ($des > 8 ? $des : 0) : $des;
+    $finMax = $avecPlages ? 23 : 20;
     $occupes = [];
     $dispos = [];
     foreach ($invites as $inv) {
@@ -1969,10 +2055,18 @@ function creneauxCommuns(int $organisateurId, array $invites, int $duree, int $c
         foreach ($invites as $inv) {
             $permises[$inv['id']] = heuresPermisesDuJour($dispos[$inv['id']], $inv['categories'], $jsem);
         }
+        $heuresOrg = $mesPlages ? heuresOrganisateurDuJour($dispoOrg, $catsOrg, $avecPlages, $jsem) : null;
         $duJour = [];
-        for ($h = $des; $h + $duree <= 20; $h++) {
+        for ($h = $debutMin; $h + $duree <= $finMax; $h++) {
             if ($date === $aujourdhui && $h <= $heureActuelle) {
                 continue;
+            }
+            if ($heuresOrg !== null) {
+                for ($k = 0; $k < $duree; $k++) {
+                    if (!in_array($h + $k, $heuresOrg, true)) {
+                        continue 2;
+                    }
+                }
             }
             if (!creneauEstLibre($occOrg, $date, $h * 60, ($h + $duree) * 60)) {
                 continue;
@@ -5146,7 +5240,9 @@ switch ($route) {
         $parJour = ($parJour !== null && $parJour >= 1 && $parJour <= 12) ? $parJour : 1;
         $des = Entree::entier('des');
         $des = ($des !== null && $des >= 8 && $des <= 19) ? $des : 8;
-        $creneaux = $invites === [] ? [] : creneauxCommuns((int) $moi['id'], $invites, $duree, $combien, $depuis, $jusqua, $parJour, $des);
+        // Mission 204 : mes_plages = false quand l'organisateur a dit lui-même l'heure (mission 194) : son choix, sans ses plages.
+        $mesPlages = !(array_key_exists('mes_plages', $corps) && $corps['mes_plages'] === false);
+        $creneaux = $invites === [] ? [] : creneauxCommuns((int) $moi['id'], $invites, $duree, $combien, $depuis, $jusqua, $parJour, $des, $mesPlages);
         Rep::ok([
             'creneaux'   => $creneaux,
             'invites'    => array_column($invites, 'prenom'),
@@ -5162,8 +5258,9 @@ switch ($route) {
         $jour = (string) ($corps['date'] ?? '');
         $heure = (int) ($corps['heure'] ?? -1);
         $duree = (int) ($corps['duree'] ?? 1);
+        // Mission 204 : hors de 8h-20h (jusqu'à 23h), seulement dans les plages de l'organisateur pour ses invités (vérifié plus bas).
         if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $jour) || $duree < 1 || $duree > 3
-            || $heure < 8 || $heure + $duree > 20) {
+            || $heure < 0 || $heure + $duree > 23) {
             Rep::erreur(400, 'creneau_invalide', 'Creneau invalide.');
         }
         $debutTs = strtotime($jour . sprintf(' %02d:00:00', $heure));
@@ -5189,6 +5286,17 @@ switch ($route) {
         $invites = invitesRdvGroupe($moi, $corps['references'] ?? null, $sansAcces);
         if ($invites === []) {
             Rep::erreur(409, 'creneau_pris', 'Personne n est joignable pour ce rendez-vous.');
+        }
+        if ($heure < 8 || $heure + $duree > 20) {
+            $dispoOrg = dispoDuCompte((int) $moi['id']);
+            $catsOrg = categoriesOrganisateurGroupe((int) $moi['id'], $invites);
+            $heuresOrg = ($catsOrg !== [] && organisateurAPlages($dispoOrg, $catsOrg))
+                ? heuresPermisesDuJour($dispoOrg, $catsOrg, (int) date('w', $debutTs)) : [];
+            for ($k = 0; $k < $duree; $k++) {
+                if (!in_array($heure + $k, $heuresOrg, true)) {
+                    Rep::erreur(400, 'creneau_invalide', 'Creneau invalide.');
+                }
+            }
         }
         $debutSql = date('Y-m-d H:i:s', $debutTs);
         $finTs = $debutTs + $duree * 3600;

@@ -323,6 +323,8 @@ lancer verif-reunion194 "$PAGE" "$API"
 lancer verif-prenoms195 "$PAGE"
 # Mission 197 (chef, 11/12) : « préviens mon prochain rendez-vous » : un vrai rendez-vous, des personnes (jamais un lieu), le jour redit, un bilan nom par nom.
 lancer verif-retard197 "$PAGE"
+# Mission 204 (atelier vidéo, 18/12) : créneaux communs dans les plages de l organisateur pour la catégorie de ses invités, jamais dans son temps libre.
+lancer verif-creneaux-plages204 "$PAGE" "$API"
 # Mission 198 (Charles, 11/12) : photo → rendez-vous : titre lu, adresse recopiée, doublon reconnu, date passée jamais ajoutée en silence.
 lancer verif-photo198 "$PAGE"
 lancer verif-langue-contact   "$PAGE"

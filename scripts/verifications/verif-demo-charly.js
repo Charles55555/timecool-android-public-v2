@@ -71,7 +71,7 @@ function monde(jour) {
     .map((n) => 'function ' + n + '() { _sorties.push("' + n + '"); return "' + n + '"; }').join('\n'), ctx);
   vm.runInContext('function tcISO(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }', ctx);
   const code = [objet('const TC_DEMO_PHRASES = ['), objet('const TC_DEMO_TEXTES = {'), 'let _tcDemo = null;', 'var TC_ATTENTE_DUREES = { demo: 0, vrai: 0, feuilles: 0 }; var TC_STATUT_REPOS = "repos"; var _tcEtape = null; function tcDefinirStatutCharly() {}'].concat(['tcDemoActive', 'tcDemoClesLisibles', 'tcDemoJour', 'tcDemoVendredi', 'tcDemoDimanche', 'tcDemoRdv', 'tcDemoDonnees', 'tcDemoLibre',
-    'tcDemoOccupationsMoi', 'tcDemoServeur', 'tcDemoBandeau', 'tcDemoTexte', 'tcDemoTraduire', 'tcDemoMessagePhrases', 'tcDemoRemplacer', 'tcOuvrirDemo', 'tcQuitterDemo',
+    'tcDemoOccupationsMoi', 'tcHeuresOrganisateur204', 'tcDemoServeur', 'tcDemoBandeau', 'tcDemoTexte', 'tcDemoTraduire', 'tcDemoMessagePhrases', 'tcDemoRemplacer', 'tcOuvrirDemo', 'tcQuitterDemo',
     'tcDemoAttendre', 'tcDemoLibere', 'tcDemoApres', 'tcDemoQuestionEnCours', 'tcDemoReponseDe', 'tcDemoMarquer', 'tcAttenteDuree', 'tcAttentePrenoms', 'tcTexteAttente', 'tcEtapeAttente', 'tcMinEtape', 'tcFinEtapes', 'tcTiers120', 'tcPousserTiers120'].map(fonction));
   if (code.some((c) => !c)) { verifie('les fonctions de la démonstration sont dans la page', false, code.map((c) => !!c).join(',')); return null; }
   vm.runInContext(code.join('\n'), ctx);
