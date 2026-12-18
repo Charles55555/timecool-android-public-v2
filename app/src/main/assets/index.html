@@ -43049,6 +43049,11 @@ async function tcGererRdvGroupe(texte, intention, suite195) {
   if (typeof tcPrenomsAmbigus195 === 'function') {
     const _a195 = tcPrenomsAmbigus195(texte);
     if (_a195.length) { tcDemanderPrenom195(texte, _a195[0]); return; }
+  }
+  // Mission 206 (Charles, 18/12) : la première réponse de Charly à une demande à plusieurs, une seule fois dans le parcours (l'invitation
+  // et la carte de la mission 122 ne redisent plus « Je m’en occupe »).
+  charlyIA.history.push({ role: 'assistant', content: 'Ok, je m’en occupe tout de suite. Tu peux bosser tranquille !' });
+  if (typeof tcPrenomsAmbigus195 === 'function') {
     // Une fiche d'exemple à côté de vrais contacts ne reçoit rien : dite, puis laissée de côté. Un nom introuvable est dit.
     const _ex195 = (intention.contacts || []).filter(tcExemple195), _vrais195 = (intention.contacts || []).filter(function (c) { return !tcExemple195(c); });
     const _liste195 = function (l) { return l.length <= 1 ? l.join('') : l.slice(0, -1).join(', ') + ' et ' + l[l.length - 1]; };
@@ -43061,14 +43066,15 @@ async function tcGererRdvGroupe(texte, intention, suite195) {
     if (_intr195.length) charlyIA.history.push({ role: 'assistant', content: 'Je n’ai pas trouvé ' + _liste195(_intr195) + ' dans tes contacts.' });
   }
   // Groupe 5 (chef, 18/11) : les contacts cités qui n’ont pas TimeCool : Charly prépare leur invitation (avant, ils disparaissaient).
-  let _dejaPris = false;
+  // Mission 206 : « Ok, je m’en occupe tout de suite. » vient d'être dit : plus de « Je m’en occupe. » plus bas (carte de la 122).
+  let _dejaPris = true;
   {
     const _sc = typeof tcDetecterPlusieursCites === 'function' ? tcDetecterPlusieursCites(texte) : null;
     const _inv = _sc && Array.isArray(_sc.sansCompte) ? tcInvitablesParPrenom(_sc.sansCompte, texte) : [];
-    // Mission 205 : ici, Charly dit ce qu'il fait juste avant la recherche (tcDit205) : plus de « Je m’en occupe. » en tête.
+    // Missions 205 et 206 : « Ok, je m’en occupe tout de suite. » est déjà dit : l'invitation ne commence plus par « Je m’en occupe. ».
     if (_inv.length) {
       const _m205 = tcMessageInvitationSansCompte(_inv, false);
-      if (intention.contacts && intention.contacts.length) _m205.content = String(_m205.content).replace(/^Je m’en occupe\.\n/, '');
+      _m205.content = String(_m205.content).replace(/^Je m’en occupe\.\n/, '');
       charlyIA.history.push(_m205); _dejaPris = true;
       intention = Object.assign({}, intention, { options: Object.assign({}, intention.options || {}, { _sansCompte205: true }) });
     }

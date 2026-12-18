@@ -203,12 +203,12 @@ vm.runInContext(page.match(/const TC_TYPES_RDV = \[[\s\S]*?\n\];/)[0], c1);
   ['tcTypeRdvValide', 'tcTypeDansTexte', 'tcGererRdvGroupe', 'tcRendreQuestionType', 'tcRepondreTypeGroupe'].forEach((n) => { const s = fonction(page, n); if (s) vm.runInContext(s, c3); else { ko++; console.log('  KO  ' + n + ' introuvable'); } });
   const intention = { contacts: [{ referenceCompte: 'R1' }, { referenceCompte: 'R2' }], duree: 2 };
   await vm.runInContext('tcGererRdvGroupe("trouve-nous un rdv en visio avec A et B", ' + JSON.stringify(intention) + ')', c3);
-  verifie('rendez-vous a plusieurs : le type dit dans la phrase part directement avec la recherche, sans question', c3.appels.length === 1 && c3.appels[0][3] === 'visio' && c3.charlyIA.history.length === 0, JSON.stringify(c3.appels));
-  c3.appels.length = 0;
+  verifie('rendez-vous a plusieurs : le type dit dans la phrase part directement avec la recherche, sans question', c3.appels.length === 1 && c3.appels[0][3] === 'visio' && c3.charlyIA.history.length === 1 && c3.charlyIA.history[0].content === 'Ok, je m’en occupe tout de suite. Tu peux bosser tranquille !', JSON.stringify(c3.appels));
+  c3.appels.length = 0; c3.charlyIA.history.length = 0;
   await vm.runInContext('tcGererRdvGroupe("trouve-nous un rdv avec A et B", ' + JSON.stringify(intention) + ')', c3);
-  const q = c3.charlyIA.history[0];
+  const q = c3.charlyIA.history[1];   // mission 206 : après « Ok, je m’en occupe tout de suite. Tu peux bosser tranquille ! »
   verifie('sinon UNE question : « Par téléphone, en personne ou en visio ? », rien n est cherche avant la reponse', c3.appels.length === 0 && q && q.content === 'Par téléphone, en personne ou en visio ?' && q._questionType.etat === 'choix');
-  const carte = vm.runInContext('tcRendreQuestionType(charlyIA.history[0])', c3);
+  const carte = vm.runInContext('tcRendreQuestionType(charlyIA.history[1])', c3);
   verifie('la carte porte trois boutons (📞 🤝 🎥)', (carte.match(/tcRepondreTypeGroupe\('/g) || []).length === 3 && /📞 Par téléphone/.test(carte) && /🎥 En visio/.test(carte));
   await vm.runInContext('tcRepondreTypeGroupe(' + JSON.stringify(q._questionType.id) + ', "telephone")', c3);
   verifie('la reponse lance la recherche avec le type, une seule fois, et la question se ferme', c3.appels.length === 1 && c3.appels[0][3] === 'telephone' && c3.appels[0][0] === 'R1,R2' && c3.appels[0][1] === 2 && q._questionType.etat === 'fait');

@@ -117,8 +117,8 @@ Ajoute coiffeur au 40 rue de la Convention samedi 10h |  | texte:📍 40 rue de 
 Je suis au bureau demain toute la journée |  | modele && envoi:au bureau demain && sans:📍
 
 # --- Mission 122 (chef, 18/11) : l'ami garde « Toujours attendre ma validation » (le cas par défaut) : jamais « je ne peux pas » ---
-En personne | @validation:Michel ⏎ Demande un rendez-vous demain à mon ami Michel | texte:Je m’en occupe && texte:Chez Michel, chaque rendez-vous attend son accord && texte:Je l’envoie \? && sans:je ne peux && texte:Je peux lui envoyer ta demande dans sa messagerie, pour demain && sans:Je lui envoie ta demande
-En personne | @validation:Alice,Chloé,Virginie ⏎ Trouve un rendez-vous commun avec Alice, Chloé et Virginie cette semaine, pour aller boire un verre après le boulot | texte:Je m’en occupe && texte:Présent ou Absent && sans:je ne peux
+En personne | @validation:Michel ⏎ Demande un rendez-vous demain à mon ami Michel | sans:Je m’en occupe && texte:Chez Michel, chaque rendez-vous attend son accord && texte:Je l’envoie \? && sans:je ne peux && texte:Je peux lui envoyer ta demande dans sa messagerie, pour demain && sans:Je lui envoie ta demande
+En personne | @validation:Alice,Chloé,Virginie ⏎ Trouve un rendez-vous commun avec Alice, Chloé et Virginie cette semaine, pour aller boire un verre après le boulot | sans:Je m’en occupe && texte:Présent ou Absent && sans:je ne peux
 En personne | @validation:Virginie ⏎ Trouve un rendez-vous commun avec Alice, Chloé et Virginie cette semaine, pour aller boire un verre après le boulot | texte:Chez Virginie, chaque rendez-vous attend son accord && texte:Lui envoyer la demande && sans:je ne peux
 
 # --- Examen de la 122 : « Je l’envoie ? » se répond aussi en tapant ; le jour dit part avec la demande ---
@@ -128,7 +128,7 @@ vas-y | @validation:Michel ⏎ Demande un rendez-vous demain à mon ami Michel �
 envoie | @validation:Michel ⏎ Demande un rendez-vous demain à mon ami Michel ⏎ En personne | texte:C’est envoyé à Michel && sans:pas bien compris
 non | @validation:Michel ⏎ Demande un rendez-vous demain à mon ami Michel ⏎ En personne | texte:je n’envoie rien && sans:C’est envoyé
 # Groupe 5 (chef, 18/11) : un contact sans TimeCool cité avec d'autres : jamais « je ne peux pas l'inviter d'ici » ; Charly prépare l'invitation.
-Trouve un moment avec Alice, Chloé et Julien cette semaine | | sans:Je m’en occupe && texte:Julien n’a pas encore TimeCool && texte:Je lui prépare une invitation par SMS ou par e-mail && sans:je ne peux && sans:pas bien compris
+Trouve un moment avec Alice, Chloé et Julien cette semaine | | texte:^Ok, je m’en occupe tout de suite\. Tu peux bosser tranquille ! && texte:Julien n’a pas encore TimeCool && texte:Je lui prépare une invitation par SMS ou par e-mail && sans:je ne peux && sans:pas bien compris
 # Groupe 7 (chef, 18/11) : « Créer un nouveau rdv » à plusieurs, personne de lisible : comme la 122 (invitation Présent ou Absent), jamais « je ne peux pas chercher ».
 1 h | @validation:Alice,Chloé,Virginie ⏎ @demarrer:nouveau_rdv ⏎ Apéro ⏎ Alice, Chloé et Virginie ⏎ Cette semaine | texte:Je m’en occupe && texte:Chez Alice, Chloé et Virginie, chaque rendez-vous attend leur accord && texte:Chacun répondra Présent ou Absent && sans:je ne peux && sans:pas bien compris
 # Chef, 18/11 : « Trouve un créneau avec Julien » (Julien seul, sans TimeCool) : mes créneaux libres ET l'invitation, avec les mots du groupe 5.
@@ -310,3 +310,4 @@ Charly, organise-moi une réunion de famille au domicile de mes parents, avec Ca
 # --- Mission 205 (atelier vidéo, 18/12) : la même phrase (ci-dessus) ; ce que Charly dit avant la recherche et avec les créneaux est vérifié dans
 #     verif-charly-dit205 (démonstration de Valérie). Ici, sans les contacts de Valérie, elle part au modèle et ne dit jamais « Je m’en occupe ». ---
 Charly, organise-moi une réunion de famille au domicile de mes parents, avec Camille, Hugo, Julien et Monique. Tu trouveras leurs coordonnées dans mes contacts. |  | modele && sans:Je m’en occupe
+# (Mission 206, 18/12 : dans une demande à plusieurs, « Ok, je m’en occupe tout de suite. Tu peux bosser tranquille ! » est la première réponse, une seule fois ; la carte de la 122 ne le redit plus.)

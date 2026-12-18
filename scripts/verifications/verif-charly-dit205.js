@@ -104,7 +104,7 @@ const PHRASES = {
   console.log('-- B. La phrase de l atelier (Hugo n a pas TimeCool) --');
   const a = R.atelier || {};
   verifie('la question « Par téléphone, en personne ou en visio ? » ne change pas', a.question === true && a.bulles.indexOf('Par téléphone, en personne ou en visio ?') > -1, j(a.bulles));
-  verifie('plus de « Je m’en occupe. » ; l invitation de Hugo reste', !/Je m’en occupe/.test(tout(a)) && a.bulles.indexOf('Hugo n’a pas encore TimeCool. Je lui prépare une invitation par SMS ou par e-mail.') > -1, j(a.bulles));
+  verifie('mission 206 : la première réponse est « Ok, je m’en occupe tout de suite. Tu peux bosser tranquille ! », puis l invitation de Hugo (sans « Je m’en occupe. »)', a.bulles[0] === 'Ok, je m’en occupe tout de suite. Tu peux bosser tranquille !' && a.bulles[1] === 'Hugo n’a pas encore TimeCool. Je lui prépare une invitation par SMS ou par e-mail.' && a.bulles.indexOf('Hugo n’a pas encore TimeCool. Je lui prépare une invitation par SMS ou par e-mail.') > -1, j(a.bulles));
   verifie('avant la recherche : les préférences vues, puis les agendas lus de ceux qui ont TimeCool (Hugo n est pas compté)',
     a.bulles.some((b) => /^J’ai vu tes préférences pour ta réunion de famille\. Je regarde maintenant les agendas et les préférences de (Camille|Julien|Monique), (Camille|Julien|Monique) et (Camille|Julien|Monique), pour trouver le créneau libre qui vous convient\.$/.test(b)), j(a.bulles));
   verifie('la phrase vient après la question et avant la carte (règle d or 2)', a.bulles.findIndex((b) => /^J’ai vu tes préférences/.test(b)) > a.bulles.indexOf('Par téléphone, en personne ou en visio ?'), j(a.bulles));
@@ -126,7 +126,7 @@ const PHRASES = {
   const s = R.sansPlages || {};
   verifie('sans plage réglée : pas de « J’ai vu tes préférences » (règle d or 6)', s.bulles && s.bulles.indexOf('Je regarde maintenant les agendas et les préférences de chaque membre de ta famille, pour trouver le créneau libre qui convient à toute ta famille.') > -1 && !/J’ai vu tes préférences/.test(tout(s)), j(s.bulles));
   verifie('sans plage réglée : « …pour toute ta famille, selon vos agendas. »', s.complets !== s.n || /pour toute ta famille, selon vos agendas\./.test(s.carte), j(s));
-  ['atelier', 'famille', 'travail', 'meles', 'sansPlages'].forEach((k) => verifie(k + ' : jamais « tout le monde », un seul « Je regarde maintenant »', !/tout le monde/i.test(tout(R[k])) && (tout(R[k]).match(/Je regarde maintenant/g) || []).length === 1, tout(R[k])));
+  ['atelier', 'famille', 'travail', 'meles', 'sansPlages'].forEach((k) => verifie(k + ' : jamais « tout le monde », un seul « Je regarde maintenant », un seul « je m’en occupe » (mission 206, en première réponse)', !/tout le monde/i.test(tout(R[k])) && (tout(R[k]).match(/je m’en occupe/gi) || []).length === 1 && R[k].bulles[0] === 'Ok, je m’en occupe tout de suite. Tu peux bosser tranquille !' && (tout(R[k]).match(/Je regarde maintenant/g) || []).length === 1, tout(R[k])));
   console.log('');
   console.log('Bilan : ' + ok + ' OK, ' + ko + ' KO');
   process.exit(ko ? 1 : 0);
