@@ -43205,11 +43205,12 @@ function tcDit205(references, options, r) {
   });
   const commun = cats.length ? ['famille', 'travail', 'amis'].find(function (k) { return cats.every(function (s) { return s[k]; }); }) : null;
   const MOTS = {
-    famille: { reunion: 'votre réunion de famille', chacun: 'chaque membre de votre famille', tous: 'toute votre famille' },
-    travail: { reunion: 'votre réunion', chacun: 'chacun de vos collaborateurs', tous: 'tous vos collaborateurs' },
-    amis: { reunion: 'votre rendez-vous entre amis', chacun: 'chacun de vos amis', tous: 'tous vos amis' }
+    // Mission 206 (chef, 18/12) : au tutoiement, comme tout Charly.
+    famille: { reunion: 'ta réunion de famille', chacun: 'chaque membre de ta famille', tous: 'toute ta famille' },
+    travail: { reunion: 'ta réunion', chacun: 'chacun de tes collaborateurs', tous: 'tous tes collaborateurs' },
+    amis: { reunion: 'ton rendez-vous entre amis', chacun: 'chacun de tes amis', tous: 'tous tes amis' }
   };
-  const m = MOTS[commun] || { reunion: 'votre réunion', chacun: 'chaque participant', tous: 'tous les participants' };
+  const m = MOTS[commun] || { reunion: 'ta réunion', chacun: 'chaque participant', tous: 'tous les participants' };
   const prenoms = refs.map(function (ref) {
     const c = contacts.find(function (x) { return x && x.referenceCompte === ref; });
     return c ? ((typeof tcPrenomOuNom === 'function' ? tcPrenomOuNom(c.name) : '') || String(c.name || '').split(' ')[0]) : '';
@@ -43218,14 +43219,14 @@ function tcDit205(references, options, r) {
   const sans = !!(options && options._sansCompte205) || !!(r && Array.isArray(r.sans_acces) && r.sans_acces.length);
   if (r && Array.isArray(r.invites) && r.invites.length && (sans || r.invites.length < refs.length)) { prenoms.length = 0; r.invites.forEach(function (p) { prenoms.push(p); }); }
   const parNom = sans || refs.length < 2;
-  const avant = (org.avecPlages ? 'J’ai vu vos préférences pour ' + m.reunion + '. ' : '')
+  const avant = (org.avecPlages ? 'J’ai vu tes préférences pour ' + m.reunion + '. ' : '')
     + 'Je regarde maintenant les agendas et les préférences '
     + (parNom ? 'de ' + tcListeDePrenoms(prenoms).replace(/<[^>]+>/g, '') + ', pour trouver le créneau libre qui vous convient.'
       : 'de ' + m.chacun + ', pour trouver le créneau libre qui convient à ' + m.tous + '.');
   return { avant: avant, mots: m, avecPlages: !!org.avecPlages, sans: sans };
 }
 
-/** Mission 205 : « Voici trois créneaux libres pour toute votre famille, selon vos préférences et vos disponibilités enregistrées. » */
+/** Mission 205 : « Voici trois créneaux libres pour toute ta famille, selon vos préférences et vos disponibilités enregistrées. » (mission 206 : « ta ») */
 function tcPhraseCreneaux205(g) {
   const d = g.dit205;
   const n = g.creneaux.length;
@@ -43434,7 +43435,7 @@ function tcRendreGroupe(m) {
     const _quoi175 = _t175 ? (/^(dîner|diner|déjeuner|dejeuner|brunch|apéro|apero)\b/i.test(_t175) ? 'un ' + _t175.charAt(0).toLowerCase() + _t175.slice(1) : '« ' + _t175 + ' »') : 'un rendez-vous';
     const _ok175 = 'Ok, ' + _quoi175 + ' avec ' + tcListeDePrenoms(g.invites);
     const _quand175 = g.options && Number(g.options.des) >= 18 ? 'les soirs' : 'les moments';
-    // Mission 205 : « Voici trois créneaux libres pour toute votre famille, selon vos préférences et vos disponibilités enregistrées. »
+    // Mission 205 : « Voici trois créneaux libres pour toute ta famille, selon vos préférences et vos disponibilités enregistrées. » (206 : « ta »)
     h += complets === g.creneaux.length
       ? (g.dit205 ? _ok175 + '. ' + tcPhraseCreneaux205(g) : _ok175 + ' : voici ' + _quand175 + ' où vous êtes tous libres :')
       : (complets > 0

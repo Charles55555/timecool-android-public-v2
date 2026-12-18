@@ -1,9 +1,9 @@
 // Mission 205 (Charles, 18/12 ; atelier vidéo, scénario « réunion de famille ») : Charly dit ce qu'il fait quand il cherche un
-// créneau commun. Avant la recherche (à la place de « Je m’en occupe. ») : « J’ai vu vos préférences pour votre réunion de famille.
-// Je regarde maintenant les agendas et les préférences de chaque membre de votre famille, pour trouver le créneau libre qui convient
-// à toute votre famille. » Avec les créneaux : « Voici trois créneaux libres pour toute votre famille, selon vos préférences et vos
+// créneau commun. Avant la recherche (à la place de « Je m’en occupe. ») : « J’ai vu tes préférences pour ta réunion de famille.
+// Je regarde maintenant les agendas et les préférences de chaque membre de ta famille, pour trouver le créneau libre qui convient
+// à toute ta famille. » Avec les créneaux : « Voici trois créneaux libres pour toute ta famille, selon vos préférences et vos
 // disponibilités enregistrées. » Les mots suivent la catégorie (famille, collaborateurs, amis ; mêlés : participants) ; le nombre
-// est le vrai ; « J’ai vu vos préférences » seulement avec des plages réglées ; un invité sans TimeCool n'a pas d'agenda lu.
+// est le vrai ; « J’ai vu tes préférences » seulement avec des plages réglées ; un invité sans TimeCool n'a pas d'agenda lu.
 // La question « Par téléphone, en personne ou en visio ? » ne change pas. Démonstration de Valérie, Chrome, sans réseau,
 // vendredi 18/12/2026 à 10h. Usage : node verif-charly-dit205.js <index.html>   (TC_CHROME)
 const fs = require('fs'), path = require('path'), os = require('os'), http = require('http'), net = require('net'), cp = require('child_process');
@@ -18,7 +18,11 @@ const corps = (nom) => { const d = page.indexOf('function ' + nom + '('); if (d 
 const textes205 = corps('tcDit205') + corps('tcPhraseCreneaux205');
 verifie('les deux phrases existent', textes205.length > 500);
 verifie('vocabulaire (règle d or 4) : jamais « tout le monde » ni « bientôt » dans les phrases de la mission 205', !/tout le monde|bientôt/i.test(textes205));
-verifie('vouvoiement dans les phrases de la mission 205 (jamais « tes », « ton », « tu »)', !/\b(tes|ton|ta|tu|toi)\b/.test(textes205.replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '')));
+// Mission 206 : Charly tutoie ; « vos » seulement pour tous les participants (« selon vos préférences et vos disponibilités », « selon vos agendas »).
+const code205 = textes205.replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
+verifie('tutoiement dans les phrases de la mission 205 (mission 206) : jamais « votre », « vous voyez » ni « vos » hors du pluriel voulu',
+  !/\bvotre\b/.test(code205) && (code205.match(/\bvos\b/g) || []).length === 2 && /selon vos ' \+ \(d\.avecPlages \? 'préférences et vos disponibilités enregistrées\.' : 'agendas\.'\)/.test(code205)
+  && /J’ai vu tes préférences pour/.test(code205) && /toute ta famille/.test(code205) && /tous tes collaborateurs/.test(code205) && /tous tes amis/.test(code205), code205.slice(0, 300));
 
 const candidats = [process.env.TC_CHROME, 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe', 'C:/Program Files/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome', '/usr/bin/chromium'].filter(Boolean);
 const exe = candidats.find((x) => { try { return fs.existsSync(x); } catch (e) { return false; } });
@@ -83,7 +87,7 @@ const PHRASES = {
     R.demo = await js(MONDE + " navigate('assistant');" + ATT(400) + " charlyIA.history.length = 0; renderCharlyChat(); document.getElementById('tcDemoEntete173').click(); (document.getElementById('tcFenetreDemo185Lancer') || { click: function () {} }).click();" + ATT(3500)
       + " return { valerie: !!(_tcDemo && _tcDemo.valerie) };");
     for (const k of Object.keys(PHRASES)) R[k] = await js(JOUER + ' return await jouer(' + JSON.stringify(PHRASES[k]) + ');');
-    // Sans plage réglée : pas de « J’ai vu vos préférences », la carte dit « selon vos agendas ».
+    // Sans plage réglée : pas de « J’ai vu tes préférences », la carte dit « selon vos agendas ».
     R.sansPlages = await js(" localStorage.setItem(TC_DISPO_KEY, '{}'); _dispoData = null;" + JOUER + ' return await jouer(' + JSON.stringify(PHRASES.famille) + ');');
   } catch (e) {
     R.exception = String(e && e.stack || e);
@@ -102,26 +106,26 @@ const PHRASES = {
   verifie('la question « Par téléphone, en personne ou en visio ? » ne change pas', a.question === true && a.bulles.indexOf('Par téléphone, en personne ou en visio ?') > -1, j(a.bulles));
   verifie('plus de « Je m’en occupe. » ; l invitation de Hugo reste', !/Je m’en occupe/.test(tout(a)) && a.bulles.indexOf('Hugo n’a pas encore TimeCool. Je lui prépare une invitation par SMS ou par e-mail.') > -1, j(a.bulles));
   verifie('avant la recherche : les préférences vues, puis les agendas lus de ceux qui ont TimeCool (Hugo n est pas compté)',
-    a.bulles.some((b) => /^J’ai vu vos préférences pour votre réunion de famille\. Je regarde maintenant les agendas et les préférences de (Camille|Julien|Monique), (Camille|Julien|Monique) et (Camille|Julien|Monique), pour trouver le créneau libre qui vous convient\.$/.test(b)), j(a.bulles));
-  verifie('la phrase vient après la question et avant la carte (règle d or 2)', a.bulles.findIndex((b) => /^J’ai vu vos préférences/.test(b)) > a.bulles.indexOf('Par téléphone, en personne ou en visio ?'), j(a.bulles));
+    a.bulles.some((b) => /^J’ai vu tes préférences pour ta réunion de famille\. Je regarde maintenant les agendas et les préférences de (Camille|Julien|Monique), (Camille|Julien|Monique) et (Camille|Julien|Monique), pour trouver le créneau libre qui vous convient\.$/.test(b)), j(a.bulles));
+  verifie('la phrase vient après la question et avant la carte (règle d or 2)', a.bulles.findIndex((b) => /^J’ai vu tes préférences/.test(b)) > a.bulles.indexOf('Par téléphone, en personne ou en visio ?'), j(a.bulles));
   verifie('avec les créneaux : le vrai nombre, « pour vous tous » (Hugo n est pas lu), selon les préférences',
     a.n === 3 && a.complets === 3 && /Voici trois créneaux libres pour vous tous, selon vos préférences et vos disponibilités enregistrées\./.test(a.carte), j(a));
   console.log('-- C. Famille, collaborateurs, mêlés, sans plage --');
   const f = R.famille || {};
-  verifie('famille : « J’ai vu vos préférences pour votre réunion de famille. Je regarde maintenant les agendas et les préférences de chaque membre de votre famille, pour trouver le créneau libre qui convient à toute votre famille. »',
-    f.bulles && f.bulles.indexOf('J’ai vu vos préférences pour votre réunion de famille. Je regarde maintenant les agendas et les préférences de chaque membre de votre famille, pour trouver le créneau libre qui convient à toute votre famille.') > -1, j(f.bulles));
-  verifie('famille : « Voici trois créneaux libres pour toute votre famille, selon vos préférences et vos disponibilités enregistrées. » (le nombre est le vrai)',
-    f.complets === f.n && f.n > 0 && f.carte.indexOf('Voici ' + (NOMBRES[f.n] || f.n) + ' créneau' + (f.n > 1 ? 'x libres' : ' libre') + ' pour toute votre famille, selon vos préférences et vos disponibilités enregistrées.') > -1, j(f));
+  verifie('famille : « J’ai vu tes préférences pour ta réunion de famille. Je regarde maintenant les agendas et les préférences de chaque membre de ta famille, pour trouver le créneau libre qui convient à toute ta famille. »',
+    f.bulles && f.bulles.indexOf('J’ai vu tes préférences pour ta réunion de famille. Je regarde maintenant les agendas et les préférences de chaque membre de ta famille, pour trouver le créneau libre qui convient à toute ta famille.') > -1, j(f.bulles));
+  verifie('famille : « Voici trois créneaux libres pour toute ta famille, selon vos préférences et vos disponibilités enregistrées. » (le nombre est le vrai)',
+    f.complets === f.n && f.n > 0 && f.carte.indexOf('Voici ' + (NOMBRES[f.n] || f.n) + ' créneau' + (f.n > 1 ? 'x libres' : ' libre') + ' pour toute ta famille, selon vos préférences et vos disponibilités enregistrées.') > -1, j(f));
   const t = R.travail || {};
-  verifie('collaborateurs : « J’ai vu vos préférences pour votre réunion. … de chacun de vos collaborateurs … à tous vos collaborateurs. »',
-    t.bulles && t.bulles.indexOf('J’ai vu vos préférences pour votre réunion. Je regarde maintenant les agendas et les préférences de chacun de vos collaborateurs, pour trouver le créneau libre qui convient à tous vos collaborateurs.') > -1, j(t.bulles));
-  verifie('collaborateurs : « … pour tous vos collaborateurs, selon vos préférences … »', t.complets === t.n && t.n > 0 && t.carte.indexOf('pour tous vos collaborateurs, selon vos préférences et vos disponibilités enregistrées.') > -1, j(t));
+  verifie('collaborateurs : « J’ai vu tes préférences pour ta réunion. … de chacun de tes collaborateurs … à tous tes collaborateurs. »',
+    t.bulles && t.bulles.indexOf('J’ai vu tes préférences pour ta réunion. Je regarde maintenant les agendas et les préférences de chacun de tes collaborateurs, pour trouver le créneau libre qui convient à tous tes collaborateurs.') > -1, j(t.bulles));
+  verifie('collaborateurs : « … pour tous tes collaborateurs, selon vos préférences … »', t.complets === t.n && t.n > 0 && t.carte.indexOf('pour tous tes collaborateurs, selon vos préférences et vos disponibilités enregistrées.') > -1, j(t));
   const m = R.meles || {};
   verifie('catégories mêlées : formule neutre (« chaque participant », « tous les participants »)',
     m.bulles && m.bulles.some((b) => /de chaque participant, pour trouver le créneau libre qui convient à tous les participants\.$/.test(b)) && (m.complets !== m.n || m.carte.indexOf('pour tous les participants, selon vos') > -1), j(m));
   const s = R.sansPlages || {};
-  verifie('sans plage réglée : pas de « J’ai vu vos préférences » (règle d or 6)', s.bulles && s.bulles.indexOf('Je regarde maintenant les agendas et les préférences de chaque membre de votre famille, pour trouver le créneau libre qui convient à toute votre famille.') > -1 && !/J’ai vu vos préférences/.test(tout(s)), j(s.bulles));
-  verifie('sans plage réglée : « …pour toute votre famille, selon vos agendas. »', s.complets !== s.n || /pour toute votre famille, selon vos agendas\./.test(s.carte), j(s));
+  verifie('sans plage réglée : pas de « J’ai vu tes préférences » (règle d or 6)', s.bulles && s.bulles.indexOf('Je regarde maintenant les agendas et les préférences de chaque membre de ta famille, pour trouver le créneau libre qui convient à toute ta famille.') > -1 && !/J’ai vu tes préférences/.test(tout(s)), j(s.bulles));
+  verifie('sans plage réglée : « …pour toute ta famille, selon vos agendas. »', s.complets !== s.n || /pour toute ta famille, selon vos agendas\./.test(s.carte), j(s));
   ['atelier', 'famille', 'travail', 'meles', 'sansPlages'].forEach((k) => verifie(k + ' : jamais « tout le monde », un seul « Je regarde maintenant »', !/tout le monde/i.test(tout(R[k])) && (tout(R[k]).match(/Je regarde maintenant/g) || []).length === 1, tout(R[k])));
   console.log('');
   console.log('Bilan : ' + ok + ' OK, ' + ko + ' KO');
