@@ -43065,7 +43065,13 @@ async function tcGererRdvGroupe(texte, intention, suite195) {
   {
     const _sc = typeof tcDetecterPlusieursCites === 'function' ? tcDetecterPlusieursCites(texte) : null;
     const _inv = _sc && Array.isArray(_sc.sansCompte) ? tcInvitablesParPrenom(_sc.sansCompte, texte) : [];
-    if (_inv.length) { charlyIA.history.push(tcMessageInvitationSansCompte(_inv, false)); _dejaPris = true; }
+    // Mission 205 : ici, Charly dit ce qu'il fait juste avant la recherche (tcDit205) : plus de « Je m’en occupe. » en tête.
+    if (_inv.length) {
+      const _m205 = tcMessageInvitationSansCompte(_inv, false);
+      if (intention.contacts && intention.contacts.length) _m205.content = String(_m205.content).replace(/^Je m’en occupe\.\n/, '');
+      charlyIA.history.push(_m205); _dejaPris = true;
+      intention = Object.assign({}, intention, { options: Object.assign({}, intention.options || {}, { _sansCompte205: true }) });
+    }
     // Mission 172 : une équipe nommée : ses membres sans TimeCool sont dits (règle d'or 4 : qui) ; personne : la réunion à valider.
     const _eq172 = typeof tcEquipeCiteeDansTexte === 'function' ? tcEquipeCiteeDansTexte(texte) : null;
     if (_eq172 && _eq172.sans.length) {
@@ -43125,7 +43131,7 @@ async function tcProposerRdvGroupe(references, duree, preambule, type, options) 
   const _noms = (references || []).map(function (ref) { const c = (Array.isArray(contactsList) ? contactsList : []).find(function (x) { return x && x.referenceCompte === ref; }); return c ? c.name : ''; }).filter(Boolean);
   // Mission 113 : la phrase de la conversation dit les mêmes personnes que la bulle.
   const _qui = typeof tcListeConsultes113 === 'function' ? tcListeConsultes113(_noms) : '';
-  const attente = { role: 'assistant', content: _qui ? '🔎 Je consulte les préférences et les disponibilités ' + _qui + '…' : '🔎 Je regarde les agendas pour trouver un créneau commun…' };
+  const attente ={ role: 'assistant', content: _qui ? '🔎 Je consulte les préférences et les disponibilités ' + _qui + '…' : '🔎 Je regarde les agendas pour trouver un créneau commun…' };
   charlyIA.history.push(attente);
   renderCharlyChat();
   let r;
@@ -43166,16 +43172,68 @@ async function tcProposerRdvGroupe(references, duree, preambule, type, options) 
     tcSansAcces122(references, r, duree, type, options);
     return;
   }
+  // Mission 205 (Charles, 18/12) : Charly dit ce qu'il fait, juste avant les créneaux (à la place de « Je m’en occupe. ») : seulement
+  // quand des agendas sont lus, en nommant ceux-là si l'un manque. Une relance ou une liste relue (préambule) ne le redit pas.
+  const _dit205 = typeof tcDit205 === 'function' ? tcDit205(references, options, r) : null;
+  if (_dit205 && !preambule) charlyIA.history.push({ role: 'assistant', content: _dit205.avant });
   charlyIA.history.push({
     role: 'assistant',
     content: 'Rendez-vous à plusieurs',
     _groupe: {
       id: 'g' + Date.now(), references: references, duree: r.duree || duree, etat: 'choix',
       creneaux: Array.isArray(r.creneaux) ? r.creneaux : [], invites: r.invites || [], sansAcces: r.sans_acces || [], sansAccesRefs: Array.isArray(r.sans_acces_refs) ? r.sans_acces_refs : null,
-      preambule: preambule || '', type: tcTypeRdvValide(type) || 'physique', options: options || null
+      preambule: preambule || '', type: tcTypeRdvValide(type) || 'physique', options: options || null, dit205: _dit205
     }
   });
   renderCharlyChat();
+}
+
+/**
+ * Mission 205 (Charles, 18/12) : Charly dit ce qu'il fait quand il cherche un créneau commun. Les mots suivent la catégorie
+ * des invités chez l'organisateur (famille, collaborateurs, amis) ; catégories mêlées ou non classés : « votre réunion »,
+ * « chaque participant », « tous les participants ». « J'ai vu vos préférences » seulement s'il a des plages réglées pour
+ * eux (mission 204) ; un invité sans TimeCool n'a pas d'agenda lu : Charly nomme ceux dont il lit l'agenda.
+ */
+function tcDit205(references, options, r) {
+  const refs = Array.isArray(references) ? references : [];
+  const contacts = Array.isArray(contactsList) ? contactsList : [];
+  const org = typeof tcHeuresOrganisateur204 === 'function' ? tcHeuresOrganisateur204(refs) : { avecPlages: false };
+  const cats = refs.map(function (ref) {
+    const s = {};
+    contacts.forEach(function (c) { if (c && c.referenceCompte === ref && Array.isArray(c.categories)) c.categories.forEach(function (x) { s[x] = true; }); });
+    return s;
+  });
+  const commun = cats.length ? ['famille', 'travail', 'amis'].find(function (k) { return cats.every(function (s) { return s[k]; }); }) : null;
+  const MOTS = {
+    famille: { reunion: 'votre réunion de famille', chacun: 'chaque membre de votre famille', tous: 'toute votre famille' },
+    travail: { reunion: 'votre réunion', chacun: 'chacun de vos collaborateurs', tous: 'tous vos collaborateurs' },
+    amis: { reunion: 'votre rendez-vous entre amis', chacun: 'chacun de vos amis', tous: 'tous vos amis' }
+  };
+  const m = MOTS[commun] || { reunion: 'votre réunion', chacun: 'chaque participant', tous: 'tous les participants' };
+  const prenoms = refs.map(function (ref) {
+    const c = contacts.find(function (x) { return x && x.referenceCompte === ref; });
+    return c ? ((typeof tcPrenomOuNom === 'function' ? tcPrenomOuNom(c.name) : '') || String(c.name || '').split(' ')[0]) : '';
+  }).filter(Boolean);
+  // Un invité sans TimeCool, ou dont l'agenda ne se lit pas (il valide lui-même) : les prénoms de ceux qui sont lus (réponse r).
+  const sans = !!(options && options._sansCompte205) || !!(r && Array.isArray(r.sans_acces) && r.sans_acces.length);
+  if (r && Array.isArray(r.invites) && r.invites.length && (sans || r.invites.length < refs.length)) { prenoms.length = 0; r.invites.forEach(function (p) { prenoms.push(p); }); }
+  const parNom = sans || refs.length < 2;
+  const avant = (org.avecPlages ? 'J’ai vu vos préférences pour ' + m.reunion + '. ' : '')
+    + 'Je regarde maintenant les agendas et les préférences '
+    + (parNom ? 'de ' + tcListeDePrenoms(prenoms).replace(/<[^>]+>/g, '') + ', pour trouver le créneau libre qui vous convient.'
+      : 'de ' + m.chacun + ', pour trouver le créneau libre qui convient à ' + m.tous + '.');
+  return { avant: avant, mots: m, avecPlages: !!org.avecPlages, sans: sans };
+}
+
+/** Mission 205 : « Voici trois créneaux libres pour toute votre famille, selon vos préférences et vos disponibilités enregistrées. » */
+function tcPhraseCreneaux205(g) {
+  const d = g.dit205;
+  const n = g.creneaux.length;
+  const NOMBRES = ['', 'un', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix', 'onze', 'douze'];
+  const tousLus = !d.sans && !(Array.isArray(g.sansAcces) && g.sansAcces.length) && (g.invites || []).length >= 2;
+  return 'Voici ' + (NOMBRES[n] || String(n)) + (n > 1 ? ' créneaux libres' : ' créneau libre') + ' pour '
+    // Pas tous lus (un invité sans TimeCool) : ceux dont l'agenda est lu viennent d'être nommés (« avec Monique, Julien et Camille »).
+    + (tousLus ? d.mots.tous : ((g.invites || []).length > 1 ? 'vous tous' : 'vous deux')) + ', selon vos ' + (d.avecPlages ? 'préférences et vos disponibilités enregistrées.' : 'agendas.');
 }
 
 /**
@@ -43376,8 +43434,9 @@ function tcRendreGroupe(m) {
     const _quoi175 = _t175 ? (/^(dîner|diner|déjeuner|dejeuner|brunch|apéro|apero)\b/i.test(_t175) ? 'un ' + _t175.charAt(0).toLowerCase() + _t175.slice(1) : '« ' + _t175 + ' »') : 'un rendez-vous';
     const _ok175 = 'Ok, ' + _quoi175 + ' avec ' + tcListeDePrenoms(g.invites);
     const _quand175 = g.options && Number(g.options.des) >= 18 ? 'les soirs' : 'les moments';
+    // Mission 205 : « Voici trois créneaux libres pour toute votre famille, selon vos préférences et vos disponibilités enregistrées. »
     h += complets === g.creneaux.length
-      ? _ok175 + ' : voici ' + _quand175 + ' où vous êtes tous libres :'
+      ? (g.dit205 ? _ok175 + '. ' + tcPhraseCreneaux205(g) : _ok175 + ' : voici ' + _quand175 + ' où vous êtes tous libres :')
       : (complets > 0
         ? _ok175 + '. Voici les meilleurs moments. Sous certains, une personne n’est pas libre :'
         : _ok175 + '. Aucun moment où vous êtes tous libres. Voici ceux où le plus de personnes le sont :');

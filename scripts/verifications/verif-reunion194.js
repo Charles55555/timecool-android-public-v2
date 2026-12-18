@@ -214,8 +214,9 @@ function jouer(largeur) {
 }
 
 const j = JSON.stringify;
-const TOUS = 'Ok, un rendez-vous avec Claire, Antoine, Julien, Nadia et Marc : voici les moments où vous êtes tous libres :';
-const SUJET = 'Ok, « Lancement du nouveau projet » avec Claire, Antoine, Julien, Nadia et Marc : voici les moments où vous êtes tous libres :';
+// Mission 205 : « Voici trois créneaux libres pour tous vos collaborateurs, selon vos agendas. » (aucune plage réglée ici).
+const TOUS = 'Ok, un rendez-vous avec Claire, Antoine, Julien, Nadia et Marc. Voici trois créneaux libres pour tous vos collaborateurs, selon vos agendas.';
+const SUJET = 'Ok, « Lancement du nouveau projet » avec Claire, Antoine, Julien, Nadia et Marc. Voici trois créneaux libres pour tous vos collaborateurs, selon vos agendas.';
 const TROIS = j(['2026-12-15 11h', '2026-12-16 15h', '2026-12-17 10h']);
 
 titre('L’API');

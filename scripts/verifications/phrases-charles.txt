@@ -128,7 +128,7 @@ vas-y | @validation:Michel ⏎ Demande un rendez-vous demain à mon ami Michel �
 envoie | @validation:Michel ⏎ Demande un rendez-vous demain à mon ami Michel ⏎ En personne | texte:C’est envoyé à Michel && sans:pas bien compris
 non | @validation:Michel ⏎ Demande un rendez-vous demain à mon ami Michel ⏎ En personne | texte:je n’envoie rien && sans:C’est envoyé
 # Groupe 5 (chef, 18/11) : un contact sans TimeCool cité avec d'autres : jamais « je ne peux pas l'inviter d'ici » ; Charly prépare l'invitation.
-Trouve un moment avec Alice, Chloé et Julien cette semaine | | texte:Je m’en occupe && texte:Julien n’a pas encore TimeCool && texte:Je lui prépare une invitation par SMS ou par e-mail && sans:je ne peux && sans:pas bien compris
+Trouve un moment avec Alice, Chloé et Julien cette semaine | | sans:Je m’en occupe && texte:Julien n’a pas encore TimeCool && texte:Je lui prépare une invitation par SMS ou par e-mail && sans:je ne peux && sans:pas bien compris
 # Groupe 7 (chef, 18/11) : « Créer un nouveau rdv » à plusieurs, personne de lisible : comme la 122 (invitation Présent ou Absent), jamais « je ne peux pas chercher ».
 1 h | @validation:Alice,Chloé,Virginie ⏎ @demarrer:nouveau_rdv ⏎ Apéro ⏎ Alice, Chloé et Virginie ⏎ Cette semaine | texte:Je m’en occupe && texte:Chez Alice, Chloé et Virginie, chaque rendez-vous attend leur accord && texte:Chacun répondra Présent ou Absent && sans:je ne peux && sans:pas bien compris
 # Chef, 18/11 : « Trouve un créneau avec Julien » (Julien seul, sans TimeCool) : mes créneaux libres ET l'invitation, avec les mots du groupe 5.
@@ -307,3 +307,6 @@ Préviens mon prochain rendez-vous que j’aurai 15 minutes de retard. | Prévie
 # --- Mission 204 (atelier vidéo, 18/12) : la réunion de famille. Ce banc n'a pas les contacts de Valérie (Camille, Julien, Monique) : la phrase y
 #     part au modèle. Elle est jouée en entier dans la démonstration de Valérie par verif-creneaux-plages204 (question du mode, trois créneaux « Ma famille »). ---
 Charly, organise-moi une réunion de famille au domicile de mes parents, avec Camille, Hugo, Julien et Monique. Tu trouveras leurs coordonnées dans mes contacts. |  | modele
+# --- Mission 205 (atelier vidéo, 18/12) : la même phrase (ci-dessus) ; ce que Charly dit avant la recherche et avec les créneaux est vérifié dans
+#     verif-charly-dit205 (démonstration de Valérie). Ici, sans les contacts de Valérie, elle part au modèle et ne dit jamais « Je m’en occupe ». ---
+Charly, organise-moi une réunion de famille au domicile de mes parents, avec Camille, Hugo, Julien et Monique. Tu trouveras leurs coordonnées dans mes contacts. |  | modele && sans:Je m’en occupe

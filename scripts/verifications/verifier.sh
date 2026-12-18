@@ -325,6 +325,8 @@ lancer verif-prenoms195 "$PAGE"
 lancer verif-retard197 "$PAGE"
 # Mission 204 (atelier vidéo, 18/12) : créneaux communs dans les plages de l organisateur pour la catégorie de ses invités, jamais dans son temps libre.
 lancer verif-creneaux-plages204 "$PAGE" "$API"
+# Mission 205 (atelier vidéo, 18/12) : Charly dit ce qu il fait quand il cherche un créneau commun (préférences vues, agendas lus, vrai nombre).
+lancer verif-charly-dit205 "$PAGE"
 # Mission 198 (Charles, 11/12) : photo → rendez-vous : titre lu, adresse recopiée, doublon reconnu, date passée jamais ajoutée en silence.
 lancer verif-photo198 "$PAGE"
 lancer verif-langue-contact   "$PAGE"

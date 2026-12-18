@@ -223,8 +223,8 @@ if (T.erreur || T.exception || !T.atelier) verifie('Chrome a joué le parcours',
 else {
   const a = T.atelier;
   verifie('le cas de l’atelier : les exemples sont chargés (Julien Roux, Marc Dubois, faux comptes) et la phrase retient les cinq vrais', a.cites.length === 5 && j(a.cites) === j(['Claire Morel', 'Antoine Girard', 'Julien Roche', 'Nadia Benali', 'Marc Fontaine']) && T.exemplesEv > 0, j(a.cites));
-  verifie('le cas de l’atelier : « Ok, « Lancement du nouveau projet » avec Claire, Antoine, Julien, Nadia et Marc : voici les moments où vous êtes tous libres : », mardi 11h, mercredi 15h, jeudi 10h',
-    a.mode && a.carte && a.carte.texte.indexOf('Ok, « Lancement du nouveau projet » avec Claire, Antoine, Julien, Nadia et Marc : voici les moments où vous êtes tous libres :') === 0 && j(a.carte.creneaux) === TROIS && j(a.carte.refs) === j(CINQ) && a.modele === 0, j(a));
+  verifie('le cas de l’atelier : « Ok, « Lancement du nouveau projet » avec Claire, Antoine, Julien, Nadia et Marc. Voici trois créneaux libres pour tous vos collaborateurs, selon vos agendas. » (mission 205), mardi 11h, mercredi 15h, jeudi 10h',
+    a.mode && a.carte && a.carte.texte.indexOf('Ok, « Lancement du nouveau projet » avec Claire, Antoine, Julien, Nadia et Marc. Voici trois créneaux libres pour tous vos collaborateurs, selon vos agendas.') === 0 && j(a.carte.creneaux) === TROIS && j(a.carte.refs) === j(CINQ) && a.modele === 0, j(a));
   verifie('le cas de l’atelier : aucune fiche d’exemple n’est envoyée au serveur, aucune phrase en plus', a.carte && a.carte.refs.every((r) => !/^DEMO-V-/.test(r)) && j(a.bulles.slice(1)) === j(['Par téléphone, en personne ou en visio ?']), j(a.bulles));
   const q = T.question;
   verifie('deux vrais Julien : « Quel contact « Julien » ? », un bouton par Julien avec son poste, et rien de cherché avant le choix',
