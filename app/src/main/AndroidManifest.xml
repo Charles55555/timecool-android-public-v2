@@ -35,8 +35,9 @@
     <!-- Position, demandée à l'exécution et uniquement quand la page
          appelle navigator.geolocation (recherche de professionnels à
          proximité, estimation de trajet). Un refus dégrade la fonction
-         au lieu de la bloquer : voir tcObtenirPosition() côté JS. -->
-    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+         au lieu de la bloquer : voir tcObtenirPosition() côté JS.
+         Mission 207 : position approximative seulement, ACCESS_FINE_LOCATION
+         retirée (elle n'est pas indispensable, Google Play la fait justifier). -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
 
     <!-- Écriture dans le dossier public Téléchargements (export des clés

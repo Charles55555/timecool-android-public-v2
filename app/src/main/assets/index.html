@@ -25443,10 +25443,11 @@ function tcObtenirPosition(timeoutMs) {
         precision: pos.coords.accuracy
       }),
       () => regler(null),
-      // Haute precision : sur telephone c'est le GPS, donc le meme
-      // point de depart que Google Maps. Basse precision donnait le
-      // Wi-Fi ou l'adresse reseau, a plusieurs kilometres pres.
-      { enableHighAccuracy: true, timeout: delai, maximumAge: 60 * 1000 }
+      // Mission 207 : basse precision (Wi-Fi, reseau). L'appli Android ne
+      // demande plus que la position approximative : elle suffit pour la
+      // recherche de professionnels (rayon de 20 km) ; pour le trajet,
+      // « Mon adresse de depart » donne le point exact.
+      { enableHighAccuracy: false, timeout: delai, maximumAge: 60 * 1000 }
     );
   });
 }

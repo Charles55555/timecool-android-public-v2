@@ -361,9 +361,9 @@ public class MainActivity extends Activity {
             @Override
             public void onGeolocationPermissionsShowPrompt(String origine,
                                                             GeolocationPermissions.Callback callback) {
-                if (checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)
-                        == PackageManager.PERMISSION_GRANTED
-                    || checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION)
+                // Mission 207 : la position approximative seulement (le manifeste
+                // ne declare plus ACCESS_FINE_LOCATION).
+                if (checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION)
                         == PackageManager.PERMISSION_GRANTED) {
                     callback.invoke(origine, true, false);
                     return;
@@ -378,7 +378,6 @@ public class MainActivity extends Activity {
                 callbackLocalisationEnAttente = callback;
                 requestPermissions(
                     new String[] {
-                        android.Manifest.permission.ACCESS_FINE_LOCATION,
                         android.Manifest.permission.ACCESS_COARSE_LOCATION
                     },
                     REQ_LOCALISATION
