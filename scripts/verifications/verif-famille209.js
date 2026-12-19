@@ -149,7 +149,8 @@ function jouer(largeur) {
 }
 
 const j = JSON.stringify;
-const EXEMPLES = 'Monique Roux, Julien Roux et Camille Roux sont des fiches d’exemple : rien ne leur est envoyé. Je ne cherche donc pas de créneau. Pour une vraie réunion, cite des contacts qui ont TimeCool.';
+// Mission 210 (choix A) : la réunion d'exemple se calcule sur le téléphone (verif-exemple210) ; « Je ne cherche donc pas de créneau » a disparu.
+const EXEMPLES = 'Monique Roux, Julien Roux et Camille Roux sont des fiches d’exemple : rien ne leur est envoyé. Je calcule la réunion sur ton téléphone, comme dans la démonstration.';
 titre('La page, dans Chrome, avec les exemples de la démonstration gardés (samedi 19/12/2026, 10h)');
 const T = jouer(1280);
 if (T.erreur || T.exception || !T.atelier) verifie('Chrome a joué le parcours', false, T.erreur || T.exception || j(T).slice(0, 900));
@@ -161,9 +162,9 @@ else {
     j(a.envois) === j(['Hugo Roux']) && a.bulles.indexOf('Hugo n’a pas encore TimeCool. Je lui prépare une invitation par SMS ou par e-mail.') > -1, j(a));
   verifie('défaut 1 : Monique Roux n’est plus mise à part (« Monique Roux est une fiche d’exemple … Je cherche avec les autres. » a disparu)',
     !a.bulles.some((x) => /Je cherche avec les autres/.test(x)), j(a.bulles));
-  verifie('que des fiches d’exemple, hors démonstration : Charly le dit, en dernier, sans question du mode ni appel au serveur (protection DEMO-V intacte)',
-    j(a.bulles) === j(['Ok, je m’en occupe tout de suite. Tu peux bosser tranquille !', 'Hugo n’a pas encore TimeCool. Je lui prépare une invitation par SMS ou par e-mail.', EXEMPLES])
-    && !a.question && a.appels === 0 && a.modele === 0 && a.dernier.indexOf('Pour une vraie réunion, cite des contacts qui ont TimeCool.') > -1, j(a));
+  verifie('que des fiches d’exemple, hors démonstration : Charly le dit, puis demande le mode ; aucun appel au serveur (protection DEMO-V intacte)',
+    j(a.bulles) === j(['Ok, je m’en occupe tout de suite. Tu peux bosser tranquille !', 'Hugo n’a pas encore TimeCool. Je lui prépare une invitation par SMS ou par e-mail.', EXEMPLES, 'Par téléphone, en personne ou en visio ?'])
+    && a.question && a.appels === 0 && a.modele === 0 && a.dernier.indexOf('Par téléphone, en personne ou en visio ?') > -1, j(a));
   const b = T.bouton;
   verifie('« Envoyer à Hugo Roux » (fiche d’exemple) : ni SMS ni e-mail, « C’est un exemple : rien n’est envoyé. », le bouton dit « 🎬 Rien n’est envoyé à Hugo Roux »',
     b.trouve && b.sms.length === 0 && b.fait === 'exemple' && b.toasts.some((x) => /C’est un exemple\s*:\s*rien n’est envoyé\./.test(x)) && /^🎬 Rien n’est envoyé à Hugo Roux/.test(b.libelle) && b.inactif, j(b));

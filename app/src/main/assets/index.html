@@ -42968,12 +42968,13 @@ function tcPasLibre194(mo, exact, invites, duree) {
 async function tcDemandeAvecHeure194(references, duree, type, options) {
   const mo = options.moment194;
   const base = Object.assign({}, options);
+  const _B210 = (options && options._exemple210 && typeof tcServeurExemple210 === 'function' ? tcServeurExemple210() : TC_BACKEND);   // mission 210
   ['moment194', 'depuis', 'jusqua', 'combien', 'par_jour', 'des'].forEach(function (k) { delete base[k]; });
   const plus = function (iso, n) { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return tcISO(d); };
   const res = await Promise.all([
     // Mission 204 : l'heure dite est son choix : vérifiée sans ses propres plages ; les créneaux autour les respectent.
-    TC_BACKEND.proposerRdvGroupe(references, duree, type, Object.assign({}, base, { depuis: mo.date, jusqua: mo.date, combien: 12, par_jour: 12, mes_plages: false })),
-    TC_BACKEND.proposerRdvGroupe(references, duree, type, Object.assign({}, base, { depuis: plus(mo.date, -3), jusqua: plus(mo.date, 7), combien: 40, par_jour: 12 }))
+    _B210.proposerRdvGroupe(references, duree, type, Object.assign({}, base, { depuis: mo.date, jusqua: mo.date, combien: 12, par_jour: 12, mes_plages: false })),
+    _B210.proposerRdvGroupe(references, duree, type, Object.assign({}, base, { depuis: plus(mo.date, -3), jusqua: plus(mo.date, 7), combien: 40, par_jour: 12 }))
   ]);
   const jour = res[0] || {}, autour = res[1] || {};
   const t0 = new Date(mo.date + 'T00:00:00'); t0.setHours(mo.h, mo.m || 0, 0, 0);
@@ -43101,6 +43102,111 @@ function tcMotifEstUnMoment111(motif) {
   return false;
 }
 
+/* ── Mission 210 (chef, 19/12 ; choix A validé par Charles) : hors démonstration, une réunion faite seulement de fiches d'exemple
+   (exemples de la démonstration gardés) est calculée sur l'appareil, comme dans la démonstration. Rien ne part vers le serveur ni vers
+   un téléphone : la protection des faux comptes DEMO-V-… ne bouge pas. Le rendez-vous entre dans l'agenda de l'utilisateur seulement,
+   marqué « Exemple » (identifiant demo_… : jamais synchronisé, jamais de rappel ; « Tout supprimer » l'enlève avec les exemples). ── */
+function tcReunionExemple210(contacts) {
+  const l = Array.isArray(contacts) ? contacts : [];
+  if (!l.length || (typeof tcDemoActive === 'function' && tcDemoActive())) return false;
+  return typeof tcExemple195 === 'function' && l.every(tcExemple195);
+}
+
+/** Les mêmes réponses que l'API (proposerRdvGroupe, confirmerRdvGroupe), lues dans les rendez-vous d'exemple gardés. Seulement des références DEMO-V-…. */
+function tcServeurExemple210() {
+  const tous = Array.isArray(contactsList) ? contactsList : [];
+  const fiche = function (ref) { return tous.find(function (x) { return x && x.referenceCompte === ref; }) || null; };
+  const prenomDe = function (ref) { const c = fiche(ref); return c ? ((typeof tcPrenomOuNom === 'function' ? tcPrenomOuNom(c.name) : '') || String(c.name).split(' ')[0]) : ''; };
+  const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+  const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+  const libelle = function (d) { return JOURS[d.getDay()] + ' ' + d.getDate() + ' ' + MOIS[d.getMonth()]; };
+  const jourDe = function (iso) { const p = String(iso).split('-').map(Number); return new Date(p[0], p[1] - 1, p[2]); };
+  // Jamais une vraie référence ici : elle passe par le vrai serveur.
+  const exemples = function (references) {
+    const refs = Array.isArray(references) ? references : [];
+    if (!refs.length || !refs.every(function (r) { return typeof tcEstExemple === 'function' && tcEstExemple(String(r || '')); })) {
+      const e = new Error(TC_DEMO_V_TEXTES.rienEnvoye); e.code = 'exemple'; throw e;
+    }
+    return refs;
+  };
+  // L'agenda d'exemple de chaque fiche : les rendez-vous d'exemple gardés où elle est invitée, ou auxquels elle est reliée.
+  const agendas = function (refs) {
+    const a = {};
+    refs.forEach(function (r) { a[r] = []; });
+    (Array.isArray(events) ? events : []).forEach(function (e) {
+      if (!e || !(typeof tcEstExemple === 'function' && tcEstExemple(e))) return;
+      const rs = (Array.isArray(e.invites) ? e.invites : []).map(function (i) { return i && i.reference; });
+      const seul = e.contact && tous.find(function (c) { return c && c.id === e.contact; });
+      if (seul && seul.referenceCompte) rs.push(seul.referenceCompte);
+      rs.forEach(function (r) { if (a[r]) a[r].push({ date: e.date, debut: e.startH * 60 + (e.startM || 0), fin: e.endH * 60 + (e.endM || 0) }); });
+    });
+    return a;
+  };
+  const libre = function (occ, date, debut, fin) { return !occ.some(function (o) { return o.date === date && o.debut < fin && o.fin > debut; }); };
+  const moi = function () {
+    return (Array.isArray(events) ? events : []).filter(function (e) { return e && e.mode === 'user'; }).map(function (e) {
+      return { date: e.date, debut: e.startH * 60 + (e.startM || 0), fin: e.endH * 60 + (e.endM || 0) };
+    });
+  };
+  const jour = function (n) { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + n); return d; };
+  return {
+    // Comme creneauxCommuns (API) et la démonstration : de 8h à 20h (ou les plages de l'organisateur), le meilleur de chaque jour, trois en tout.
+    async proposerRdvGroupe(references, duree, type, options) {
+      const refs = exemples(references);
+      const o = options || {};
+      duree = (duree >= 1 && duree <= 3) ? duree : 1;
+      const ag = agendas(refs);
+      const jours = [];
+      if (o.depuis || o.jusqua) {
+        const d0 = jourDe(o.depuis || tcISO(jour(1)));
+        const fin = o.jusqua || tcISO(new Date(d0.getFullYear(), d0.getMonth(), d0.getDate() + 13));
+        for (let d = new Date(d0), n = 0; tcISO(d) <= fin && n < 31; d.setDate(d.getDate() + 1), n++) jours.push(new Date(d));
+      } else for (let j = 1; j <= 14; j++) jours.push(jour(j));
+      const occMoi = moi(), now = new Date(), candidats = [];
+      const _org = o.mes_plages !== false && typeof tcHeuresOrganisateur204 === 'function' ? tcHeuresOrganisateur204(refs) : null;
+      const _des = Math.max(8, Math.min(19, o.des || 8));
+      jours.forEach(function (d) {
+        const date = tcISO(d), duJour = [];
+        const _hOrg = _org ? _org.heures(d.getDay()) : null;
+        const _min = _org && _org.avecPlages ? (_des > 8 ? _des : 0) : _des;
+        const _max = _org && _org.avecPlages ? 23 : 20;
+        for (let h = _min; h + duree <= _max; h++) {
+          if (date === tcISO(now) && h <= now.getHours()) continue;
+          if (_hOrg) { let ok = true; for (let k = 0; k < duree; k++) if (!_hOrg[h + k]) ok = false; if (!ok) continue; }
+          if (!libre(occMoi, date, h * 60, (h + duree) * 60)) continue;
+          const manquants = refs.filter(function (r) { return !libre(ag[r], date, h * 60, (h + duree) * 60); }).map(prenomDe);
+          if (manquants.length >= refs.length) continue;
+          duJour.push({ date: date, heure: h, minute: 0, duree: duree, libelle: libelle(d), manquants: manquants });
+        }
+        duJour.sort(function (a, b) { return (a.manquants.length - b.manquants.length) || (a.heure - b.heure); });
+        duJour.slice(0, Math.max(1, o.par_jour || 1)).forEach(function (c) { candidats.push(c); });
+      });
+      candidats.sort(function (a, b) { return (a.manquants.length - b.manquants.length) || (a.date < b.date ? -1 : a.date > b.date ? 1 : a.heure - b.heure); });
+      return { creneaux: candidats.slice(0, o.combien || 3), invites: refs.map(prenomDe), sans_acces: [], duree: duree, type: type || 'physique' };
+    },
+    // Comme /rdv/groupe/confirmer, mais dans l'agenda de l'utilisateur seulement, marqué « Exemple ».
+    async confirmerRdvGroupe(references, date, heure, duree, type, options) {
+      const refs = exemples(references);
+      const o = options || {};
+      const fiches = refs.map(fiche).filter(Boolean);
+      const noms = fiches.map(function (c) { return c.name; });
+      const titre = o.titre_seul && o.titre ? o.titre : 'RDV ' + noms.join(', ') + (o.titre ? ' : ' + o.titre : '');
+      const cat = o.cat || ['famille', 'travail', 'amis'].find(function (k) { return fiches.length && fiches.every(function (c) { return Array.isArray(c.categories) && c.categories.indexOf(k) > -1; }); }) || 'perso';
+      const fin = heure * 60 + duree * 60;
+      const ev = { id: 'demo_grp210_' + Date.now(), mode: 'user', date: date, startH: heure, startM: 0, endH: Math.floor(fin / 60), endM: fin % 60,
+        title: titre, cat: cat, notes: '', demo: true, exemple: true };
+      if (type) ev.type = type;
+      ev.lieu = type === 'visio' ? 'En visio' : type === 'telephone' ? 'Par téléphone' : (o.lieu || '');
+      if (!ev.lieu) delete ev.lieu;
+      if (refs.length === 1 && fiches[0]) ev.contact = fiches[0].id;
+      else ev.invites = refs.map(function (r) { return { reference: r, prenom: prenomDe(r) }; });
+      events.push(ev);
+      if (typeof saveEventsToStorage === 'function') saveEventsToStorage();
+      return { ok: true, libelle: libelle(jourDe(date)), heure: String(heure).padStart(2, '0') + ':00', inclus: refs.map(prenomDe), exclus: [], lieu: ev.lieu, exemple210: true };
+    }
+  };
+}
+
 async function tcGererRdvGroupe(texte, intention, suite195) {
   // Mission 195 : reprise après « Quel contact « Julien » ? » : la bulle de la phrase est déjà là.
   if (!suite195) tcPousserMessageUtilisateur(texte);
@@ -43148,16 +43254,14 @@ async function tcGererRdvGroupe(texte, intention, suite195) {
           : noms(_eq172.sans) + (_eq172.sans.length > 1 ? ' n’ont' : ' n’a') + ' pas TimeCool : je ne vois pas ' + (_eq172.sans.length > 1 ? 'leur agenda' : 'son agenda') + '. Je cherche avec les autres membres.')) });
     }
   }
-  // Mission 209 (chef, choix B) : une réunion de famille avec seulement des fiches d'exemple, hors démonstration : la protection des
-  // faux comptes DEMO-V-… refuse la recherche ; Charly le dit et ne pose pas la question du mode.
-  if (typeof tcFamilleDite209 === 'function' && tcFamilleDite209(texte) && !(typeof tcDemoActive === 'function' && tcDemoActive())
-    && (intention.contacts || []).length && (intention.contacts || []).every(tcExemple195)) {
-    const _n209 = intention.contacts.map(function (c) { return String(c.name).trim(); });
-    const _l209 = _n209.length <= 1 ? _n209.join('') : _n209.slice(0, -1).join(', ') + ' et ' + _n209[_n209.length - 1];
-    charlyIA.history.push({ role: 'assistant', content: _l209 + (_n209.length > 1 ? ' sont des fiches d’exemple : rien ne leur est envoyé.' : ' est une fiche d’exemple : rien ne lui est envoyé.')
-      + ' Je ne cherche donc pas de créneau. Pour une vraie réunion, cite des contacts qui ont TimeCool.' });
-    renderCharlyChat();
-    return;
+  // Mission 210 (chef, 19/12 ; choix A validé par Charles) : hors démonstration, une réunion faite seulement de fiches d'exemple est
+  // calculée sur le téléphone, comme dans la démonstration (mission 209 : Charly ne cherchait pas). Charly le dit d'abord ; rien ne part.
+  const _ex210 = typeof tcReunionExemple210 === 'function' && tcReunionExemple210(intention.contacts);
+  if (_ex210) {
+    const _n210 = intention.contacts.map(function (c) { return String(c.name).trim(); });
+    const _l210 = _n210.length <= 1 ? _n210.join('') : _n210.slice(0, -1).join(', ') + ' et ' + _n210[_n210.length - 1];
+    charlyIA.history.push({ role: 'assistant', content: _l210 + (_n210.length > 1 ? ' sont des fiches d’exemple : rien ne leur est envoyé.' : ' est une fiche d’exemple : rien ne lui est envoyé.')
+      + ' Je calcule la réunion sur ton téléphone, comme dans la démonstration.' });
   }
   if (typeof tcOptionsGroupeDepuisTexte === 'function') intention = Object.assign({}, intention, { options: tcOptionsGroupeDepuisTexte(texte, intention.options) });
   // Mission 194 : l'heure dite (« mardi prochain à 10 heures ») est vérifiée chez tout le monde, jamais oubliée.
@@ -43166,6 +43270,7 @@ async function tcGererRdvGroupe(texte, intention, suite195) {
     if (_m194) intention = Object.assign({}, intention, { options: Object.assign({}, intention.options || {}, { moment194: _m194 }) });
   }
   // Chef, 18/11 : un seul « Je m’en occupe » : l’invitation l’a dit, la carte de la 122 commence par « Chez … ».
+  if (_ex210) intention = Object.assign({}, intention, { options: Object.assign({}, intention.options || {}, { _exemple210: true }) });
   if (_dejaPris) intention = Object.assign({}, intention, { options: Object.assign({}, intention.options || {}, { _dejaPris: true }) });
   const references = intention.contacts.map(function (c) { return c.referenceCompte; });
   const type = tcTypeDansTexte(texte);
@@ -43214,6 +43319,7 @@ async function tcProposerRdvGroupe(references, duree, preambule, type, options) 
   const _demande = Promise.resolve().then(function () {
     // Mission 194 : une heure dite : ce jour-là heure par heure, et les créneaux communs les plus proches.
     if (options && options.moment194 && typeof tcDemandeAvecHeure194 === 'function') return tcDemandeAvecHeure194(references, duree, type, options);
+    if (options && options._exemple210 && typeof tcServeurExemple210 === 'function') return tcServeurExemple210().proposerRdvGroupe(references, duree, type, options);   // mission 210
     return TC_BACKEND.proposerRdvGroupe(references, duree, type, options || undefined);
   })
     .then(function (v) { return { v: v }; }, function (e) { return { e: e }; });
@@ -43227,7 +43333,7 @@ async function tcProposerRdvGroupe(references, duree, preambule, type, options) 
     if (r && r._preambule194) preambule = r._preambule194 + (preambule ? ' ' + preambule : '');
     if (options && options.des && !options.moment194 && r && Array.isArray(r.creneaux) && !r.creneaux.length) {
       const sansSoir = Object.assign({}, options), _des = options.des; delete sansSoir.des;
-      const r2 = await TC_BACKEND.proposerRdvGroupe(references, duree, type, sansSoir);
+      const r2 = await (options && options._exemple210 && typeof tcServeurExemple210 === 'function' ? tcServeurExemple210() : TC_BACKEND).proposerRdvGroupe(references, duree, type, sansSoir);
       if (r2 && Array.isArray(r2.creneaux) && r2.creneaux.length) {
         r = r2; options = sansSoir;
         preambule = 'Personne n’est libre après ' + _des + 'h sur cette période. Voici les autres créneaux communs :';
@@ -43548,12 +43654,13 @@ async function tcConfirmerRdvGroupe(id, i) {
   const g = m._groupe, s = g.creneaux[i];
   if (!s) return;
   g.etat = 'envoi';
+  const _ex210 = !!(g.options && g.options._exemple210 && typeof tcServeurExemple210 === 'function');   // mission 210
   renderCharlyChat();
   let r;
   // Mission 108 : la bulle le temps de l'inscription.
   typeof tcEtapeAttente === 'function' && await tcEtapeAttente(tcTexteAttente('range'));
   try {
-    r = await TC_BACKEND.confirmerRdvGroupe(g.references, s.date, s.heure, g.duree, g.type, tcOptionsConfirmerGroupe118(g));
+    r = await (_ex210 ? tcServeurExemple210() : TC_BACKEND).confirmerRdvGroupe(g.references, s.date, s.heure, g.duree, g.type, tcOptionsConfirmerGroupe118(g));
     typeof tcFinEtapes === 'function' && await tcFinEtapes();
   } catch (e) {
     typeof tcFinEtapes === 'function' && await tcFinEtapes();
@@ -43572,6 +43679,17 @@ async function tcConfirmerRdvGroupe(id, i) {
   g.resultat = r;
   // Mission 176 (règle d'or 2) : la confirmation, en dernier, sous la bulle du créneau touché.
   g._confirme176 = true; g.choisi = i;
+  // Mission 210 : une réunion d'exemple : dans l'agenda de l'utilisateur seulement ; rien n'est envoyé ni synchronisé.
+  if (_ex210) {
+    charlyIA.history.push({ role: 'assistant', nature: 'reponse', content: '✅ C’est noté dans ton agenda seulement, marqué « Exemple » : ' + (typeof tcTitreDit194 === 'function' ? tcTitreDit194(g) : '') + (r.libelle || '') + ' à ' + String(r.heure || '').replace(':', 'h') + ', avec ' + tcListeDePrenoms(r.inclus) + '.'
+      + ((r.lieu || (g.options && g.options.lieu)) ? '\n📍 ' + (r.lieu || g.options.lieu) : '')
+      + '\nC’est un exemple : rien n’est envoyé.'
+      + '\nPour l’enlever : touche-le dans ton agenda, puis 🗑️ Supprimer.'
+      + '\nPour une vraie réunion, cite des contacts qui ont TimeCool.' });
+    renderCharlyChat();
+    showToast('🎬 Exemple noté dans ton agenda');
+    return;
+  }
   // (Démonstration : la confirmation dit déjà « Chacun l’a dans son agenda » : pas de « C’est calé » en plus, ni un second bouton.)
   if (typeof _tcDemo !== 'undefined' && _tcDemo && _tcDemo.valerie) _tcDemo.cale = false;
   charlyIA.history.push({ role: 'assistant', nature: 'reponse', content: '✅ C’est noté : ' + (typeof tcTitreDit194 === 'function' ? tcTitreDit194(g) : '') + (r.libelle || '') + ' à ' + String(r.heure || '').replace(':', 'h') + ', avec ' + tcListeDePrenoms(r.inclus) + '. Chacun l’a dans son agenda.'
