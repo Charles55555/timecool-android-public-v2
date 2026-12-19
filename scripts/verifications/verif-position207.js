@@ -131,6 +131,14 @@ async function principal() {
   rendu = { minutes: 25, distanceKm: 9.8, precisionDepart: 3000 };
   await ctxA.tcTempsDeTrajet('2 rue Essai');
   verifie('fiche : précision de 3 km, la durée s affiche aussi (avec sa mention de départ approximatif)', zone.innerHTML.includes('de trajet') && zone.innerHTML.includes('Position de départ approximative (3 km'), zone.innerHTML);
+  verifie('la mention dit de remplir « Mon adresse de départ » dans Paramètres, plus la localisation précise',
+    zone.innerHTML.includes('approximative (3 km près). Pour un calcul exact, écris ton adresse dans Paramètres &gt; Mon adresse de départ.</div>')
+    && !/localisation pr/.test(zone.innerHTML), zone.innerHTML);
+  verifie('le chemin montré est vrai : la page « Paramètres » et sa rubrique « Mon adresse de départ » existent',
+    page.includes('<div class="page-title" id="settingsTitle">Paramètres</div>') && page.includes('>🏠 Mon adresse de départ</div>')
+    && /\{id:'settings', icon:'⚙️', label:'Paramètres'\}/.test(page));
+  verifie('plus aucun texte de la page ne parle de localisation ou de position précise',
+    !/(localisation|position) pr(é|\\u00e9)cise/i.test(page));
   rendu = null;
   await ctxA.tcTempsDeTrajet('2 rue Essai');
   verifie('fiche : position refusée, une phrase plutôt que « Calcul en cours… » sans fin', zone.innerHTML.includes('Position indisponible'), zone.innerHTML);
