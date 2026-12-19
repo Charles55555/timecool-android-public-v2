@@ -399,6 +399,8 @@ lancer verif-connexions200 "$PAGE" "$API"
 lancer verif-cle-play201
 # Mission 207 : position approximative seulement sur Android (ACCESS_FINE_LOCATION retirée).
 lancer verif-position207 "$PAGE"
+# Mission 208 : fenêtre d avertissement avant l import du carnet de contacts (Google Play).
+lancer verif-contacts208 "$PAGE"
 # Mission 157 : page administrateur, comptes bloqués en bleu ciel et bouton « Comptes bloqués (N) ».
 lancer verif-comptes-bloques157 "$PAGE"
 # Mission 150 : « Petite IA de TimeCool (à venir) », page administrateur seulement.

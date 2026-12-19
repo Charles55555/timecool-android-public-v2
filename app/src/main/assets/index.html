@@ -48313,8 +48313,30 @@ function tcContactsErreur(detail) {
   showToast('❌ Lecture des contacts impossible');
 }
 
+/* Mission 208 (Google Play) : avant la demande d'autorisation Android et avant tout envoi, une fenêtre dit ce qui part
+   sur le serveur, à chaque import lancé par l'utilisateur. « Annuler » (ou un appui à côté) : rien n'est lu ni envoyé.
+   Seulement là où le carnet est vraiment lu : l'application Android (son pont a canal() ; celui de l'iPhone ne l'a pas,
+   et l'iPhone ne lit pas encore le carnet : il le dit lui-même, comme avant). */
+const TC_CONTACTS_TITRE208 = 'Importer tes contacts';
+const TC_CONTACTS_TEXTE208 = 'TimeCool va copier les noms, les numéros, les e-mails et les dates d’anniversaire de ton carnet sur son serveur. '
+  + 'Ils servent à prendre rendez-vous avec tes contacts et à voir qui a déjà TimeCool. '
+  + 'Ils ne sont pas vendus ni donnés à d’autres. Tu peux les supprimer quand tu veux.';
+let _tcAvertissementContacts208 = false;   // une seule fenêtre à la fois, même après deux appuis rapides
+function tcCarnetLuIci208() {
+  return tcEstApplicationNative() && typeof window.TimeCoolNatif.canal === 'function';
+}
+
 async function importPhoneContacts() {
   if (tcEstApplicationNative()) {
+    if (tcCarnetLuIci208()) {
+      if (_tcAvertissementContacts208) return;
+      _tcAvertissementContacts208 = true;
+      let accepte = false;
+      try {
+        accepte = await tcConfirm(TC_CONTACTS_TEXTE208, { icone: '📱', titre: TC_CONTACTS_TITRE208, libelleValider: 'Importer', libelleAnnuler: 'Annuler' });
+      } finally { _tcAvertissementContacts208 = false; }
+      if (!accepte) return;
+    }
     showToast('⏳ Lecture du carnet d\'adresses…');
     try {
       // Retour asynchrone via tcContactsRecus / tcContactsRefuses.
