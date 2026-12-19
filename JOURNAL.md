@@ -5164,3 +5164,10 @@ d'avant ; l'API est le filet. Suite verif-sync-deux-appareils199 (18) ; verif-sy
 - Inchangé : la réunion qui mêle vrais contacts et fiches d'exemple (mission 195 : l'exemple est dit et laissé de côté), le mode démo et la démonstration de Valérie.
 - Décision prise seul : le cas vaut aussi sans le mot « famille » (une réunion faite seulement de fiches d'exemple : avant, une erreur « C’est un exemple : rien n’est envoyé. »).
 - Nouvelle suite verif-exemple210 (Chrome, 13 vérifications, rouge sur la page d'avant). verif-famille209 suit le nouveau texte. Les suites 194, 195, 204, 205, démonstration de Valérie et démonstration de Charly restent vertes. API non touchée.
+
+## 19/12/2026 — Mission 211 : la réunion d'exemple hors démonstration garde son lieu (session Codeur V2)
+
+- Constat de l'atelier vidéo, après la mission 210 : la réunion de famille faite de fiches d'exemple, prise « En personne », arrivait dans l'agenda sans lieu (« Ajouter un lieu ») : ni « Combien de temps » ni « Y aller ».
+- Cause : la mission 210 ne gardait que le lieu dit dans la phrase ; la démonstration passe par tcLieuDemo118 (le lieu dit, sinon l'adresse d'exemple « 25 avenue de Wagram, 75017 Paris » ; « En visio », « Par téléphone »).
+- Maintenant : la réunion d'exemple hors démonstration prend son lieu par le même chemin que la démonstration. Rien d'autre ne change ; rien ne part.
+- verif-exemple210 : une vérification de plus (14 ; rouge sur la page d'avant) : le lieu, « 📍 » dans la réponse de Charly, et la fiche de l'agenda avec « Combien de temps » et « Y aller ».

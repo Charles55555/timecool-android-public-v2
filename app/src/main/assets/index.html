@@ -43196,7 +43196,9 @@ function tcServeurExemple210() {
       const ev = { id: 'demo_grp210_' + Date.now(), mode: 'user', date: date, startH: heure, startM: 0, endH: Math.floor(fin / 60), endM: fin % 60,
         title: titre, cat: cat, notes: '', demo: true, exemple: true };
       if (type) ev.type = type;
-      ev.lieu = type === 'visio' ? 'En visio' : type === 'telephone' ? 'Par téléphone' : (o.lieu || '');
+      // Mission 211 : le lieu par le même chemin que la démonstration (tcLieuDemo118) : le lieu dit, sinon l'adresse d'exemple ;
+      // « En visio », « Par téléphone ». La fiche de l'agenda montre alors « Combien de temps » et « Y aller ».
+      ev.lieu = typeof tcLieuDemo118 === 'function' ? tcLieuDemo118(type, o.lieu) : (o.lieu || '');
       if (!ev.lieu) delete ev.lieu;
       if (refs.length === 1 && fiches[0]) ev.contact = fiches[0].id;
       else ev.invites = refs.map(function (r) { return { reference: r, prenom: prenomDe(r) }; });

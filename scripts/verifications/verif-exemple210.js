@@ -96,7 +96,16 @@ async function dansLaPage() {
       dernier: texte(charlyIA.history[charlyIA.history.length - 1]), dernierEcran: (document.getElementById('charlyChatBody') || { textContent: '' }).textContent.replace(/\s+/g, ' ').trim(), appels: appels.slice(), sortis: sortis.slice(), syncs: syncs, sms: sms.slice(), toasts: toasts.slice(),
       premier: g ? g._groupe.creneaux[0] : null, etat: g ? g._groupe.etat : '' };
     // L'agenda, après la page « Agenda » ouverte : la réunion d'exemple y est.
-    navigate('calendar'); await attendre(500); navigate('assistant'); await attendre(300);
+    navigate('calendar'); await attendre(500);
+    // Mission 211 : la fiche de la réunion d'exemple a son lieu, comme dans la démonstration : « Combien de temps » et « Y aller ».
+    if (ev) { openEventModal(ev); await attendre(500); }
+    const zt = document.getElementById('emTrajet');
+    const boutonsLieu = zt && zt.parentNode ? Array.from(zt.parentNode.querySelectorAll('button')).map((x) => x.textContent.replace(/\s+/g, ' ').trim()) : [];
+    R.fiche = { lieu: ev ? ev.lieu || '' : '', boutons: boutonsLieu, visible: !!(zt && zt.parentNode && zt.parentNode.style.display !== 'none'),
+      attendu: tcLieuDemo118('physique', ''), visio: '' };
+    try { if (typeof closeEventModal === 'function') closeEventModal(); } catch (e) {}
+    try { const v = await tcServeurExemple210().confirmerRdvGroupe(['DEMO-V-MONIQUE', 'DEMO-V-JULIEN'], '2026-12-23', 11, 1, 'visio'); R.fiche.visio = v.lieu; events.pop(); } catch (e) { R.fiche.visio = 'erreur ' + e.message; }
+    navigate('assistant'); await attendre(300);
     // 3) Le bouton « Envoyer à Hugo Roux » de la même conversation : toujours rien.
     const b = Array.from(document.querySelectorAll('#charlyChatBody button')).filter((x) => /Hugo Roux/.test(x.textContent)).pop();
     if (b) { b.click(); await attendre(800); }
@@ -177,6 +186,10 @@ else {
     /^✅ C’est noté dans ton agenda seulement, marqué « Exemple » : .+ à \d+h00, avec Monique, Julien et Camille\./.test(c.dernier)
     && /C’est un exemple : rien n’est envoyé\. Pour l’enlever : touche-le dans ton agenda, puis 🗑️ Supprimer\. Pour une vraie réunion, cite des contacts qui ont TimeCool\.$/.test(c.dernier)
     && /Pour une vraie réunion, cite des contacts qui ont TimeCool\.\s*(📅 Voir dans mon agenda)?$/.test(c.dernierEcran) && c.toasts.indexOf('🎬 Exemple noté dans ton agenda') > -1 && !c.toasts.some((x) => /Rendez-vous confirmé/.test(x)), j(c));
+  const fi = T.fiche || {};
+  verifie('mission 211 : le lieu comme dans la démonstration (l’adresse d’exemple « 25 avenue de Wagram, 75017 Paris ») ; la fiche montre « Combien de temps » et « Y aller » ; en visio, « En visio »',
+    fi.lieu === '25 avenue de Wagram, 75017 Paris' && fi.lieu === fi.attendu && fi.visible && fi.boutons.some((x) => /Y aller/.test(x)) && fi.boutons.some((x) => /Combien de temps/i.test(x))
+    && fi.visio === 'En visio' && /📍 25 avenue de Wagram, 75017 Paris C’est un exemple/.test(String(T.confirme.dernier)), j([fi, T.confirme.dernier]));
   verifie('« Envoyer à Hugo Roux » (fiche d’exemple, sans TimeCool) : toujours ni SMS ni e-mail, « C’est un exemple : rien n’est envoyé. »',
     T.hugo.trouve && T.hugo.sms.length === 0 && T.hugo.toasts.some((x) => /C’est un exemple\s*:\s*rien n’est envoyé\./.test(x)), j(T.hugo));
   verifie('une heure dite : la recherche autour de cette heure se fait aussi sur le téléphone, rien ne part',
