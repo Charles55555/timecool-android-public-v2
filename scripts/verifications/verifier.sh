@@ -401,6 +401,8 @@ lancer verif-cle-play201
 lancer verif-position207 "$PAGE"
 # Mission 208 : fenêtre d avertissement avant l import du carnet de contacts (Google Play).
 lancer verif-contacts208 "$PAGE"
+# Mission 209 : réunion de famille, chaque prénom prend sa fiche de « Ma famille » ; envois vers une fiche d exemple.
+lancer verif-famille209 "$PAGE"
 # Mission 157 : page administrateur, comptes bloqués en bleu ciel et bouton « Comptes bloqués (N) ».
 lancer verif-comptes-bloques157 "$PAGE"
 # Mission 150 : « Petite IA de TimeCool (à venir) », page administrateur seulement.

@@ -31469,8 +31469,9 @@ function tcDetecterPlusieursCites(text) {
   // Mission 181 : un nom entier (« Julien Morel ») compte pour un seul contact ; ses mots ne cherchent plus d'autres personnes.
   const _e181 = typeof tcEntiersEtReste181 === 'function' ? tcEntiersEtReste181(text, mots) : { contacts: [], mots: mots };
   const trouves = _e181.contacts.slice();
+  const _fam209 = typeof tcPrenomsFamille209 === 'function' ? tcPrenomsFamille209(text) : null;   // mission 209
   try {
-    _e181.mots.forEach(function (w) { (typeof tcContactsParMots === 'function' ? tcContactsParMots([w]) : []).forEach(function (c) { if (trouves.indexOf(c) < 0) trouves.push(c); }); });
+    _e181.mots.forEach(function (w) { (typeof tcContactsParMots === 'function' ? (typeof tcGarderFamille209 === 'function' ? tcGarderFamille209(tcContactsParMots([w]), w, _fam209) : tcContactsParMots([w])) : []).forEach(function (c) { if (trouves.indexOf(c) < 0) trouves.push(c); }); });
   } catch (e) { return null; }
   if (trouves.length < 2) return null;
   const sansCompte = trouves.filter(function (c) { return !c.referenceCompte; });
@@ -31539,7 +31540,8 @@ function tcMessageInvitationSansCompte(sansCompte, autres) {
   if (autres) lignes.push('Pour les autres, on y va.');
   const m = { role: 'assistant', nature: 'reponse', content: lignes.join('\n'), _invitation: true };
   if (joignables.length) {
-    m._envois = joignables.map(function (c) { return { nom: c.name, phone: c.phone || '', email: c.email || '', titre: 'invitation TimeCool', sujet: 'Rejoins-moi sur TimeCool', texte: tcTexteInvitationTimeCool(c) }; });
+    m._envois = joignables.map(function (c) { return { nom: c.name, phone: c.phone || '', email: c.email || '', titre: 'invitation TimeCool', sujet: 'Rejoins-moi sur TimeCool', texte: tcTexteInvitationTimeCool(c),
+      exemple: typeof tcEstExemple === 'function' && !!tcEstExemple(c) }; });   // mission 209
     m._envoisId = 'env' + Date.now() + '-' + (++_tcQuestionnaireNumero);
   }
   return m;
@@ -38268,7 +38270,7 @@ function tcRendreBilanQuestionnaire(m) {
     return '<button ' + (fait ? 'disabled ' : '') + 'onclick="tcQuestionnaireEnvoyer(\'' + m._envoisId + '\', ' + i + ')" style="padding:11px 12px; background:'
       + (fait ? '#e6f4ea' : '#e8f0fe') + '; color:' + (fait ? 'var(--g-green)' : '#1a56b8') + '; border:1.5px solid ' + (fait ? '#b9e1c4' : '#c8d7ee')
       + '; border-radius:10px; font-size:13px; font-weight:600; cursor:pointer; text-align:left;">'
-      + (fait ? '✅ Message prêt pour ' : '✉️ Envoyer à ') + escapeHTMLSafe(e.nom) + (e.titre ? ' (' + escapeHTMLSafe(e.titre) + ')' : '') + '</button>';
+      + (e.fait === 'exemple' ? '🎬 Rien n’est envoyé à ' : fait ? '✅ Message prêt pour ' : '✉️ Envoyer à ') + escapeHTMLSafe(e.nom) + (e.titre ? ' (' + escapeHTMLSafe(e.titre) + ')' : '') + '</button>';
   }).join('');
   return tcBulleCharly(escapeHTMLSafe(m.content).replace(/\n/g, '<br>')
     + '<div style="display:flex; flex-direction:column; gap:6px; margin-top:8px;">' + boutons + '</div>');
@@ -38279,11 +38281,15 @@ async function tcQuestionnaireEnvoyer(id, i) {
   const m = (Array.isArray(charlyIA.history) ? charlyIA.history : []).filter(function (x) { return x && x._envoisId === id; })[0];
   const e = m && m._envois && m._envois[i];
   if (!e || e.fait) return;
-  const chemin = await tcTransmettrePrevenance({ name: e.nom, phone: e.phone, email: e.email }, e.texte, e.sujet);
+  // Mission 209 : vers une fiche d'exemple, rien ne s'ouvre : « C’est un exemple : rien n’est envoyé. »
+  const _ex209 = !(typeof tcDemoActive === 'function' && tcDemoActive()) && typeof tcEnvoiVersExemple209 === 'function' && tcEnvoiVersExemple209(e);
+  // (Vers un exemple, ni numéro ni e-mail ne sont même passés.)
+  const chemin = _ex209 ? await tcTransmettrePrevenance({ name: e.nom, exemple: true }, e.texte, e.sujet)
+    : await tcTransmettrePrevenance({ name: e.nom, phone: e.phone, email: e.email }, e.texte, e.sujet);
   tcDirePrevenance(chemin, e.nom);
   if (chemin === 'aucun') return;
   e.fait = chemin;
-  tcQuestionnaireNoterPrevenu(e.nom);
+  if (chemin !== 'exemple') tcQuestionnaireNoterPrevenu(e.nom);
   renderCharlyChat();
 }
 
@@ -42634,15 +42640,59 @@ function tcExemple195(c) {
   try { return typeof tcEstExemple === 'function' && !!tcEstExemple(c); } catch (e) { return false; }
 }
 
+/* ── Mission 209 (chef, 19/12 ; atelier vidéo « réunion de famille ») : quand la phrase dit « famille », chaque prénom prend sa fiche
+   de « Ma famille » (« … réunion de famille … avec Camille, Hugo, Julien et Monique » : les quatre de la famille, plus Camille Guitare ni
+   Hugo Coach). Sans ce mot, ou sans fiche de ce prénom dans « Ma famille », rien ne change. ── */
+
+/** La phrase dit-elle « famille » (« réunion de famille », « en famille », « familial ») ? */
+function tcFamilleDite209(texte) {
+  return / (famille|familles|familial|familiale|familiaux|familiales) /.test(tcMotsDuTexte(texte));
+}
+
+/** Une fiche classée dans « Ma famille » (et pas bloquée). */
+function tcFicheFamille209(c) {
+  return !!(c && !c.blocked && Array.isArray(c.categories) && c.categories.indexOf('famille') > -1);
+}
+
+/** Le prénom d'une fiche (premier mot du nom, sans accents). */
+function tcPrenom209(c) { return tcMotsDuTexte(c && c.name).trim().split(' ')[0] || ''; }
+
+/** Phrase qui dit « famille » : les prénoms qui ont une fiche dans « Ma famille » ({ prenom: true }) ; sinon null. */
+function tcPrenomsFamille209(texte) {
+  if (!tcFamilleDite209(texte)) return null;
+  const o = {};
+  (Array.isArray(contactsList) ? contactsList : []).forEach(function (c) { if (tcFicheFamille209(c)) { const p = tcPrenom209(c); if (p) o[p] = true; } });
+  return o;
+}
+
+/** Les fiches trouvées par un mot de la phrase : si ce mot est un prénom de « Ma famille » (fam), les autres fiches de ce prénom tombent. */
+function tcGarderFamille209(liste, mot, fam) {
+  if (!fam || !fam[mot] || !Array.isArray(liste)) return liste;
+  return liste.filter(function (c) { return tcPrenom209(c) !== mot || tcFicheFamille209(c); });
+}
+
+/** Un envoi préparé (« Envoyer à … ») qui vise une fiche d'exemple ? (Le bouton ne garde que le nom, le numéro et l'e-mail.) */
+function tcEnvoiVersExemple209(e) {
+  if (!e) return false;
+  if (e.exemple === true) return true;
+  const nom = String(e.nom || '').trim();
+  return (Array.isArray(contactsList) ? contactsList : []).some(function (c) {
+    return c && typeof tcEstExemple === 'function' && tcEstExemple(c) && String(c.name || '').trim() === nom
+      && ((!!e.phone && c.phone === e.phone) || (!!e.email && c.email === e.email) || (!e.phone && !e.email));
+  });
+}
+
 /** Les prénoms dits seuls qui désignent au moins deux vrais contacts TimeCool, sans choix fait : [{ cle, prenom, fiches }]. */
 function tcPrenomsAmbigus195(texte) {
   const t = tcMotsDuTexte(texte);
   const parPrenom = {};
+  const _fam209 = typeof tcPrenomsFamille209 === 'function' ? tcPrenomsFamille209(texte) : null;   // mission 209
   (typeof contactsList !== 'undefined' && Array.isArray(contactsList) ? contactsList : []).forEach(function (c) {
     if (!c || !c.referenceCompte || c.blocked || !String(c.name || '').trim() || tcExemple195(c)) return;
     const p = tcMotsDuTexte(c.name).trim().split(' ')[0];
     if (!p || !(p.length >= 4 || (p.length === 3 && typeof tcPrenomEcritAvecMajuscule175 === 'function' && tcPrenomEcritAvecMajuscule175(texte, p)))) return;
     if (t.indexOf(' ' + p + ' ') < 0) return;
+    if (_fam209 && _fam209[p] && !tcFicheFamille209(c)) return;
     (parPrenom[p] = parPrenom[p] || {})[c.referenceCompte] = parPrenom[p][c.referenceCompte] || c;
   });
   const choix = (typeof _tcChoixPrenoms195 !== 'undefined' && _tcChoixPrenoms195) || {};
@@ -42771,10 +42821,16 @@ function tcComptesCitesDansTexte(texte) {
   });
   // Mission 195 : un prénom compte par personne (référence), et à part sans les fiches d'exemple.
   const prenoms = {}, reels = {};
+  // Mission 209 : avec « famille » dans la phrase, les fiches de « Ma famille » de chaque prénom, à part.
+  const fam209 = typeof tcPrenomsFamille209 === 'function' ? tcPrenomsFamille209(texte) : null, fams = {}, famReels = {};
   avecCompte.forEach(function (c) {
     const p = tcMotsDuTexte(c.name).trim().split(' ')[0];
     (prenoms[p] = prenoms[p] || {})[c.referenceCompte] = true;
     if (!(typeof tcExemple195 === 'function' && tcExemple195(c))) (reels[p] = reels[p] || {})[c.referenceCompte] = true;
+    if (fam209 && tcFicheFamille209(c)) {
+      (fams[p] = fams[p] || {})[c.referenceCompte] = true;
+      if (!(typeof tcExemple195 === 'function' && tcExemple195(c))) (famReels[p] = famReels[p] || {})[c.referenceCompte] = true;
+    }
   });
   const nbRefs = function (o, p) { return o[p] ? Object.keys(o[p]).length : 0; };
   const choix195 = (typeof _tcChoixPrenoms195 !== 'undefined' && _tcChoixPrenoms195) || {};
@@ -42782,6 +42838,7 @@ function tcComptesCitesDansTexte(texte) {
   const seulePourCePrenom = function (c, p) {
     if (choix195[p]) return choix195[p] === c.referenceCompte;
     const exemple = typeof tcExemple195 === 'function' && tcExemple195(c);
+    if (fam209 && fam209[p]) return tcFicheFamille209(c) && (nbRefs(fams, p) === 1 || (!exemple && nbRefs(famReels, p) === 1));   // mission 209
     return nbRefs(prenoms, p) === 1 || (!exemple && nbRefs(reels, p) === 1);
   };
   const trouves = [], vus = {};
@@ -43090,6 +43147,17 @@ async function tcGererRdvGroupe(texte, intention, suite195) {
           : (!_eq172.avec.length ? 'personne n’a TimeCool (' + noms(_eq172.sans) + ') : je ne vois pas leur agenda. Je cherche avec les autres participants.'
           : noms(_eq172.sans) + (_eq172.sans.length > 1 ? ' n’ont' : ' n’a') + ' pas TimeCool : je ne vois pas ' + (_eq172.sans.length > 1 ? 'leur agenda' : 'son agenda') + '. Je cherche avec les autres membres.')) });
     }
+  }
+  // Mission 209 (chef, choix B) : une réunion de famille avec seulement des fiches d'exemple, hors démonstration : la protection des
+  // faux comptes DEMO-V-… refuse la recherche ; Charly le dit et ne pose pas la question du mode.
+  if (typeof tcFamilleDite209 === 'function' && tcFamilleDite209(texte) && !(typeof tcDemoActive === 'function' && tcDemoActive())
+    && (intention.contacts || []).length && (intention.contacts || []).every(tcExemple195)) {
+    const _n209 = intention.contacts.map(function (c) { return String(c.name).trim(); });
+    const _l209 = _n209.length <= 1 ? _n209.join('') : _n209.slice(0, -1).join(', ') + ' et ' + _n209[_n209.length - 1];
+    charlyIA.history.push({ role: 'assistant', content: _l209 + (_n209.length > 1 ? ' sont des fiches d’exemple : rien ne leur est envoyé.' : ' est une fiche d’exemple : rien ne lui est envoyé.')
+      + ' Je ne cherche donc pas de créneau. Pour une vraie réunion, cite des contacts qui ont TimeCool.' });
+    renderCharlyChat();
+    return;
   }
   if (typeof tcOptionsGroupeDepuisTexte === 'function') intention = Object.assign({}, intention, { options: tcOptionsGroupeDepuisTexte(texte, intention.options) });
   // Mission 194 : l'heure dite (« mardi prochain à 10 heures ») est vérifiée chez tout le monde, jamais oubliée.
