@@ -405,6 +405,8 @@ lancer verif-contacts208 "$PAGE"
 lancer verif-famille209 "$PAGE"
 # Mission 210 : une réunion faite seulement de fiches d exemple se calcule sur le téléphone, rien ne part.
 lancer verif-exemple210 "$PAGE"
+# Mission 212 : la ligne d accord aux messages (WhatsApp, SMS, e-mail, courrier) avant la creation du compte.
+lancer verif-accord212 "$PAGE"
 # Mission 157 : page administrateur, comptes bloqués en bleu ciel et bouton « Comptes bloqués (N) ».
 lancer verif-comptes-bloques157 "$PAGE"
 # Mission 150 : « Petite IA de TimeCool (à venir) », page administrateur seulement.

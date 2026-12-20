@@ -5171,3 +5171,11 @@ d'avant ; l'API est le filet. Suite verif-sync-deux-appareils199 (18) ; verif-sy
 - Cause : la mission 210 ne gardait que le lieu dit dans la phrase ; la démonstration passe par tcLieuDemo118 (le lieu dit, sinon l'adresse d'exemple « 25 avenue de Wagram, 75017 Paris » ; « En visio », « Par téléphone »).
 - Maintenant : la réunion d'exemple hors démonstration prend son lieu par le même chemin que la démonstration. Rien d'autre ne change ; rien ne part.
 - verif-exemple210 : une vérification de plus (14 ; rouge sur la page d'avant) : le lieu, « 📍 » dans la réponse de Charly, et la fiche de l'agenda avec « Combien de temps » et « Y aller ».
+
+## 20/12/2026 — Mission 212 : une ligne d'accord aux messages avant la création du compte (session Codeur V2)
+
+- Demande (validée sur la phrase exacte) : « En créant ton compte, tu acceptes que TimeCool t'écrive par WhatsApp, par SMS, par e-mail ou par courrier. Pour arrêter, réponds STOP. », en petit texte gris, visible avant la création du compte dans tous les parcours.
+- Où : sous le champ téléphone de l'inscription ; juste au-dessus de « Continuer avec Google » sur l'accueil et sur l'écran de connexion (un compte Google tout neuf se crée par ce bouton, sans formulaire). Web et Android ont la même page.
+- Langues : la phrase rejoint le dictionnaire figé des écrans d'avant connexion (TC_ACCUEIL_FR, mission 87), traduite dans les 16 langues ; STOP, TimeCool et WhatsApp restent tels quels.
+- Pas de case à cocher, rien en base, rien d'autre ne change.
+- verif-accord212 (rouge sur la page d'avant) : la phrase exacte aux trois endroits, les 16 langues, et dans Chrome à 360x640 et 390x844 : phrase visible, « Continuer avec Google », « J'ai déjà un compte » et « Continuer → » restent dans l'écran ; espagnol sans compte, puis retour au français.
