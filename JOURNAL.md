@@ -249,6 +249,7 @@ préférence de notification par contact ; fuseaux horaires (plus tard, validé 
 - **Veille du 30/11** : copie IONOS réussie le lundi 30/11 à 04h29 (heure de Paris), TimeCool répond, aucune nouvelle panne. Redémarrage du serveur en attente depuis 60 jours (non urgent). Connexion Claude du serveur : expire le mardi 01/12 à 07h26, pas encore renouvelée au matin du 30/11 ; rappel à Charles par le chef principal le 30/11 à 07h26.
 - **Veille du 07/12** : copie IONOS réussie le lundi 07/12 à 04h29 (heure de Paris), TimeCool répond, aucune nouvelle panne. Plesk passé en 18.0.82 tout seul. 5 mises à jour système en attente, et redémarrage demandé depuis 67 jours (non urgent). Connexion Claude du serveur renouvelée par Charles le 07/12 : valable jusqu'au mardi 05/01/2027 à 02h43.
 - **Veille du 14/12** : copie IONOS réussie le lundi 14/12 à 04h29 (heure de Paris), TimeCool répond, aucune nouvelle panne. Redémarrage du serveur en attente depuis 74 jours (non urgent). Un /login a été interrompu le 14/12 : sans effet, la connexion reste valable jusqu'au 05/01/2027 à 02h43.
+- **Veille du 21/12** : TimeCool répond, aucune nouvelle panne. Plesk passé en 18.0.83 tout seul. Certificats 36 et 33 jours (renouvellement automatique à 30 jours). Redémarrage du serveur en attente depuis 81 jours (non urgent).
 
 - **SSH saturé le 03/10 vers 03h30 UTC, réglé par la session du PC** :
   212.112.98.73 faisait de la force brute en tenant 100+ connexions non
