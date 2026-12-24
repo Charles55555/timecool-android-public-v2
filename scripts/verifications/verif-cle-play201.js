@@ -50,7 +50,7 @@ verifie('aucun keystore ni clé privée dans scripts/play', (fs.existsSync(path.
 console.log('-- D. Rien d autre ne change --');
 const empreinte = (f) => crypto.createHash('sha256').update(fs.readFileSync(path.join(racine, f))).digest('hex');
 verifie('build-apk.yml inchangé', empreinte('.github/workflows/build-apk.yml') === 'b3c6d62704c939c25d24af08d5f2eb34486b1f85f30fd4fdb37762f6e7b6173b');
-verifie('ios.yml inchangé', empreinte('.github/workflows/ios.yml') === 'a2a5cbf532ab6b50ea9671eb61336c4eec9ce5a6b9735a712a836fa2ac3304ae');
+verifie('ios.yml inchangé', empreinte('.github/workflows/ios.yml') === 'd4c14320b1c1ad131d3edc01cf7a068bf630c161aa7c8655d5403f75f20fb1a1');
 function j(x) { return JSON.stringify(x, (k, v) => (typeof v === "bigint" ? String(v) : v)); }
 console.log((ko ? 'ÉCHEC : ' + ko + ' vérification(s) sur ' + (ok + ko) : 'OK : ' + ok + ' vérifications') + '.');
 process.exit(ko ? 1 : 0);

@@ -146,7 +146,9 @@ signature, donc pas encore de vrai iPhone ni de TestFlight.
 - **Icône** : une seule image de 1024 px, Xcode fabrique les autres
   tailles. **Écran de lancement** : la couleur `LaunchBackground`.
 - **Captures** : la fabrication automatique en prend une sur les deux
-  grands iPhone simulés (Pro Max et Pro) et les garde 30 jours (« TimeCool-iPhone-captures »).
+  grands iPhone simulés (Pro Max et Pro) et les garde 30 jours (« TimeCool-iPhone-captures »),
+  seulement quand on la lance à la main (onglet Actions → Run workflow) :
+  démarrer les iPhone simulés prend dix minutes.
 
 Jamais vérifié sur un vrai iPhone : les rappels, Face ID, la position,
 l'appareil photo et la dictée.
