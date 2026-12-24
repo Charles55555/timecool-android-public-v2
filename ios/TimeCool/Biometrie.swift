@@ -19,7 +19,7 @@ enum Biometrie {
 
     /// Nom sous lequel le trousseau range le jeton.
     private static let compte = "session"
-    private static let service = "fr.timecool.app.biometrie"
+    private static let service = "com.timecool.app.biometrie"
 
     /// Le téléphone sait-il faire Face ID ou Touch ID, et est-ce configuré ?
     static func disponible() -> Bool {

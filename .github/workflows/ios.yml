@@ -89,6 +89,8 @@ jobs:
           # La page doit etre dans le paquet, sinon l'ecran reste blanc.
           [ -f "$APP/web/index.html" ] || { echo "index.html absent du paquet" >&2; exit 1; }
           [ -f "$APP/pont.js" ] || { echo "pont.js absent du paquet" >&2; exit 1; }
+          # Apple refuse un envoi sans la fiche de confidentialite.
+          [ -f "$APP/PrivacyInfo.xcprivacy" ] || { echo "PrivacyInfo.xcprivacy absent du paquet" >&2; exit 1; }
           mkdir -p dist
           ditto -c -k --keepParent "$APP" dist/TimeCool-simulateur.zip
           ls -lh dist/TimeCool-simulateur.zip
@@ -100,3 +102,39 @@ jobs:
           path: dist/TimeCool-simulateur.zip
           retention-days: 30
           if-no-files-found: error
+
+      # Captures pour la fiche App Store, prises sur deux iPhone simules :
+      # le plus grand (Pro Max) et le moyen (Pro), les deux tailles
+      # qu'Apple accepte ou exige. Sans compte ouvert, seul le premier
+      # ecran est atteignable. Un echec ici ne casse pas la fabrication.
+      - name: Captures sur iPhone simule
+        continue-on-error: true
+        run: |
+          APP="$RUNNER_TEMP/derive/Build/Products/Debug-iphonesimulator/TimeCool.app"
+          DISPO="$(xcrun simctl list devices available)"
+          mkdir -p captures
+          for MOTIF in 'iPhone [0-9]+ Pro Max' 'iPhone [0-9]+ Pro'; do
+            NOM="$(echo "$DISPO" | grep -oE "$MOTIF \(" | sed 's/ ($//' | sort -V | tail -1)"
+            [ -n "$NOM" ] || { echo "Aucun appareil pour : $MOTIF" >&2; continue; }
+            ID="$(echo "$DISPO" | grep -F "$NOM (" | head -1 | grep -oE '[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}')"
+            echo "Appareil : $NOM ($ID)"
+            xcrun simctl bootstatus "$ID" -b
+            # Barre du haut propre, comme sur les captures d'Apple.
+            xcrun simctl status_bar "$ID" override --time "9:41" \
+              --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
+            xcrun simctl install "$ID" "$APP"
+            xcrun simctl launch "$ID" com.timecool.app
+            sleep 20
+            xcrun simctl io "$ID" screenshot "captures/01-premier-ecran-$(echo "$NOM" | tr ' ' '-').png"
+            xcrun simctl shutdown "$ID"
+          done
+          sips -g pixelWidth -g pixelHeight captures/*.png
+
+      - name: Upload captures en artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: TimeCool-iPhone-captures-${{ github.run_number }}
+          path: captures/*.png
+          retention-days: 30
+          if-no-files-found: warn

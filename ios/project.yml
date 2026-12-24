@@ -11,7 +11,7 @@
 
 name: TimeCool
 options:
-  bundleIdPrefix: fr.timecool
+  bundleIdPrefix: com.timecool
   # iOS 16 : Face ID et les notifications y sont stables, et cette
   # version couvre la quasi-totalité des iPhone en service.
   deploymentTarget:
@@ -45,7 +45,7 @@ targets:
         type: folder
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: fr.timecool.app
+        PRODUCT_BUNDLE_IDENTIFIER: com.timecool.app
         INFOPLIST_FILE: TimeCool/Info.plist
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "1"   # iPhone seulement pour cette version

@@ -129,6 +129,27 @@ Elle garde `TimeCool-simulateur.zip` (30 jours) : l'application
 compilée, qu'on dépose sur un iPhone simulé. Sans compte Apple, pas de
 signature, donc pas encore de vrai iPhone ni de TestFlight.
 
+
+---
+
+## Ce qui est prêt pour l'App Store (24/12/2026)
+
+- **Identifiant de l'application : `com.timecool.app`**, le même que sur
+  Google Play. Il se déclare une fois chez Apple et ne change plus.
+- **Phrases d'autorisation** dans `Info.plist` : Face ID, position,
+  appareil photo, micro, dictée. iOS les affiche mot pour mot. Les
+  notifications n'en ont pas : Apple affiche la sienne.
+- **Fiche de confidentialité** : `TimeCool/PrivacyInfo.xcprivacy`. Elle
+  doit dire la même chose que la fiche « Confidentialité » remplie dans
+  App Store Connect. Une donnée nouvelle envoyée au serveur s'ajoute aux
+  deux.
+- **Icône** : une seule image de 1024 px, Xcode fabrique les autres
+  tailles. **Écran de lancement** : la couleur `LaunchBackground`.
+- **Captures** : la fabrication automatique en prend une sur les deux
+  grands iPhone simulés (Pro Max et Pro) et les garde 30 jours (« TimeCool-iPhone-captures »).
+
+Jamais vérifié sur un vrai iPhone : les rappels, Face ID, la position,
+l'appareil photo et la dictée.
 ---
 
 ## Ce qui ne marchera pas encore, et c'est normal

@@ -46,6 +46,34 @@
     <string>Pour rouvrir TimeCool sans retaper ton mot de passe.</string>
 
     <!--
+      Les autres autorisations que la page peut demander. Sans la phrase
+      correspondante, iOS ferme l'application au moment de la demande.
+      Chaque phrase dit pourquoi, avec les mots de l'utilisateur.
+    -->
+    <!-- Position : recherche d'un professionnel proche, temps de trajet. -->
+    <key>NSLocationWhenInUseUsageDescription</key>
+    <string>Pour trouver les professionnels près de toi et calculer ton temps de trajet.</string>
+
+    <!-- Appareil photo : QR code d'appairage, photo jointe à Charly. -->
+    <key>NSCameraUsageDescription</key>
+    <string>Pour scanner un QR code ou prendre une photo à envoyer à Charly.</string>
+
+    <!-- Micro et dictée : parler à Charly au lieu d'écrire. -->
+    <key>NSMicrophoneUsageDescription</key>
+    <string>Pour dicter ta demande à Charly au lieu de l'écrire.</string>
+
+    <key>NSSpeechRecognitionUsageDescription</key>
+    <string>Pour transformer ta voix en texte quand tu dictes à Charly.</string>
+
+    <!--
+      L'application ne chiffre rien elle-même : elle passe seulement par
+      HTTPS, fourni par iOS. Dit ici une fois pour toutes, sinon Apple
+      repose la question à chaque envoi.
+    -->
+    <key>ITSAppUsesNonExemptEncryption</key>
+    <false/>
+
+    <!--
       Le clavier ne recouvre plus la page : sans ceci, le bouton d'un
       formulaire passe sous le clavier et devient inatteignable — le
       défaut déjà rencontré sur Android.
