@@ -9865,13 +9865,13 @@ function ouvrirModaleChangementMotDePasse() {
       boite.appendChild(conteneur);
       return conteneur.querySelector('input');
     }
-    // Pas de champ "mot de passe actuel" : la session déjà authentifiée
-    // (jeton Bearer vérifié par Auth::compte() côté serveur) est une
-    // vérification suffisante que c'est bien le titulaire du compte qui
-    // agit — le faire retaper alourdit l'UX sans renforcer la sécurité
-    // dans ce cas précis (contrairement à un changement d'email, par
-    // exemple, où l'ancien mot de passe aurait un rôle de confirmation
-    // distinct).
+    // Mission 213 : le mot de passe actuel est demandé, et revérifié par le serveur (un téléphone resté ouvert ne
+    // suffit plus pour changer le mot de passe). Oublié : « Mot de passe oublié ? », sur l'écran de connexion.
+    const inAncien = champMdp('Mot de passe actuel', 'current-password');
+    const aideAncien = document.createElement('div');
+    aideAncien.style.cssText = 'font-size:12px; color:var(--text-sec); margin:-8px 0 16px; line-height:1.4;';
+    aideAncien.textContent = 'Tu l’as oublié ? Déconnecte-toi, puis touche « Mot de passe oublié ? ».';
+    boite.appendChild(aideAncien);
     const inNouveau = champMdp('Nouveau mot de passe (10 caractères min.)', 'new-password');
     const inConfirm = champMdp('Confirme le nouveau mot de passe', 'new-password');
 
@@ -9899,11 +9899,14 @@ function ouvrirModaleChangementMotDePasse() {
     oui.className = 'tc-mod-ok';
     oui.textContent = 'Modifier';
     oui.onclick = function () {
+      const ancien = inAncien.value;
       const nouveau = inNouveau.value;
       const confirmation = inConfirm.value;
+      if (!ancien) { erreur.textContent = 'Écris ton mot de passe actuel.'; return; }
       if (nouveau.length < 10) { erreur.textContent = 'Le nouveau mot de passe doit faire au moins 10 caractères.'; return; }
       if (nouveau !== confirmation) { erreur.textContent = 'Les deux saisies du nouveau mot de passe ne correspondent pas.'; return; }
-      fermer({ nouveau: nouveau });
+      if (nouveau === ancien) { erreur.textContent = 'Le nouveau mot de passe doit être différent de l’actuel.'; return; }
+      fermer({ ancien: ancien, nouveau: nouveau });
     };
     barre.appendChild(oui);
     boite.appendChild(barre);
@@ -9918,7 +9921,7 @@ function ouvrirModaleChangementMotDePasse() {
 
     document.body.appendChild(ov);
     requestAnimationFrame(function () { ov.classList.add('on'); });
-    setTimeout(function () { inNouveau.focus(); }, 60);
+    setTimeout(function () { inAncien.focus(); }, 60);
   });
 }
 
@@ -9926,9 +9929,9 @@ async function tcModifierMotDePasse() {
   const saisie = await ouvrirModaleChangementMotDePasse();
   if (!saisie) return;
   try {
-    await TC_BACKEND.changerMotDePasse(saisie.nouveau);
+    await TC_BACKEND.changerMotDePasse(saisie.nouveau, saisie.ancien);
     tcMemoriserMotDePasse(saisie.nouveau);
-    showToast('✅ Mot de passe modifié');
+    showToast('✅ Mot de passe modifié : tes autres appareils sont déconnectés.');
     // Jamais le mot de passe lui-même dans le journal — seulement le fait
     // qu'il a changé, avec l'horodatage : c'est justement ce qui permet
     // de repérer un changement qu'on ne reconnaît pas.
@@ -9941,7 +9944,8 @@ async function tcModifierMotDePasse() {
       detail: 'Modification du mot de passe depuis Paramètres. Les autres sessions ouvertes ont été révoquées.'
     });
   } catch (e) {
-    if (e.code === 'mot_de_passe_incorrect') showToast('❌ Ancien mot de passe incorrect');
+    if (e.code === 'mot_de_passe_incorrect') showToast('❌ Mot de passe actuel incorrect : rien n’a changé. Touche « Modifier mon mot de passe » pour réessayer.');
+    else if (e.code === 'ancien_requis') showToast('❌ Écris ton mot de passe actuel : rien n’a changé.');
     else if (e.code === 'mot_de_passe_faible') showToast('❌ Nouveau mot de passe trop court (10 caractères minimum)');
     else showToast('❌ ' + (e.message || 'Échec du changement de mot de passe'));
   }
@@ -44212,7 +44216,8 @@ const TC_BACKEND = {
       code_postal: champs.codePostal,
       pays: champs.pays || 'FR',
       langue: champs.langue || 'fr',
-      appareil: navigator.userAgent.slice(0, 160)
+      appareil: navigator.userAgent.slice(0, 160),
+      appareil_id: (typeof TC_USER_ID === 'string' ? TC_USER_ID : undefined)   // mission 213 : reconnaître un appareil déjà vu
     }, false);
     tcPoserJeton(d.session.jeton);
     return d.compte;
@@ -44223,7 +44228,8 @@ const TC_BACKEND = {
     const d = await tcAppel('POST', '/connexion', {
       identifiant: identifiant,
       mot_de_passe: motDePasse,
-      appareil: navigator.userAgent.slice(0, 160)
+      appareil: navigator.userAgent.slice(0, 160),
+      appareil_id: (typeof TC_USER_ID === 'string' ? TC_USER_ID : undefined)   // mission 213 : reconnaître un appareil déjà vu
     }, false);
     tcPoserJeton(d.session.jeton);
     return d.compte;
@@ -44234,11 +44240,10 @@ const TC_BACKEND = {
    * jamais côté client — un formulaire qui l'aurait « déjà vérifié »
    * ne prouve rien, seule la vérification contre le hash stocké compte.
    */
-  async changerMotDePasse(nouveauMotDePasse) {
-    // Pas d'ancien mot de passe transmis : la session authentifiée
-    // (jeton Bearer) suffit côté serveur, voir Auth::compte() dans
-    // backend/api/index.php.
+  async changerMotDePasse(nouveauMotDePasse, ancienMotDePasse) {
+    // Mission 213 : l'ancien part avec le nouveau ; le serveur le vérifie contre le hash stocké.
     await tcAppel('POST', '/compte/mot-de-passe', {
+      ancien_mot_de_passe: ancienMotDePasse,
       nouveau_mot_de_passe: nouveauMotDePasse
     });
   },
@@ -44257,7 +44262,8 @@ const TC_BACKEND = {
   async connecterAvecGoogle(idToken) {
     const d = await tcAppel('POST', '/connexion/google', {
       id_token: idToken,
-      appareil: navigator.userAgent.slice(0, 160)
+      appareil: navigator.userAgent.slice(0, 160),
+      appareil_id: (typeof TC_USER_ID === 'string' ? TC_USER_ID : undefined)   // mission 213 : reconnaître un appareil déjà vu
     }, false);
     if (d.compte_existant === false) {
       return { existant: false, prefill: d.prefill };

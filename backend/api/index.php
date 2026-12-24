@@ -42,6 +42,7 @@ function ouvrirSession(int $compteId, ?string $appareil): array
     $jeton = Jeton::creer();
     $jours = (int) Conf::get('session_jours', 30);
     $ip    = $_SERVER['REMOTE_ADDR'] ?? null;
+    $appareil = sessionAppareilMarque($appareil);   // mission 213
 
     Db::req(
         'INSERT INTO sessions (compte_id, jeton_hash, appareil, ip_creation, expire_le)
@@ -54,6 +55,11 @@ function ouvrirSession(int $compteId, ?string $appareil): array
             $jours,
         ]
     );
+
+    // Mission 213 : une connexion (e-mail, téléphone ou Google) depuis un appareil jamais vu : alerte douce.
+    if (in_array($GLOBALS['route'] ?? '', ['POST /connexion', 'POST /connexion/google'], true)) {
+        alerteNouvelAppareil($compteId, (int) Db::pdo()->lastInsertId(), $appareil);
+    }
 
     return ['jeton' => $jeton, 'expire_dans_jours' => $jours];
 }
@@ -4356,6 +4362,220 @@ function bienvenueEnvoyerPlusTard(array $compte): void
     });
 }
 
+/* ═══════════════════════════════════════════════════════════════
+   MISSION 213 (Charles, 24/12) : alertes de sécurité du compte, comme Apple et Google.
+   A. Un message « ton compte a été modifié » : mot de passe changé (dans l'appli, par « Mot de passe oublié »),
+      compte supprimé (adresse lue avant l'effacement), Google Agenda relié ou délié. Il dit quoi, quand, et quoi
+      faire si ce n'est pas lui.
+   B. Une alerte douce à l'ouverture d'une session depuis un appareil que le compte n'a jamais utilisé : l'appareil en
+      mots simples, la date et l'heure. Aucun blocage. Jamais pour la première connexion après l'inscription, ni pour un
+      appareil connu, ni deux fois pour le même appareil.
+      L'appareil : l'identifiant que la page garde sur l'appareil (TC_USER_ID, gardé à la déconnexion), envoyé à la
+      connexion (appareil_id) ; on n'en garde qu'une empreinte, en tête de sessions.appareil (« tcid:<16 hex> »).
+      Les sessions d'avant cette mission (sans empreinte) comptent par leur description (« un ordinateur Windows,
+      navigateur Chrome ») : pas d'alerte en masse au premier passage après la mise en ligne.
+   Canal : e-mail (emailHabille) si le compte a une adresse ; sinon un SMS court, sous le plafond du jour.
+   Jamais pour les comptes d'essai (@exemple-timecool.fr, « sonde. », « e2erdv », rangés dans Tests) ni en mode_test.
+   L'envoi a lieu une fois la réponse partie : il ne ralentit rien, et un échec ne fait jamais échouer la requête.
+   ═══════════════════════════════════════════════════════════════ */
+
+/** Compte d'essai ou contrôle automatique : aucune alerte. */
+function alerteCompteEssai(array $c): bool
+{
+    $email = strtolower(trim((string) ($c['email'] ?? '')));
+    if ($email !== '' && (str_ends_with($email, '@exemple-timecool.fr') || str_starts_with($email, 'sonde.') || str_contains($email, 'e2erdv'))) {
+        return true;
+    }
+    if (!empty($c['range_tests_le'])) {
+        return true;
+    }
+    return Conf::get('mode_test', false) === true;
+}
+
+/** « le jeudi 24 décembre 2026 à 15h42 (heure de Paris) ». */
+function alerteQuand(): string
+{
+    $d = new DateTime('now', new DateTimeZone('Europe/Paris'));
+    $jours = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+    $mois = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+    $j = (int) $d->format('j');
+    return 'le ' . $jours[(int) $d->format('w')] . ' ' . $j . ($j === 1 ? 'er' : '') . ' ' . $mois[(int) $d->format('n') - 1]
+        . ' ' . $d->format('Y') . ' à ' . $d->format('G') . 'h' . $d->format('i') . ' (heure de Paris)';
+}
+
+/** L'appareil en mots simples, d'après ce que le navigateur dit de lui : « un ordinateur Windows, navigateur Chrome ». */
+function alerteAppareilEnMots(string $ua): string
+{
+    if (stripos($ua, 'iPhone') !== false) { $quoi = 'un iPhone'; }
+    elseif (stripos($ua, 'iPad') !== false) { $quoi = 'un iPad'; }
+    elseif (stripos($ua, 'Android') !== false) { $quoi = stripos($ua, 'Mobile') !== false ? 'un téléphone Android' : 'une tablette Android'; }
+    elseif (stripos($ua, 'CrOS') !== false) { $quoi = 'un Chromebook'; }
+    elseif (stripos($ua, 'Windows') !== false) { $quoi = 'un ordinateur Windows'; }
+    elseif (stripos($ua, 'Macintosh') !== false || stripos($ua, 'Mac OS X') !== false) { $quoi = 'un Mac'; }
+    elseif (stripos($ua, 'Linux') !== false) { $quoi = 'un ordinateur Linux'; }
+    else { $quoi = 'un appareil inconnu'; }
+
+    if (preg_match('/; wv\)/', $ua)) { $par = 'application TimeCool'; }
+    elseif (preg_match('/Edg(e|A|iOS)?\//', $ua)) { $par = 'navigateur Edge'; }
+    elseif (preg_match('/OPR\/|Opera/', $ua)) { $par = 'navigateur Opera'; }
+    elseif (stripos($ua, 'SamsungBrowser') !== false) { $par = 'navigateur Samsung Internet'; }
+    elseif (preg_match('/Firefox\/|FxiOS\//', $ua)) { $par = 'navigateur Firefox'; }
+    elseif (preg_match('/Chrome\/|CriOS\//', $ua)) { $par = 'navigateur Chrome'; }
+    elseif (stripos($ua, 'Safari') !== false) { $par = 'navigateur Safari'; }
+    else { $par = ''; }
+    return $par === '' ? $quoi : $quoi . ', ' . $par;
+}
+
+/** L'e-mail : titre, « Bonjour <prénom>, », les paragraphes, « — TimeCool ». */
+function alerteMessage(string $titre, string $prenom, array $paragraphes): array
+{
+    $e = static fn (string $t): string => htmlspecialchars($t, ENT_QUOTES, 'UTF-8');
+    $bonjour = 'Bonjour' . (trim($prenom) !== '' ? ' ' . trim($prenom) : '') . ',';
+    $html = '<p style="margin:0 0 14px;">' . $e($bonjour) . '</p>';
+    foreach ($paragraphes as $p) {
+        $html .= '<p style="margin:0 0 14px;">' . $e($p) . '</p>';
+    }
+    $html .= '<p style="margin:0;">— TimeCool</p>';
+    return [
+        'sujet' => 'TIMECOOL - ' . mb_strtoupper($titre, 'UTF-8'),
+        'texte' => $bonjour . "\n\n" . implode("\n\n", $paragraphes) . "\n\n— TimeCool\n",
+        'html'  => emailHabille($titre, $html),
+    ];
+}
+
+/** Envoie l'alerte une fois la réponse partie : e-mail si le compte a une adresse, sinon SMS court. */
+function alerteEnvoyer(array $compte, string $titre, array $paragraphes, string $sms): void
+{
+    if (alerteCompteEssai($compte)) {
+        return;
+    }
+    $email  = trim((string) ($compte['email'] ?? ''));
+    $tel    = trim((string) ($compte['telephone'] ?? ''));
+    $prenom = (string) ($compte['prenom'] ?? '');
+    $id     = (int) ($compte['id'] ?? 0);
+    register_shutdown_function(static function () use ($email, $tel, $prenom, $id, $titre, $paragraphes, $sms): void {
+        if (function_exists('fastcgi_finish_request')) {
+            fastcgi_finish_request();
+        }
+        ignore_user_abort(true);
+        @set_time_limit(60);
+        try {
+            if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                $m = alerteMessage($titre, $prenom, $paragraphes);
+                envoyerEmail($email, $m['sujet'], $m['texte'], $m['html']);
+            } elseif ($tel !== '' && smsEnvoisRecents(24, null, null) < (int) Conf::get('sms_plafond_jour', 300)) {
+                smsEnvoyer($tel, $sms);
+            }
+        } catch (Throwable $e) {
+            error_log('alerte compte (mission 213) : non envoyee, compte ' . $id . ' : ' . $e->getMessage());
+        }
+    });
+}
+
+/** Ce que la session garde de l'appareil : l'empreinte de son identifiant (s'il est venu), puis ce que dit le navigateur. */
+function sessionAppareilMarque(?string $appareil): ?string
+{
+    $brut = Entree::corps()['appareil_id'] ?? null;
+    $marque = (is_string($brut) && preg_match('/^[A-Za-z0-9_.\-]{6,64}$/', $brut))
+        ? 'tcid:' . substr(hash('sha256', 'timecool-appareil|' . $brut), 0, 16) . ' '
+        : '';
+    $ua = (string) ($appareil ?? '');
+    if ($marque === '' && $ua === '') {
+        return null;
+    }
+    return mb_substr($marque . $ua, 0, 160);
+}
+
+/** B. Session ouverte par une connexion : un appareil jamais vu sur ce compte ? Alors une alerte douce. */
+function alerteNouvelAppareil(int $compteId, int $sessionId, ?string $appareil): void
+{
+    try {
+        $avant = Db::tous('SELECT appareil FROM sessions WHERE compte_id = ? AND id <> ?', [$compteId, $sessionId]);
+        // Aucune session avant, ou seulement celle de l'inscription : c'est la première connexion, pas d'alerte.
+        if (count($avant) <= 1) {
+            return;
+        }
+        $a = (string) ($appareil ?? '');
+        $marque = preg_match('/^(tcid:[0-9a-f]{16}) /', $a, $m) ? $m[1] . ' ' : '';
+        $ua = $marque !== '' ? substr($a, strlen($marque)) : $a;
+        $mots = alerteAppareilEnMots($ua);
+        foreach ($avant as $r) {
+            $x = (string) ($r['appareil'] ?? '');
+            if ($marque !== '' && str_starts_with($x, $marque)) {
+                return;   // cet appareil, déjà vu
+            }
+            $sansMarque = !str_starts_with($x, 'tcid:');
+            // Une session d'avant la mission 213, ou une page sans identifiant : la description fait foi.
+            if (($marque === '' || $sansMarque) && alerteAppareilEnMots((string) preg_replace('/^tcid:\S+ /', '', $x)) === $mots) {
+                return;
+            }
+        }
+        $c = Db::un('SELECT * FROM comptes WHERE id = ? AND cloture_le IS NULL', [$compteId]);
+        if ($c === null) {
+            return;
+        }
+        alerteEnvoyer($c, 'Nouvelle connexion à ton compte', [
+            'Ton compte TimeCool vient d\'être ouvert sur un appareil qu\'il n\'avait jamais utilisé.',
+            'Appareil : ' . $mots . '.',
+            'Date : ' . alerteQuand() . '.',
+            'C\'est toi ? Tu n\'as rien à faire.',
+            'Ce n\'est pas toi ? Change ton mot de passe tout de suite : dans TimeCool, ouvre le menu, puis « Mon profil », et touche « Modifier mon mot de passe ». Tes autres appareils seront déconnectés.',
+        ], 'TimeCool : ton compte vient d\'etre ouvert sur un nouvel appareil (' . $mots . '). Ce n\'est pas toi ? Change ton mot de passe dans Mon profil.');
+    } catch (Throwable $e) {
+        error_log('alerte nouvel appareil (mission 213) : ' . $e->getMessage());
+    }
+}
+
+/** A. Les textes des changements du compte (mot de passe, suppression, Google Agenda). */
+function alerteCompteModifie(array $compte, string $quoi, array $en = []): void
+{
+    $quand = alerteQuand();
+    $changerMdp = 'Ce n\'est pas toi ? Change ton mot de passe tout de suite : dans TimeCool, ouvre le menu, puis « Mon profil », et touche « Modifier mon mot de passe ».';
+    $oubli = 'Ce n\'est pas toi ? Choisis tout de suite un nouveau mot de passe : sur l\'écran de connexion de TimeCool, touche « Mot de passe oublié ? ». Puis écris-nous à contact@timecool.fr.';
+    $google = isset($en['google']) && $en['google'] !== '' ? ' (' . $en['google'] . ')' : '';
+    switch ($quoi) {
+        case 'mot_de_passe':
+            alerteEnvoyer($compte, 'Ton mot de passe a été changé', [
+                'Le mot de passe de ton compte TimeCool a été changé ' . $quand . ', depuis l\'application.',
+                'Tes autres appareils connectés à ce compte ont été déconnectés.',
+                'C\'est toi ? Tu n\'as rien à faire.',
+                $oubli,
+            ], 'TimeCool : le mot de passe de ton compte a ete change. Ce n\'est pas toi ? Touche "Mot de passe oublie ?" sur l\'ecran de connexion.');
+            return;
+        case 'mot_de_passe_oublie':
+            alerteEnvoyer($compte, 'Ton mot de passe a été changé', [
+                'Le mot de passe de ton compte TimeCool a été changé ' . $quand . ', avec un code envoyé ' . (($en['canal'] ?? '') === 'email' ? 'par e-mail' : 'par SMS') . ' (« Mot de passe oublié ? »).',
+                'Tous les appareils connectés à ce compte ont été déconnectés.',
+                'C\'est toi ? Tu n\'as rien à faire.',
+                $oubli,
+            ], 'TimeCool : le mot de passe de ton compte a ete change. Ce n\'est pas toi ? Touche "Mot de passe oublie ?" sur l\'ecran de connexion.');
+            return;
+        case 'suppression':
+            alerteEnvoyer($compte, 'Ton compte a été supprimé', [
+                'Ton compte TimeCool a été supprimé ' . $quand . ', depuis l\'application.',
+                'Ton compte et ses données ont été effacés de TimeCool.',
+                'C\'est toi ? Tu n\'as rien à faire. Pour revenir un jour, crée un nouveau compte.',
+                'Ce n\'est pas toi ? Écris-nous tout de suite à contact@timecool.fr.',
+            ], 'TimeCool : ton compte a ete supprime. Ce n\'est pas toi ? Ecris a contact@timecool.fr.');
+            return;
+        case 'google_relie':
+            alerteEnvoyer($compte, 'Google Agenda est synchronisé avec ton compte', [
+                'Ton compte TimeCool est synchronisé avec Google Agenda' . $google . ' depuis ' . $quand . '.',
+                'C\'est toi ? Tu n\'as rien à faire.',
+                'Ce n\'est pas toi ? Dans TimeCool, ouvre le menu, puis « Synchroniser avec mon ancien agenda », et touche « Désynchroniser ». Puis change ton mot de passe : menu, « Mon profil », « Modifier mon mot de passe ».',
+            ], 'TimeCool : ton compte est synchronise avec Google Agenda. Ce n\'est pas toi ? Desynchronise-le dans le menu, puis change ton mot de passe.');
+            return;
+        case 'google_delie':
+            alerteEnvoyer($compte, 'Google Agenda n\'est plus synchronisé', [
+                'Ton compte TimeCool n\'est plus synchronisé avec Google Agenda' . $google . ', depuis ' . $quand . '.',
+                'Les rendez-vous déjà copiés restent dans Google Agenda.',
+                'C\'est toi ? Tu n\'as rien à faire. Pour le synchroniser à nouveau : menu, puis « Synchroniser avec mon ancien agenda ».',
+                $changerMdp,
+            ], 'TimeCool : ton compte n\'est plus synchronise avec Google Agenda. Ce n\'est pas toi ? Change ton mot de passe dans Mon profil.');
+            return;
+    }
+}
+
 // Mission 200 : un passage après au moins 30 minutes sans activité du compte est une connexion (page administrateur).
 connexionNoter();
 
@@ -7239,6 +7459,7 @@ switch ($route) {
         } catch (Throwable $e) {
             error_log('TimeCool suppression de compte : acces Google non rendu (' . $e->getMessage() . ')');
         }
+        alerteCompteModifie($moi, 'suppression');   // mission 213 : adresse et prénom gardés avant l'effacement
         compteEffacer((int) $moi['id']);
         Rep::ok(['supprime' => true]);
 
@@ -7302,9 +7523,18 @@ switch ($route) {
         $compte = Auth::compte();
 
         $nouveau = Entree::corps()['nouveau_mot_de_passe'] ?? '';
+        // Mission 213 : l'ancien mot de passe est demandé (un téléphone resté ouvert ne suffit plus).
+        // Tout compte en a un (Google compris : l'inscription l'exige) ; oublié : « Mot de passe oublié ? ».
+        $ancien = Entree::corps()['ancien_mot_de_passe'] ?? '';
+        if (!is_string($ancien) || $ancien === '') {
+            Rep::erreur(400, 'ancien_requis', 'Écris ton mot de passe actuel.');
+        }
 
         if (!is_string($nouveau) || mb_strlen($nouveau) < 10) {
             Rep::erreur(400, 'mot_de_passe_faible', 'Le nouveau mot de passe doit faire au moins 10 caractères.');
+        }
+        if (!password_verify($ancien, (string) ($compte['mot_de_passe_hash'] ?? ''))) {
+            Rep::erreur(403, 'mot_de_passe_incorrect', 'Mot de passe actuel incorrect : rien n’a changé.');
         }
 
         Db::req(
@@ -7321,6 +7551,7 @@ switch ($route) {
             [$compte['id'], $compte['session_id']]
         );
 
+        alerteCompteModifie($compte, 'mot_de_passe');   // mission 213
         Rep::ok(['change' => true]);
 
     // ═══════════════════════════════════════════════════════════
@@ -7547,6 +7778,10 @@ switch ($route) {
             throw $e;
         }
 
+        $compteChange = Db::un('SELECT * FROM comptes WHERE id = ?', [$compteVise['id']]);   // mission 213
+        if ($compteChange !== null) {
+            alerteCompteModifie($compteChange, 'mot_de_passe_oublie', ['canal' => $parEmail ? 'email' : 'sms']);
+        }
         Rep::ok(['change' => true]);
 
     // ═══════════════════════════════════════════════════════════
@@ -7839,6 +8074,10 @@ switch ($route) {
             googleAgendaPage(false, 'Google a donné son accord, mais TimeCool n’a pas pu l’enregistrer. Le serveur n’est pas encore prêt ; réessayez plus tard.');
         }
         googleAgendaRecopierPlusTard($compteId);
+        $compteRelie = Db::un('SELECT * FROM comptes WHERE id = ? AND cloture_le IS NULL', [$compteId]);   // mission 213
+        if ($compteRelie !== null) {
+            alerteCompteModifie($compteRelie, 'google_relie', ['google' => (string) ($email ?? '')]);
+        }
         googleAgendaPage(true, 'Votre Google Agenda'
             . ($email !== null ? ' (' . $email . ')' : '')
             . ' est maintenant synchronisé avec TimeCool. Revenez dans l’application.');
@@ -7897,6 +8136,7 @@ switch ($route) {
             // TimeCool) au lieu de rester orphelins — ou d'être recréés en double.
             googleAgendaRetirerLecture((int) $compte['id']);   // mission 171b
             Db::req('DELETE FROM google_agenda WHERE compte_id = ?', [$compte['id']]);
+            alerteCompteModifie($compte, 'google_delie', ['google' => (string) ($l['email_google'] ?? '')]);   // mission 213
         }
         Rep::ok();
 

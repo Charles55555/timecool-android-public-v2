@@ -110,7 +110,8 @@ verifie('Tests : pas de « Ranger dans Tests » dans l onglet Tests', !t.include
   verifie('comptes-test-a-garder.txt ne parle pas du rangement', !fs.existsSync(garder) || !/range_tests/.test(fs.readFileSync(garder, 'utf8')));
   const code = (t) => t.split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n');
   const nb = (t) => (code(t).match(/range_tests_le/g) || []).length;
-  verifie('aucune autre route ne lit range_tests_le', nb(api) === nb(route) + nb(liste) + nb(fonction('colonneRangeTests', api)), nb(api) + ' / ' + nb(route) + ' + ' + nb(liste) + ' + ' + nb(fonction('colonneRangeTests', api)));
+  // Mission 213 : seule lecture de plus permise, alerteCompteEssai (un compte rangé dans Tests ne reçoit aucune alerte de sécurité).
+  verifie('aucune autre route ne lit range_tests_le (sauf alerteCompteEssai : rangé dans Tests, aucune alerte)', nb(api) === nb(route) + nb(liste) + nb(fonction('colonneRangeTests', api)) + nb(fonction('alerteCompteEssai', api)) && nb(fonction('alerteCompteEssai', api)) === 1, nb(api) + ' / ' + nb(route) + ' + ' + nb(liste) + ' + ' + nb(fonction('colonneRangeTests', api)) + ' + ' + nb(fonction('alerteCompteEssai', api)));
 
   console.log((ko ? ko + ' anomalie(s)' : 'OK') + ' : ' + ok + ' vérifications');
   process.exit(ko ? 1 : 0);
