@@ -5221,3 +5221,12 @@ d'avant ; l'API est le filet. Suite verif-sync-deux-appareils199 (18) ; verif-sy
 - Cherché aussi : aucune autre langue n’a ces phrases (la fiche et la base d’aide sont en français seulement), aucun autre écran.
 - verif-hotline-manuel (mission 104) exigeait l’ancienne phrase : ses deux vérifications suivent la vérité d’aujourd’hui.
 - Vérifié : verif-photo215.
+
+## 25/12/2026 — Mission 216 : article 8 des conditions d’utilisation (Codeur V2)
+
+- Texte de Charles (25/12), mot pour mot : « 8. Ce qui est gratuit, ce qui est payant » ; gratuit pour les particuliers et pour
+  les entreprises entre collègues ; payant pour les professionnels qui font payer leurs clients ou patients ; la règle simple.
+- Retiré : « Certaines fonctionnalités de TIMECOOL peuvent être accessibles via des abonnements payants. »
+- Gardé : « Les conditions tarifaires applicables sont précisées directement dans l’application. » et le paragraphe sur
+  l’interruption de l’abonnement. Aucun prix écrit. Les conditions n’existent qu’en français dans l’appli.
+- Vérifié : verif-cgu216.

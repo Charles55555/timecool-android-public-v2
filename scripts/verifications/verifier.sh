@@ -413,6 +413,8 @@ lancer verif-alertes213 "$PAGE" "$API"
 lancer verif-retard214 "$PAGE"
 # Mission 215 : l'aide dit ce que Charly fait aujourd'hui avec une photo.
 lancer verif-photo215 "$PAGE"
+# Mission 216 : l'article 8 des conditions d'utilisation (ce qui est gratuit, ce qui est payant).
+lancer verif-cgu216 "$PAGE"
 # Mission 157 : page administrateur, comptes bloqués en bleu ciel et bouton « Comptes bloqués (N) ».
 lancer verif-comptes-bloques157 "$PAGE"
 # Mission 150 : « Petite IA de TimeCool (à venir) », page administrateur seulement.
