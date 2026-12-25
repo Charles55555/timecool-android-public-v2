@@ -311,3 +311,15 @@ Charly, organise-moi une réunion de famille au domicile de mes parents, avec Ca
 #     verif-charly-dit205 (démonstration de Valérie). Ici, sans les contacts de Valérie, elle part au modèle et ne dit jamais « Je m’en occupe ». ---
 Charly, organise-moi une réunion de famille au domicile de mes parents, avec Camille, Hugo, Julien et Monique. Tu trouveras leurs coordonnées dans mes contacts. |  | modele && sans:Je m’en occupe
 # (Mission 206, 18/12 : dans une demande à plusieurs, « Ok, je m’en occupe tout de suite. Tu peux bosser tranquille ! » est la première réponse, une seule fois ; la carte de la 122 ne le redit plus.)
+
+# --- Mission 214 (chef, 25/12) : un retard dit en heures, en chiffres et en lettres ; le message le dit en mots ---
+Préviens Paul que j’aurai 2 heures de retard |  | texte:Ok, tu es en retard de 2 heures : je préviens Paul, pour « Café avec Paul Virtuel » à \d+h00\. Voici le message : && texte:2 heures de retard && sans:\d{3} minutes
+Préviens Paul que j’aurai 2h de retard |  | texte:Ok, tu es en retard de 2 heures : je préviens Paul, pour « Café avec Paul Virtuel » à \d+h00\. Voici le message : && texte:2 heures de retard && sans:\d{3} minutes
+Préviens Paul que j’aurai 2 h de retard |  | texte:Ok, tu es en retard de 2 heures : je préviens Paul, pour « Café avec Paul Virtuel » à \d+h00\. Voici le message : && texte:2 heures de retard && sans:\d{3} minutes
+Préviens Paul que j’aurai 1h30 de retard |  | texte:Ok, tu es en retard de 1 heure et demie : je préviens Paul, pour « Café avec Paul Virtuel » à \d+h00\. Voici le message : && texte:1 heure et demie de retard && sans:\d{3} minutes
+Préviens Paul que j’aurai 1 h 30 de retard |  | texte:Ok, tu es en retard de 1 heure et demie : je préviens Paul, pour « Café avec Paul Virtuel » à \d+h00\. Voici le message : && texte:1 heure et demie de retard && sans:\d{3} minutes
+Préviens Paul que j’aurai deux heures de retard |  | texte:Ok, tu es en retard de 2 heures : je préviens Paul, pour « Café avec Paul Virtuel » à \d+h00\. Voici le message : && texte:2 heures de retard && sans:\d{3} minutes
+Préviens Paul que j’aurai trois heures de retard |  | texte:Ok, tu es en retard de 3 heures : je préviens Paul, pour « Café avec Paul Virtuel » à \d+h00\. Voici le message : && texte:3 heures de retard && sans:\d{3} minutes
+Préviens Paul que j’aurai une heure et demie de retard |  | texte:Ok, tu es en retard de 1 heure et demie : je préviens Paul, pour « Café avec Paul Virtuel » à \d+h00\. Voici le message : && texte:1 heure et demie de retard && sans:\d{3} minutes
+Préviens Paul que j’aurai 2 heures et quart de retard |  | texte:Ok, tu es en retard de 2 heures et quart : je préviens Paul, pour « Café avec Paul Virtuel » à \d+h00\. Voici le message : && texte:2 heures et quart de retard && sans:\d{3} minutes
+Préviens Paul que j’aurai 90 minutes de retard |  | texte:Ok, tu es en retard de 1 heure et demie : je préviens Paul, pour « Café avec Paul Virtuel » à \d+h00\. Voici le message : && texte:1 heure et demie de retard && sans:\d{3} minutes

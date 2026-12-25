@@ -14,6 +14,19 @@ const page = fs.readFileSync(process.argv[2] || path.join(__dirname, '../../app/
 let ko = 0, ok = 0;
 const verifie = (l, c, d) => { if (c) ok++; else ko++; console.log('  ' + (c ? 'OK ' : 'KO ') + l + (!c && d !== undefined ? ' : ' + String(d).slice(0, 700) : '')); };
 const J = (x) => JSON.stringify(x);
+// Mission 214 : plus de date écrite en dur (le jeudi 24/12/2026 est passé, et la page refuse une date passée). Un jeudi à venir (au moins
+// dans deux jours, jamais un 1er du mois pour lui ni pour les deux jours d'après), le samedi et le dimanche qui le suivent.
+const D148 = (function () {
+  const iso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+  const mots = (d) => d.getDate() + ' ' + MOIS[d.getMonth()] + ' ' + d.getFullYear();
+  const n = new Date();
+  const j = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 2);
+  const apres = (k) => new Date(j.getFullYear(), j.getMonth(), j.getDate() + k).getDate();
+  while (j.getDay() !== 4 || j.getDate() === 1 || apres(2) === 1 || apres(3) === 1) j.setDate(j.getDate() + 1);
+  const sa = new Date(j.getFullYear(), j.getMonth(), j.getDate() + 2), di = new Date(j.getFullYear(), j.getMonth(), j.getDate() + 3);
+  return { jeudi: iso(j), samedi: iso(sa), dimanche: iso(di), jeudiMots: 'jeudi ' + mots(j), samediMots: 'samedi ' + mots(sa) };
+})();
 
 console.log('-- Le code --');
 const debutZone = page.indexOf('const TC_CONFIG_PRO_CLE'), finZone = page.indexOf('// ═══ fin mission 121 ═══');
@@ -124,7 +137,7 @@ async function parcours() {
 }
 
 const jouer = (largeur) => {
-  const js = '<script>window.addEventListener("load", function () { setTimeout(function () { (' + parcours.toString() + ')(); }, 1200); });</script>';
+  const js = '<script>window.addEventListener("load", function () { setTimeout(function () { (' + parcours.toString().split('2026-12-24').join(D148.jeudi).split('2026-12-26').join(D148.samedi).split('2026-12-27').join(D148.dimanche) + ')(); }, 1200); });</script>';
   const dossier = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-148-'));
   fs.writeFileSync(path.join(dossier, 'p.html'), page.replace('</body>', () => js + '</body>'));
   const r = spawnSync(exe, ['--headless=new', '--disable-gpu', '--allow-file-access-from-files', '--host-resolver-rules=MAP * ~NOTFOUND', '--user-data-dir=' + path.join(dossier, 'pr'), '--window-size=' + largeur + ',900', '--virtual-time-budget=30000', '--dump-dom', 'file:///' + path.join(dossier, 'p.html').replace(/\\/g, '/')], { encoding: 'utf8', timeout: 300000, maxBuffer: 1 << 27 });
@@ -151,14 +164,14 @@ else {
   verifie('une journée sans date : « Choisissez une date. » ; des horaires à l’envers ou vides : « Vérifiez les horaires : la fin doit venir après le début. »',
     S.errDate === 'Choisissez une date.' && S.errHeures === 'Vérifiez les horaires : la fin doit venir après le début.' && S.errVide === S.errHeures, J([S.errDate, S.errHeures, S.errVide]));
   verifie('« Avec ces horaires » : le matin et l’après-midi à remplir ; la liste : « jeudi 24 décembre 2026 : fermé », « samedi 26 décembre 2026 : 9h à 12h, puis 14h à 16h », chacune avec « Retirer »',
-    /Le matin/.test(S.formOuvert) && /L’après-midi/.test(S.formOuvert) && /jeudi 24 décembre 2026 : fermé/.test(S.deuxJours) && /samedi 26 décembre 2026 : 9h à 12h, puis 14h à 16h/.test(S.deuxJours) && (S.deuxJours.match(/Retirer/g) || []).length === 2, S.deuxJours.slice(0, 600));
-  verifie('la même date à nouveau la remplace (une seule ligne) ; « Retirer » l’enlève', J(S.remplace) === J([{ date: '2026-12-24', matin: ['09:00', '12:00'], apres: ['', ''] }, { date: '2026-12-26', matin: ['09:00', '12:00'], apres: ['14:00', '16:00'] }]) && S.regles2.jours.length === 1, J([S.remplace, S.regles2.jours]));
+    /Le matin/.test(S.formOuvert) && /L’après-midi/.test(S.formOuvert) && S.deuxJours.indexOf(D148.jeudiMots + ' : fermé') > -1 && S.deuxJours.indexOf(D148.samediMots + ' : 9h à 12h, puis 14h à 16h') > -1 && (S.deuxJours.match(/Retirer/g) || []).length === 2, S.deuxJours.slice(0, 600));
+  verifie('la même date à nouveau la remplace (une seule ligne) ; « Retirer » l’enlève', J(S.remplace) === J([{ date: D148.jeudi, matin: ['09:00', '12:00'], apres: ['', ''] }, { date: D148.samedi, matin: ['09:00', '12:00'], apres: ['14:00', '16:00'] }]) && S.regles2.jours.length === 1, J([S.remplace, S.regles2.jours]));
   verifie('la pause : cochée, 10 minutes au départ, puis 15 (une durée hors liste est refusée) ; le maximum : coché, 8 au départ, puis 12 (borné de 1 à 50)',
     S.pauseDepart === 10 && S.pauseChamp && S.regles2.pause === 15 && S.maxDepart === 8 && S.max80 === 50 && S.max0 === 1 && S.regles2.max === 12, J([S.pauseDepart, S.regles2.pause, S.maxDepart, S.max80, S.max0, S.regles2.max]));
-  verifie('enregistré dans tc_config_pro : { avance: 90, delai: 120, jours: [24/12, 9h à 12h], pause: 15, max: 12 }', J(S.regles2) === J({ avance: 90, delai: 120, jours: [{ date: '2026-12-24', matin: ['09:00', '12:00'], apres: ['', ''] }], pause: 15, max: 12 }), J(S.regles2));
+  verifie('enregistré dans tc_config_pro : { avance: 90, delai: 120, jours: [24/12, 9h à 12h], pause: 15, max: 12 }', J(S.regles2) === J({ avance: 90, delai: 120, jours: [{ date: D148.jeudi, matin: ['09:00', '12:00'], apres: ['', ''] }], pause: 15, max: 12 }), J(S.regles2));
   verifie('ces règles ne changent encore aucune prise de rendez-vous : les créneaux de l’étape d’après restent les mêmes (pause et maximum compris)', S.totalApres[0] && S.totalApres[0] === S.totalApres[1], J(S.totalApres));
   verifie('récapitulatif : « Vos règles de réservation » : au plus tôt 90 jours, au plus tard 2 heures, la journée, la pause, le maximum ; « ✏️ Modifier » ramène à l’étape (5 sur 7)',
-    /Vos règles de réservation/.test(S.recap) && /On peut réserver au plus tôt 90 jours avant le rendez-vous, et au plus tard 2 heures avant\./.test(S.recap) && /jeudi 24 décembre 2026 : 9h à 12h/.test(S.recap)
+    /Vos règles de réservation/.test(S.recap) && /On peut réserver au plus tôt 90 jours avant le rendez-vous, et au plus tard 2 heures avant\./.test(S.recap) && S.recap.indexOf(D148.jeudiMots + ' : 9h à 12h') > -1
     && /Une pause de 15 minutes entre deux rendez-vous\./.test(S.recap) && /Au plus 12 rendez-vous par jour\./.test(S.recap) && J(S.modifier) === J(['5/7', 4.5]), J([S.recap.slice(S.recap.indexOf('Vos règles'), S.recap.indexOf('Vos règles') + 400), S.modifier]));
   verifie('chaque métier garde ses règles : le coiffeur (« Étape 5 sur 7 ») part de celles en cours, comme ses jours ; changées, elles sont à lui ; revenir au dentiste rend les siennes, puis au coiffeur les siennes',
     J(S.coiffeur) === J(S.regles2) && S.coiffeurCompteur === '5/7' && J(S.dentisteRevenu) === J(S.regles2) && S.coiffeurRevenu && S.coiffeurRevenu.avance === 30 && S.coiffeurRevenu.max === 0

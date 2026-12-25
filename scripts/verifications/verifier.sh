@@ -409,6 +409,8 @@ lancer verif-exemple210 "$PAGE"
 lancer verif-accord212 "$PAGE"
 # Mission 213 : alertes de securite du compte (compte modifie, nouvel appareil, ancien mot de passe demande).
 lancer verif-alertes213 "$PAGE" "$API"
+# Mission 214 : un retard dit en heures (« 2 heures », « 1h30 », « une heure et demie ») ; le message le dit en mots.
+lancer verif-retard214 "$PAGE"
 # Mission 157 : page administrateur, comptes bloqués en bleu ciel et bouton « Comptes bloqués (N) ».
 lancer verif-comptes-bloques157 "$PAGE"
 # Mission 150 : « Petite IA de TimeCool (à venir) », page administrateur seulement.

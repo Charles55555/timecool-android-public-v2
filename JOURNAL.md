@@ -5191,3 +5191,22 @@ d'avant ; l'API est le filet. Suite verif-sync-deux-appareils199 (18) ; verif-sy
 - Canal : e-mail avec la mise en page des rappels (emailHabille) ; sans adresse, un SMS court sous le plafond du jour. Jamais pour les comptes d'essai (@exemple-timecool.fr, « sonde. », « e2erdv », rangés dans Tests) ni en mode_test. Envoi une fois la réponse partie : rien ne ralentit, un échec est seulement noté au journal du serveur. En français seulement, comme les autres e-mails.
 - C. « Modifier mon mot de passe » demande le mot de passe actuel (page et API : ancien_requis, mot_de_passe_incorrect en 403 pour ne pas fermer la session). Tout compte a un mot de passe, Google compris (l'inscription l'exige) ; oublié : « Mot de passe oublié ? » sur l'écran de connexion, comme la fenêtre le dit.
 - verif-alertes213 (48 vérifications, rouge sur l'ancien code) : les fonctions jouées par PHP (appareils, date, qui reçoit, textes mot pour mot, SMS, comptes d'essai), les branchements dans l'API, et la fenêtre jouée dans Chrome.
+
+## 25/12/2026 — Mission 214 : Charly comprend un retard dit en heures (Codeur V2)
+
+- Défaut vérifié avant tout, dans Chrome : « Préviens Claire que j’aurai 2 heures de retard » redemandait le retard ; en réponse à
+  « Tu as combien de retard ? », « 2 heures », « deux heures » ou « 2 h » donnaient 2 minutes, « une heure et demie » et « 1 h 30 »
+  30 minutes (le bouton « 30 min » prenait « demi » et « 30 ») ; « 2h » et « 1h30 » n’étaient pas compris.
+- Maintenant : « 2 heures », « 2h », « 2 h », « 1h30 », « 1 h 30 », « deux heures », « trois heures », « une heure et demie »,
+  « 2 heures et quart », « 90 minutes », dans la phrase ou en réponse aux deux questions (« Tu as combien de retard ? »,
+  « Combien de minutes ? Tape un nombre. ») ; une réponse en heures est lue avant les boutons (libreDabord, nouveau dans le
+  moteur des questionnaires, seulement sur ces deux étapes). Dans une phrase, la durée doit toucher « retard » : l’heure d’un
+  rendez-vous (« notre réunion de 9h30 ») n’est jamais un retard.
+- Dès une heure, le message pour la personne et les phrases de Charly disent le retard en mots (« 2 heures », « 1 heure et demie »,
+  « 2 heures et quart ») ; sous une heure, rien ne change. Le modèle de message des Paramètres n’est pas modifié.
+- Le retard pour plusieurs personnes (mission 130) pose la même question : même lecture (il reçoit déjà les minutes de la phrase).
+- Hors sujet, non touché : le parcours « Gérer un imprévu », la feuille « Prévenir d’un retard » (nombre de minutes).
+- Vérifié : verif-retard214 (Chrome), 10 phrases ajoutées à phrases-charles.txt.
+- Sur décision du chef : verif-config-regles148 écrivait en dur le jeudi 24/12/2026, passé depuis (la page refuse une date
+  passée : 4 KO pour tout le monde) ; ses trois dates (jeudi, samedi, dimanche) sont calculées au lancement, toujours à venir.
+  Rien d’autre ne change dans ce qu’elle vérifie ; l’appli n’est pas touchée.

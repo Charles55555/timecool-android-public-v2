@@ -21452,7 +21452,7 @@ async function tcPrevenirDepuisChat(type, ev, minutes) {
   }
   const valeurs = tcValeursDuRdv(contact.name, ev);
   if (minutes) valeurs['[minutes]'] = String(minutes);
-  const texte = tcRemplirModele(tcModeleMessage(type === 'retard' ? 'retard' : 'annule', tcVouvoiement(contact)), valeurs);
+  const texte = tcRemplirModele(type === 'retard' ? tcRetardModele214(tcModeleMessage('retard', tcVouvoiement(contact)), minutes) : tcModeleMessage('annule', tcVouvoiement(contact)), valeurs);   // mission 214
   const question = type === 'retard'
     ? 'Prévenir ' + contact.name + ' de ton retard pour « ' + ev.title + ' » (' + quand + ') ?\n\n« ' + texte + ' »'
     : 'Envoyer ce message à ' + contact.name + ' et annuler « ' + ev.title + ' » (' + quand + ') ?\n\n« ' + texte + ' »';
@@ -21533,6 +21533,8 @@ function tcDetecterPrevenance(text) {
   if (arrive || (/\bretard\b/.test(t) && (verbe || moi || seulRetard || destinataire || retardNomme))) {
     const m = t.match(/(\d{1,3})\s*(min\b|mn\b|minutes?)/);
     let minutes = m ? parseInt(m[1], 10) : (arrive ? parseInt(arrive[1], 10) : null);
+    const h214 = typeof tcRetardHeures214 === 'function' ? tcRetardHeures214(text, false) : null;   // mission 214
+    if (h214) minutes = h214;
     if (!minutes && /quart d'?heure/.test(t)) minutes = 15;
     if (!minutes && /demi-?\s?heure/.test(t)) minutes = 30;
     return { type: 'retard', minutes: minutes || null, destinataire: destinataire, texte: texteLibre };
@@ -31581,7 +31583,7 @@ async function tcPrevenirContactLibre(text, intent) {
     if (VERBES_TU[v]) { corps = 'tu ' + VERBES_TU[v] + (mIl[3].trim() ? ' ' + recopie(mIl[3]) : ''); deuxieme = true; }
     else { surete = false; corps = brutTexte.replace(/[.!?\s]*$/, ''); }
   } else if (brutTexte) corps = recopie(brutTexte);
-  else if (intent.type === 'retard') corps = intent.minutes ? 'j’aurai ' + intent.minutes + ' minutes de retard' : 'j’aurai un peu de retard';
+  else if (intent.type === 'retard') corps = intent.minutes ? 'j’aurai ' + tcRetardMots214(intent.minutes, intent.minutes + ' minutes') + ' de retard' : 'j’aurai un peu de retard';
   else if (intent.type === 'annule') corps = 'je dois annuler';
   else corps = '';
   let texte = 'Bonjour ' + prenom + ', ' + demande + (deuxieme ? ' que ' + corps + '.' : (surete ? ' : ' + corps + '.' : ' : « ' + corps + ' ».'));
@@ -34927,8 +34929,8 @@ function tcQuestionnaireRetardPeriode130() {
   return {
   nom: 'retard',
   etapes: [
-    { cle: 'minutes', question: 'Tu as combien de retard ?', choix: TC_RETARD_MINUTES, libre: tcRetardMinutesTapees },
-    { cle: 'minutes_plus', si: function (r) { return r.minutes === 'plus'; }, question: 'Combien de minutes ? Tape un nombre.', libre: tcRetardMinutesTapees },
+    { cle: 'minutes', question: 'Tu as combien de retard ?', choix: TC_RETARD_MINUTES, libre: tcRetardMinutesTapees, libreDabord: tcRetardHeuresTapees214 },
+    { cle: 'minutes_plus', si: function (r) { return r.minutes === 'plus'; }, question: 'Combien de minutes ? Tape un nombre.', libre: tcRetardMinutesTapees, libreDabord: tcRetardHeuresTapees214 },
     { cle: 'recap',
       avant: function (r) {
         if (r.minutes === 'plus') r.minutes = r.minutes_plus;
@@ -36589,6 +36591,11 @@ async function tcQuestionnaireRepondreTexte(text) {
       return true;
     }
   }
+  // Mission 214 : une étape peut lire sa réponse avant ses boutons (« une heure et demie » n'est pas le bouton « 30 min »).
+  if (etape && typeof etape.libreDabord === 'function') {
+    const v214 = etape.libreDabord(text);
+    if (v214 !== null && v214 !== undefined) { tcPousserMessageUtilisateur(text); await tcQuestionnaireRepondreLibre(v214); return true; }
+  }
   const indice = tcQuestionnaireChoixTape(choix, text);
   if (indice !== null) {
     tcPousserMessageUtilisateur(text);
@@ -36908,7 +36915,7 @@ function tcQuestionnaireRecap(r) {
     const e = r._retardRdv, c = r._contacts[0];
     const prenoms = tcQuestionnaireNoms(r._contacts.map(function (x) { return (x && x.lastname === '' && x.name) ? x.name : String((x && x.name) || '').split(' ')[0]; }));
     // Mission 175 : « Ok, tu es en retard de 15 minutes : je préviens Emma, pour « Café avec Emma » à 16h15. Voici le message : »
-    return ['Ok, tu es en retard de ' + r.minutes + ' minute' + (Number(r.minutes) > 1 ? 's' : '') + ' : je préviens ' + prenoms + ', pour « ' + e.title + ((typeof tcJourDuRetard197 === 'function' && tcJourDuRetard197(e)) ? ' », ' + tcJourDuRetard197(e) + ' à ' : ' » à ') + tcQuestionnaireHeure(e.startH * 60 + e.startM).replace(/^0(\d)/, '$1') + '. Voici le message :',
+    return ['Ok, tu es en retard de ' + tcRetardMots214(r.minutes, r.minutes + ' minute' + (Number(r.minutes) > 1 ? 's' : '')) + ' : je préviens ' + prenoms + ', pour « ' + e.title + ((typeof tcJourDuRetard197 === 'function' && tcJourDuRetard197(e)) ? ' », ' + tcJourDuRetard197(e) + ' à ' : ' » à ') + tcQuestionnaireHeure(e.startH * 60 + e.startM).replace(/^0(\d)/, '$1') + '. Voici le message :',
       '« ' + tcQuestionnaireMessage(r, c, e, e) + ' »',
       r._contacts.length > 1 ? 'Je leur envoie ?' : 'Je lui envoie ?'].join('\n');
   }
@@ -36923,7 +36930,7 @@ function tcQuestionnaireRecap(r) {
     });
   } else if (r.action === 'retard') {
     (r._retardRdv ? [r._retardRdv] : r._rdvs).forEach(function (e) {
-      lignes.push('• « ' + e.title + ' » (' + tcQuestionnaireQuand(e.date, e) + ') : environ ' + r.minutes + ' minutes de retard, arrivée vers ' + tcQuestionnaireHeure(e.startH * 60 + e.startM + Number(r.minutes)).replace(/^0(\d)/, '$1'));   // mission 167
+      lignes.push('• « ' + e.title + ' » (' + tcQuestionnaireQuand(e.date, e) + ') : environ ' + tcRetardMots214(r.minutes, r.minutes + ' minutes') + ' de retard, arrivée vers ' + tcQuestionnaireHeure(e.startH * 60 + e.startM + Number(r.minutes)).replace(/^0(\d)/, '$1'));   // mission 167
     });
     (r._liste || []).forEach(function (x) { if (x.p) lignes.push('• Je décale « ' + x.ev.title + ' » au ' + tcQuestionnaireQuand(x.p.date, x.p)); });
   } else {
@@ -36962,7 +36969,7 @@ function tcQuestionnaireMessage(r, c, ev, ancien) {
   if (enRetard) {
     const valeurs = tcValeursDuRdv(c.name, ev);
     valeurs['[minutes]'] = String(r.minutes);
-    return tcRemplirModele(tcModeleMessage('retard', tcVouvoiement(c)), valeurs)
+    return tcRemplirModele(tcRetardModele214(tcModeleMessage('retard', tcVouvoiement(c)), r.minutes), valeurs)
       + ' Je serai là vers ' + tcMinutesLisibles(Math.max(0, Math.min(1439, ev.startH * 60 + ev.startM + Number(r.minutes)))) + '.'
       + (r._excuses ? ' Toutes mes excuses.' : '');   // mission 131 : « excuse-moi auprès d'eux »
   }
@@ -37052,7 +37059,7 @@ async function tcQuestionnaireExecuter(r, fin) {
   if (propositions) propositions.res.envois.forEach(function (e) { envois.push(e); });
   const lignes = [fin];
   // Le retard d'abord, puis ce qui a bougé à cause de lui (testeurs, 15/10).
-  if (r.action === 'retard') presents.filter(function (e) { return !r._retardRdv || e.id === r._retardRdv.id; }).forEach(function (e) { lignes.push('• Retard d’environ ' + r.minutes + ' minutes pour « ' + e.title + ' » (' + tcQuestionnaireQuand(e.date, e) + '). Arrivée vers ' + tcQuestionnaireHeure(e.startH * 60 + e.startM + Number(r.minutes)) + '.'); });   // mission 176 : deux phrases courtes
+  if (r.action === 'retard') presents.filter(function (e) { return !r._retardRdv || e.id === r._retardRdv.id; }).forEach(function (e) { lignes.push('• Retard d’environ ' + tcRetardMots214(r.minutes, r.minutes + ' minutes') + ' pour « ' + e.title + ' » (' + tcQuestionnaireQuand(e.date, e) + '). Arrivée vers ' + tcQuestionnaireHeure(e.startH * 60 + e.startM + Number(r.minutes)) + '.'); });   // mission 176 : deux phrases courtes
   deplaces.forEach(function (x) { lignes.push('• Déplacé : « ' + x.ev.title + ' », ' + tcQuestionnaireQuand(x.ev.date, x.ev)); });
   groupes.forEach(function (e) { lignes.push('• « ' + e.title + ' » reste à sa place. Pour un nouveau moment ensemble, dis-moi « Trouve un rendez-vous commun avec ' + tcPrenomsInvites(e) + ' ».'); });
   laisses.forEach(function (e) { lignes.push('• Laissé en place : « ' + e.title + ' », ' + tcQuestionnaireQuand(e.date, e)); });
@@ -37454,7 +37461,7 @@ function tcAvantRecap175(r) {
   const t = sans.map(function (e) { return '« ' + e.title + ' »'; }).join(', ');
   const ligne = !sans.length ? '' : t + (sans.length > 1 ? ' n’ont pas de contact : ' : ' n’a pas de contact : ')
     + (retard ? 'je n’ai personne à prévenir.' : (sans.length > 1 ? 'je les ' : 'je le ') + (r.action === 'supprimer' ? 'supprime' : 'déplace') + ' sans prévenir personne.');
-  const tete = retard ? 'Ok, tu es en retard de ' + r.minutes + ' minute' + (Number(r.minutes) > 1 ? 's' : '') + '.'
+  const tete = retard ? 'Ok, tu es en retard de ' + tcRetardMots214(r.minutes, r.minutes + ' minute' + (Number(r.minutes) > 1 ? 's' : '')) + '.'
     : tcIntroMalade175({ periodeCle: r.periode, excuses: !!r._excuses, annule: r.action === 'supprimer' }, (r._rdvs || []).length, false);
   return tete + '\n' + (ligne ? ligne + '\n' : '');
 }
@@ -38631,6 +38638,50 @@ const TC_RETARD_MINUTES = [
   { cle: 'plus', texte: 'Plus (je tape un nombre)', mots: /plus|autre|davantage/ }
 ];
 
+/**
+ * Mission 214 : un retard dit en heures, en minutes : « 2 heures », « 2h », « 2 h », « 1h30 », « 1 h 30 », « deux heures »,
+ * « une heure et demie », « 2 heures et quart » ; null sinon. entier : la réponse entière à « Tu as combien de retard ? ».
+ * Dans une phrase, la durée touche « retard » (« 2h de retard », « en retard de 2 heures ») : l'heure d'un rendez-vous
+ * (« notre réunion de 9h30 ») n'est jamais un retard.
+ */
+const TC_HEURES_EN_LETTRES214 = { un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9, dix: 10, onze: 11, douze: 12 };
+function tcRetardHeures214(text, entier) {
+  const t = tcQuestionnaireTexteNu(text);
+  const D = '(\\d{1,2}|une?|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze) ?(?:heures?|h)(?: ?(et demie?|et quart|(\\d{1,2})(?: ?(?:minutes?|min|mn))?))?';
+  const VERS = '(?:environ |a peu pres |presque |pres de )?';
+  const m = entier ? t.match(new RegExp('^' + VERS + D + '(?: de retard)?$'))
+    : (t.match(new RegExp('(?:^|\\s)' + D + ' (?:de |d )?retard\\b')) || t.match(new RegExp('\\bretard (?:de |d )?' + VERS + D + '(?=\\s|$)')));
+  if (!m) return null;
+  const h = /^\d+$/.test(m[1]) ? Number(m[1]) : TC_HEURES_EN_LETTRES214[m[1]];
+  const mn = !m[2] ? 0 : /demi/.test(m[2]) ? 30 : /quart/.test(m[2]) ? 15 : Number(m[3]);
+  if (!h || h > 12 || !(mn < 60)) return null;
+  return h * 60 + mn;
+}
+
+/** Mission 214 : la réponse à « Tu as combien de retard ? » dite en heures, lue avant les boutons (« une heure et demie » n'est pas « 30 min »). */
+function tcRetardHeuresTapees214(text) {
+  const n = tcRetardHeures214(text, true);
+  return n ? String(n) : null;
+}
+
+/** Mission 214 : le retard en mots, dès une heure : « 1 heure », « 2 heures », « 1 heure et demie », « 2 heures et quart », « 1 heure 45 ». */
+function tcRetardEnMots214(minutes) {
+  const n = Number(minutes), h = Math.floor(n / 60), m = n % 60;
+  return h + ' heure' + (h > 1 ? 's' : '') + (m === 30 ? ' et demie' : m === 15 ? ' et quart' : m ? ' ' + String(m).padStart(2, '0') : '');
+}
+
+/** Mission 214 : dès une heure, le retard en mots ; sous une heure, le texte d'avant (sinon), inchangé. */
+function tcRetardMots214(minutes, sinon) {
+  return Number(minutes) >= 60 ? tcRetardEnMots214(minutes) : sinon;
+}
+
+/** Mission 214 : le modèle de message, dès une heure : « [minutes] minutes » devient « 2 heures » (le modèle des Paramètres ne change pas). */
+function tcRetardModele214(modele, minutes) {
+  if (!(Number(minutes) >= 60)) return modele;
+  const mots = tcRetardEnMots214(minutes);
+  return String(modele || '').replace(/\[minutes\](?:\s*(?:minutes?|min|mn)\b)?/g, function () { return mots; });
+}
+
 /** Un nombre de minutes dans un texte (« 20 minutes », « 45 »), ou null. */
 function tcRetardMinutesTapees(text) {
   const m = tcQuestionnaireTexteNu(text).match(/\b(\d{1,3})\b/);
@@ -38642,7 +38693,9 @@ function tcRetardDansLaPhrase(text) {
   const t = tcQuestionnaireTexteNu(text);
   const connu = {};
   const m = t.match(/\b(\d{1,3}) ?(min|mn|minutes?)\b/);
-  if (m) connu.minutes = m[1];
+  const h214 = tcRetardHeures214(text, false);   // mission 214 : « 2 heures », « 1h30 », « une heure et demie »
+  if (h214) connu.minutes = String(h214);
+  else if (m) connu.minutes = m[1];
   else if (/quart d heure/.test(t)) connu.minutes = '15';
   else if (/demi heure/.test(t)) connu.minutes = '30';
   else if (/\bune heure\b|\b1 ?h\b/.test(t)) connu.minutes = '60';
@@ -38692,9 +38745,9 @@ function tcRdvDuJourDuContactNomme(text) {
 const TC_QUESTIONNAIRE_RETARD = {
   nom: 'retard',
   etapes: [
-    { cle: 'minutes', question: 'Tu as combien de retard ?', choix: TC_RETARD_MINUTES, libre: tcRetardMinutesTapees },
+    { cle: 'minutes', question: 'Tu as combien de retard ?', choix: TC_RETARD_MINUTES, libre: tcRetardMinutesTapees, libreDabord: tcRetardHeuresTapees214 },
     { cle: 'minutes_plus', si: function (r) { return r.minutes === 'plus'; },
-      question: 'Combien de minutes ? Tape un nombre.', libre: tcRetardMinutesTapees },
+      question: 'Combien de minutes ? Tape un nombre.', libre: tcRetardMinutesTapees, libreDabord: tcRetardHeuresTapees214 },
     { cle: 'pour',
       avant: function (r) {
         if (r.minutes === 'plus') r.minutes = r.minutes_plus;
