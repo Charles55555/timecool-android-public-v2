@@ -5210,3 +5210,14 @@ d'avant ; l'API est le filet. Suite verif-sync-deux-appareils199 (18) ; verif-sy
 - Sur décision du chef : verif-config-regles148 écrivait en dur le jeudi 24/12/2026, passé depuis (la page refuse une date
   passée : 4 KO pour tout le monde) ; ses trois dates (jeudi, samedi, dimanche) sont calculées au lancement, toujours à venir.
   Rien d’autre ne change dans ce qu’elle vérifie ; l’appli n’est pas touchée.
+
+## 25/12/2026 — Mission 215 : l’aide dit que Charly lit les photos (Codeur V2)
+
+- L’aide disait encore « Charly ne lit pas encore les photos », alors qu’il les lit depuis les missions 163 et 198. Texte seulement.
+- Fiche de Maya : Q4.2 (« 📸 Photo → rendez-vous » ouvre tes photos : Charly lit la photo et te montre le rendez-vous), Q4.17
+  (réécrite : le + puis « Caméra », « Photos » ou « Fichiers » ; titre, date, heure, adresse ; la carte ; rien avant « ✅ Valider
+  mon agenda » ; un doute, une question ; connecté, sinon il demande la date, l’heure et le lieu), Q4.19 (la phrase sur les photos
+  retirée). Base d’aide « 📸 Comment je transforme une photo en rendez-vous ? » : même texte.
+- Cherché aussi : aucune autre langue n’a ces phrases (la fiche et la base d’aide sont en français seulement), aucun autre écran.
+- verif-hotline-manuel (mission 104) exigeait l’ancienne phrase : ses deux vérifications suivent la vérité d’aujourd’hui.
+- Vérifié : verif-photo215.

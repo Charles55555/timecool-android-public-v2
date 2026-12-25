@@ -31,8 +31,9 @@ verifie('chaque entrée : identifiant, question, autres façons, réponse', fich
 const tout = fiche.map((e) => e[3]).join('\n');
 verifie('aucune réponse ne dit où sont gardées les données (point gardé pour Charles)', !/Allemagne|h[ée]bergeur|serveurs? (de TimeCool )?(situ|en Europe)|stock[ée]es? (en|sur|dans) /i.test(tout), (tout.match(/.{60}(Allemagne|h[ée]bergeur).{60}/i) || [])[0]);
 verifie('lien public : « Cette fonction n’existe pas dans TimeCool. »', /Cette fonction n.existe pas dans TimeCool\./.test(tout));
-verifie('aucune réponse ne promet la lecture des photos', !/Charly lit la date et l.heure/.test(tout) && !/lit (la|ta) photo/i.test(tout));
-verifie('la réponse « photo » de la base d aide (96) dit ce que le code fait aujourd hui', /id: 'photo'[\s\S]{0,700}Charly ne sait pas encore lire les photos/.test(page) && !/Prends en photo une invitation ou un papier : Charly lit la date/.test(page));
+// Mission 215 : Charly lit les photos depuis les missions 163 et 198 ; l'aide ne dit plus le contraire.
+verifie('aucune réponse ne dit plus que Charly ne lit pas les photos (mission 215)', !/ne lit pas encore les photos|lecture automatique des photos|sera disponible bient/i.test(tout));
+verifie('la réponse « photo » de la base d aide (96) dit ce que le code fait aujourd hui (mission 215)', /id: 'photo'[\s\S]{0,900}Charly lit le titre, la date, l’heure et l’adresse/.test(page) && !/ne sait pas encore lire les photos/.test(page) && !/Prends en photo une invitation ou un papier : Charly lit la date/.test(page));
 
 // ── Les fonctions, exécutées ──
 const ctx = { console, Set, Math, JSON, Array, Object, String, document: { getElementById: (id) => (id === 'tcFicheHotline' && m ? { textContent: m[1] } : null) }, userAccount: { firstname: 'Charles' }, TC_AIDE: [{ q: 'aide 96', a: 'réponse 96' }] };
