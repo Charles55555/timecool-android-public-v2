@@ -1,6 +1,6 @@
 // Mission 130 A (Charles, 18/11) : décaler une période en une phrase (matinée, après-midi, journée, semaine), sans « Lequel ? », sans
 // « je ne trouve pas », sans le modèle. Un agenda d'essai, hors démonstration : demain Kiné 9h-10h, Banque 10h30-11h, Réunion 14h-15h ;
-// après-demain Garage 10h-11h ; le 28 décembre Notaire 15h-16h. Chaque parcours va jusqu'au oui (ou au non) et lit l'agenda.
+// après-demain Garage 10h-11h ; dans dix jours Notaire 15h-16h. Chaque parcours va jusqu'au oui (ou au non) et lit l'agenda.
 // Usage : node verif-periode130.js <index.html>   (TC_CHROME)
 const fs = require('fs');
 const path = require('path');
@@ -8,6 +8,11 @@ const os = require('os');
 const { spawnSync } = require('child_process');
 const page = fs.readFileSync(process.argv[2] || path.join(__dirname, '../../app/src/main/assets/index.html'), 'utf8');
 let ko = 0, ok = 0;
+// La date du Notaire, calculée au lancement : dix jours plus tard (onze si c'est un 1er du mois), jamais demain, après-demain
+// ni cette semaine. Avant : « 28 décembre » en dur, rouge le 26/12 (après-demain tombait le 28, avec le Garage).
+const JOUR130 = (() => { const d = new Date(); d.setDate(d.getDate() + 10); if (d.getDate() === 1) d.setDate(2);
+  return d.getDate() + ' ' + ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'][d.getMonth()]; })();
+const JOUR130_SA = JOUR130.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const verifie = (l, c, d) => { if (c) ok++; else ko++; console.log('  ' + (c ? 'OK ' : 'KO ') + l + (!c && d !== undefined ? ' : ' + String(d).slice(0, 700) : '')); };
 
 console.log('-- Le code --');
@@ -109,7 +114,8 @@ const js = `<script>window.addEventListener('load', function () { setTimeout(asy
   var pre = document.createElement('pre'); pre.id = 'res'; pre.textContent = JSON.stringify(R); document.body.appendChild(pre);
 }, 1200); });</script>`;
 const dossier = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-130a-'));
-fs.writeFileSync(path.join(dossier, 'p.html'), page.replace('</body>', () => js + '</body>'));
+const js130 = js.split("' 28 decembre '").join("' " + JOUR130_SA + " '").split('Décale ma matinée du 28 décembre').join('Décale ma matinée du ' + JOUR130);
+fs.writeFileSync(path.join(dossier, 'p.html'), page.replace('</body>', () => js130 + '</body>'));
 const r = spawnSync(exe, ['--headless=new', '--disable-gpu', '--allow-file-access-from-files', '--user-data-dir=' + path.join(dossier, 'pr'), '--window-size=390,844', '--virtual-time-budget=90000', '--dump-dom', 'file:///' + path.join(dossier, 'p.html').replace(/\\/g, '/')], { encoding: 'utf8', timeout: 300000, maxBuffer: 1 << 28 });
 try { fs.rmSync(dossier, { recursive: true, force: true }); } catch (e) {}
 const m = (r.stdout || '').match(/<pre id="res">([\s\S]*?)<\/pre>/);
@@ -128,7 +134,7 @@ else {
   verifie('« Avance ma matinée de demain de 30 minutes » : 8h30-9h30 et 10h-10h30, aucun faux « déjà là » entre eux', !/À cette heure-là/.test(S.r3) && S.o3.k === P(S.D1, 8, 30, 9, 30) && S.o3.b === P(S.D1, 10, 0, 10, 30) && SANS(S.r3), JSON.stringify([S.r3, S.o3]));
   verifie('« … à après-demain » : le conflit est dit (« À cette heure-là, tu as déjà « Garage » »)', /Après : .*10h30 à 11h/.test(S.r4) && /À cette heure-là, tu as déjà « Garage »/.test(S.r4) && SANS(S.r4), S.r4);
   verifie('« Décale ma semaine à la semaine prochaine » : chaque rendez-vous de la semaine sept jours plus tard, le reste ne bouge pas', S.o5 === true && /Tu veux que je décale/.test(S.r5) && SANS(S.r5), JSON.stringify([S.n5, S.r5.slice(0, 200)]));
-  verifie('matinée vide : « Tu n’as aucun rendez-vous … 28 décembre au matin. », puis la journée proposée', /^Tu n’as aucun rendez-vous [a-z]+ 28 décembre au matin\.\n.*28 décembre, tu as 1 rendez-vous\.\nTu veux que je décale toute ta journée \?/.test(S.r6), S.r6);
+  verifie('matinée vide : « Tu n’as aucun rendez-vous … ' + JOUR130 + ' au matin. », puis la journée proposée', new RegExp('^Tu n’as aucun rendez-vous [a-z]+ ' + JOUR130 + ' au matin\\.\\n.*' + JOUR130 + ', tu as 1 rendez-vous\\.\\nTu veux que je décale toute ta journée \\?').test(S.r6), S.r6);
   verifie('oui → « Vers quand je le décale ? » (le Notaire) ; d’une heure → relecture 16h à 17h ; non → rien ne bouge', /Notaire/.test(S.r6b) && /Vers quand je le décale \?/.test(S.r6b) && /16h à 17h/.test(S.r6c) && S.o6.n === P(S.NOEL, 15, 0, 16, 0) && /je ne change rien/.test(S.o6.dit), JSON.stringify([S.r6b, S.r6c, S.o6]));
   verifie('une nouvelle demande après « Vers quand ? » est lue (jamais « je n’ai pas bien compris »)', /Vers quand je les décale/.test(S.q7) && /Réunion/.test(S.r7) && /16h/.test(S.r7) && SANS(S.r7), JSON.stringify([S.q7.slice(0, 120), S.r7]));
   verifie('une réponse illisible : « Vers quand ? » redemandé une fois, puis « à jeudi » mène à la relecture', /Vers quand/.test(S.r8) && S.attente8 === true && /Tu veux que je décale/.test(S.r8b) && /Après : Jeudi/.test(S.r8b), JSON.stringify([S.r8, S.r8b]));
