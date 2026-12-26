@@ -4339,10 +4339,148 @@ function emailBienvenue(string $prenom): array
     return ['sujet' => 'Bienvenue sur TimeCool', 'texte' => $texte, 'html' => emailBienvenueHabille('Bienvenue sur TimeCool', $html)];
 }
 
+/* ═══════════════════════════════════════════════════════════════
+   MISSION 217 (Charles, 26/12) : les heures calmes. Réglage tc_heures_calmes du compte (« 21:30-06:30 » ou « aucune »),
+   envoyé par l'application ; défaut de 21h30 à 6h30 pour tous, comptes existants compris. De lui-même, le serveur n'envoie
+   que la bienvenue : pendant ces heures, elle attend leur fin (table bienvenues_en_attente, servie chaque minute par la
+   tâche des rappels). Les rappels de rendez-vous et les alertes de sécurité (mission 213) partent toujours.
+   Le serveur ne connaît pas l'heure du téléphone : il compte à l'heure de Paris, comme les rappels par e-mail.
+   ═══════════════════════════════════════════════════════════════ */
+
+/** « 21:30-06:30 » → [1290, 390] (minutes) ; « aucune » → null ; rien de lisible → le défaut [1290, 390]. */
+function heuresCalmesLire(?string $v): ?array
+{
+    if ($v === 'aucune') {
+        return null;
+    }
+    if ($v !== null && preg_match('/^(\d{1,2}):(\d{2})-(\d{1,2}):(\d{2})$/', $v, $m)) {
+        $d = (int) $m[1] * 60 + (int) $m[2];
+        $f = (int) $m[3] * 60 + (int) $m[4];
+        if ((int) $m[1] < 24 && (int) $m[3] < 24 && (int) $m[2] < 60 && (int) $m[4] < 60 && $d !== $f) {
+            return [$d, $f];
+        }
+    }
+    return [1290, 390];
+}
+
+/** Les heures calmes d'un compte, en minutes [début, fin], ou null (« à toute heure »). */
+function heuresCalmesDuCompte(int $compteId): ?array
+{
+    $l = Db::un(
+        "SELECT contenu FROM elements
+          WHERE compte_id = ? AND type = 'reglage' AND uid = 'tc_heures_calmes'
+            AND supprime = 0",
+        [$compteId]
+    );
+    $d = $l === null ? null : json_decode((string) $l['contenu'], true);
+    $v = is_array($d) && isset($d['v']) && is_string($d['v']) ? $d['v'] : null;
+    return heuresCalmesLire($v);
+}
+
+/** Si $quand tombe dans ces heures calmes : le moment où elles finissent ; sinon null. */
+function heuresCalmesFin(?array $hc, DateTime $quand): ?DateTime
+{
+    if ($hc === null) {
+        return null;
+    }
+    [$d, $f] = $hc;
+    $x = (int) $quand->format('G') * 60 + (int) $quand->format('i');
+    $dedans = $d < $f ? ($x >= $d && $x < $f) : ($x >= $d || $x < $f);
+    if (!$dedans) {
+        return null;
+    }
+    $fin = (clone $quand)->setTime(intdiv($f, 60), $f % 60, 0);
+    if ($fin <= $quand) {
+        $fin->modify('+1 day');
+    }
+    return $fin;
+}
+
+/** La table des bienvenues qui attendent la fin des heures calmes. */
+function bienvenuesEnAttenteTable(): void
+{
+    Db::req(
+        'CREATE TABLE IF NOT EXISTS bienvenues_en_attente (
+             compte_id   BIGINT UNSIGNED NOT NULL,
+             a_partir_de DATETIME        NOT NULL,
+             PRIMARY KEY (compte_id)
+         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
+    );
+}
+
+/**
+ * Pendant les heures calmes du compte, la bienvenue est mise de côté (true) : elle partira à leur fin.
+ * Une panne de la base : false, la bienvenue part tout de suite plutôt que d'être perdue.
+ */
+function bienvenueAttendreHeuresCalmes(array $compte): bool
+{
+    try {
+        $id = (int) ($compte['id'] ?? 0);
+        if ($id <= 0) {
+            return false;
+        }
+        $fin = heuresCalmesFin(heuresCalmesDuCompte($id), new DateTime('now', new DateTimeZone('Europe/Paris')));
+        if ($fin === null) {
+            return false;
+        }
+        bienvenuesEnAttenteTable();
+        Db::req(
+            'INSERT INTO bienvenues_en_attente (compte_id, a_partir_de) VALUES (?, ?)
+             ON DUPLICATE KEY UPDATE a_partir_de = VALUES(a_partir_de)',
+            [$id, $fin->format('Y-m-d H:i:s')]
+        );
+        return true;
+    } catch (Throwable $e) {
+        error_log('bienvenue : mise en attente impossible, envoi tout de suite : ' . $e->getMessage());
+        return false;
+    }
+}
+
+/** Appelée chaque minute par la tâche des rappels : les bienvenues dont les heures calmes sont finies partent. */
+function bienvenuesEnAttenteEnvoyer(): int
+{
+    $envoyees = 0;
+    try {
+        bienvenuesEnAttenteTable();
+        $maintenant = (new DateTime('now', new DateTimeZone('Europe/Paris')))->format('Y-m-d H:i:s');
+        $lignes = Db::tous(
+            'SELECT b.compte_id, c.id, c.email, c.prenom, c.cloture_le
+               FROM bienvenues_en_attente b
+               LEFT JOIN comptes c ON c.id = b.compte_id
+              WHERE b.a_partir_de <= ?
+              LIMIT 50',
+            [$maintenant]
+        );
+        foreach ($lignes as $l) {
+            // La ligne est retirée d'abord : deux tâches en même temps n'envoient jamais deux fois.
+            $pris = Db::req('DELETE FROM bienvenues_en_attente WHERE compte_id = ?', [(int) $l['compte_id']])->rowCount();
+            if ($pris < 1 || $l['id'] === null || $l['cloture_le'] !== null || !bienvenueDoitPartir($l)) {
+                continue;
+            }
+            try {
+                $m = emailBienvenue((string) ($l['prenom'] ?? ''));
+                $reponse = (string) Conf::get('email_reponse', Conf::get('email_expediteur', ''));
+                $entetes = ($reponse !== '' && filter_var($reponse, FILTER_VALIDATE_EMAIL)) ? ['Reply-To: <' . $reponse . '>'] : [];
+                envoyerEmail((string) $l['email'], $m['sujet'], $m['texte'], $m['html'], $entetes);
+                $envoyees++;
+            } catch (Throwable $e) {
+                error_log('bienvenue : e-mail non envoye, compte ' . (int) $l['compte_id'] . ' : ' . $e->getMessage());
+            }
+        }
+    } catch (Throwable $e) {
+        error_log('bienvenues en attente : ' . $e->getMessage());
+    }
+    return $envoyees;
+}
+
 /** Envoie la bienvenue une fois la réponse partie. Un échec est noté au journal, jamais remonté à l'inscription. */
 function bienvenueEnvoyerPlusTard(array $compte): void
 {
     if (!bienvenueDoitPartir($compte)) {
+        return;
+    }
+    // Mission 217 : pendant les heures calmes du compte, elle part à leur fin (tâche des rappels).
+    if (bienvenueAttendreHeuresCalmes($compte)) {
         return;
     }
     register_shutdown_function(static function () use ($compte): void {
@@ -7219,7 +7357,8 @@ switch ($route) {
             // d'annoncer au reste du monde que cette route existe.
             Rep::erreur(404, 'route_inconnue', 'Route inconnue.');
         }
-        Rep::ok(rappelsEnvoyer());
+        // Mission 217 : les bienvenues gardées pendant les heures calmes partent ici.
+        Rep::ok(rappelsEnvoyer() + ['bienvenues' => bienvenuesEnAttenteEnvoyer()]);
 
     /*
      * Un commentaire envoye depuis « Aide et commentaires » (mission 33, 12/10). Il est garde en base

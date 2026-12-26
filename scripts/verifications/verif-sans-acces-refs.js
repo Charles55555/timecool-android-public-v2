@@ -76,7 +76,8 @@ const notifier = async function (opts) {
 
   const texte = 'Charly a avancé : son compte rendu t’attend';
   const appels = page.split('tcNotifierCompteRendu(').length - 1;
-  verifie('un seul appel, avec le texte fixe (ni nom ni rendez-vous)', appels === 2 && page.indexOf("tcNotifierCompteRendu('" + texte + "')") > -1, appels + ' occurrence(s)');
+  // Mission 217 : un second appel renvoie, à la fin des heures calmes, le texte gardé (le même texte fixe).
+  verifie('un seul appel, avec le texte fixe (ni nom ni rendez-vous)', appels === 3 && page.indexOf("tcNotifierCompteRendu('" + texte + "')") > -1 && page.indexOf('tcNotifierCompteRendu(x.t)') > -1, appels + ' occurrence(s)');
   const n1 = await notifier({ page: 'calendar', visible: true, permis: true, texte });
   verifie('navigateur, permission donnée, hors de la page Charly IA : « TimeCool » / « ' + texte + ' »', n1.length === 1 && n1[0].titre === 'TimeCool' && n1[0].corps === texte, JSON.stringify(n1));
   const n2 = await notifier({ page: 'calendar', visible: true, permis: true, texte, android: true });

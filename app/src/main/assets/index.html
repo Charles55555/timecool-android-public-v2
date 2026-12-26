@@ -11460,6 +11460,10 @@ function renderSettingsInterne() {
           <span style="position:absolute; height:18px; width:18px; left:${tcSonneriesActives() ? '23px' : '3px'}; top:3px; background:#fff; border-radius:50%; transition:.2s; box-shadow:0 1px 3px rgba(0,0,0,.3);"></span>
         </label>
       </div>
+      <div onclick="tcOuvrirCalmes217()" id="tcCalmesLigne217" style="padding:12px 16px; border-top:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; cursor:pointer;">
+        <div style="flex:1;"><div style="font-size:14px;">${typeof tcCalmesLigne217 === 'function' ? tcCalmesLigne217() : ''}</div><div style="font-size:11px; color:var(--text-sec);">${typeof tcHeuresCalmes217 === 'function' && !tcHeuresCalmes217() ? 'Charly peut te prévenir à toute heure.' : 'Aucune notification de Charly pendant ces heures. Les rappels de tes rendez-vous sonnent quand même.'}</div></div>
+        <div style="font-size:13px; color:#1a73e8;">Modifier ›</div>
+      </div>
     </div>
 
     <div style="background:var(--bg); border:1px solid var(--border); border-radius:12px; overflow:hidden; margin-bottom:16px;">
@@ -24676,6 +24680,13 @@ async function charlySendMessage() {
     charlyIA.history.push({role:'assistant', content:_reply});
     renderCharlyChat();
     return;
+  }
+
+  // === MISSION 217 : LES HEURES CALMES (« ne me dérange jamais après 21h », « pas de message avant 8h », « c'est quoi mes heures calmes ? »).
+  // Charly dit ce qu'il a retenu, avec les heures exactes, puis comment revenir en arrière ; sans heures claires, il le dit. ===
+  if (typeof tcDetecterCalme217 === 'function') {
+    const _calme217 = tcDetecterCalme217(text);
+    if (_calme217) { await tcGererCalme217(text, _calme217); return; }
   }
 
   // === MISSION 170 : LES TÂCHES (« ajoute une tâche : payer le loyer vendredi », « coche la tâche loyer », « mes tâches »). Les rappels
@@ -38133,10 +38144,248 @@ async function tcTraiterSeul(liste) {
   if ((deplaces.length || reproposes.length) && typeof tcNotifierCompteRendu === 'function') tcNotifierCompteRendu('Charly a avancé : son compte rendu t’attend');
 }
 
+/* ══════════════════════════════════════════════════════════════
+   MISSION 217 (Charles, 26/12) : « Dis-le à Charly », les heures calmes.
+   L'utilisateur dit à Charly quand il ne veut pas être dérangé, et Charly s'y tient. Défaut pour tous, comptes existants
+   compris : de 21h30 à 6h30, à l'heure du téléphone. Pendant ces heures, Charly n'envoie de lui-même aucune notification :
+   elle est gardée sur l'appareil et part à la fin des heures calmes ; ce qu'elle annonce reste visible dans l'appli.
+   Toujours permis (chef, 26/12) : le rappel d'un rendez-vous et les alertes de sécurité du compte (mission 213).
+   Le réglage : clé tc_heures_calmes (« 21:30-06:30 » ou « aucune »), recopiée au compte comme les autres réglages
+   (le serveur s'en sert pour la bienvenue). Seulement les heures : pas de filtre par sujet.
+   ══════════════════════════════════════════════════════════════ */
+var TC_CALMES_CLE217 = 'tc_heures_calmes';
+var TC_CALMES_DEFAUT217 = { debut: 21 * 60 + 30, fin: 6 * 60 + 30 };
+// Les notifications gardées restent sur CET appareil (clé sans « tc_ » : jamais recopiée).
+var TC_CALMES_ATTENTE217 = 'tcCalmesEnAttente217';
+
+/** Les heures calmes en minutes { debut, fin }, ou null quand Charly peut prévenir à toute heure. Rien de lisible : le défaut. */
+function tcHeuresCalmes217() {
+  let v = null;
+  try { v = localStorage.getItem(TC_CALMES_CLE217); } catch (e) {}
+  if (v === 'aucune') return null;
+  const m = /^(\d{1,2}):(\d{2})-(\d{1,2}):(\d{2})$/.exec(String(v || ''));
+  if (m) {
+    const debut = Number(m[1]) * 60 + Number(m[2]), fin = Number(m[3]) * 60 + Number(m[4]);
+    if (Number(m[1]) < 24 && Number(m[3]) < 24 && Number(m[2]) < 60 && Number(m[4]) < 60 && debut !== fin) return { debut: debut, fin: fin };
+  }
+  return { debut: TC_CALMES_DEFAUT217.debut, fin: TC_CALMES_DEFAUT217.fin };
+}
+
+/** 1290 → « 21h30 », 420 → « 7h ». */
+function tcHeure217(min) {
+  const h = Math.floor(min / 60), m = min % 60;
+  return h + 'h' + (m ? String(m).padStart(2, '0') : '');
+}
+
+/** « de 21h30 à 6h30 », ou « aucune ». */
+function tcCalmesTexte217(hc) {
+  if (hc === undefined) hc = tcHeuresCalmes217();
+  return hc ? 'de ' + tcHeure217(hc.debut) + ' à ' + tcHeure217(hc.fin) : 'aucune';
+}
+
+/** La ligne de Paramètres : « Heures calmes : de 21h30 à 6h30 ». */
+function tcCalmesLigne217() {
+  return 'Heures calmes : ' + tcCalmesTexte217();
+}
+
+/** Ce moment (par défaut : maintenant) tombe-t-il dans les heures calmes ? Heure du téléphone. */
+function tcEnHeuresCalmes217(quand) {
+  const hc = tcHeuresCalmes217();
+  if (!hc) return false;
+  const d = quand || new Date();
+  const x = d.getHours() * 60 + d.getMinutes();
+  return hc.debut < hc.fin ? (x >= hc.debut && x < hc.fin) : (x >= hc.debut || x < hc.fin);
+}
+
+/** Enregistre les heures calmes ({ debut, fin } ou null pour « à toute heure »), les envoie au compte. */
+function tcDefinirCalmes217(hc) {
+  const deux = function (n) { return String(n).padStart(2, '0'); };
+  const v = hc ? deux(Math.floor(hc.debut / 60)) + ':' + deux(hc.debut % 60) + '-' + deux(Math.floor(hc.fin / 60)) + ':' + deux(hc.fin % 60) : 'aucune';
+  try { localStorage.setItem(TC_CALMES_CLE217, v); } catch (e) {}
+  if (typeof tcSyncBientot === 'function') tcSyncBientot();
+  tcLivrerCalmes217();
+}
+
+/** Pendant les heures calmes : la notification est gardée (true), elle partira à la fin. Sinon false : elle part tout de suite. */
+function tcRetenirSiCalme217(texte) {
+  if (!tcEnHeuresCalmes217()) return false;
+  let l = [];
+  try { l = JSON.parse(localStorage.getItem(TC_CALMES_ATTENTE217) || '[]'); } catch (e) {}
+  if (!Array.isArray(l)) l = [];
+  const t = String(texte || '');
+  if (t && !l.some(function (x) { return x && x.t === t; })) l.push({ t: t, le: Date.now() });
+  try { localStorage.setItem(TC_CALMES_ATTENTE217, JSON.stringify(l.slice(-5))); } catch (e) {}
+  return true;
+}
+
+/** Les heures calmes sont finies : les notifications gardées partent (celles de plus de 24 heures sont oubliées). */
+function tcLivrerCalmes217() {
+  if (tcEnHeuresCalmes217()) return;
+  let l = [];
+  try { l = JSON.parse(localStorage.getItem(TC_CALMES_ATTENTE217) || '[]'); } catch (e) {}
+  if (!Array.isArray(l) || !l.length) return;
+  try { localStorage.removeItem(TC_CALMES_ATTENTE217); } catch (e) {}
+  l.filter(function (x) { return x && x.t && Date.now() - Number(x.le || 0) < 86400000; }).forEach(function (x) {
+    if (typeof tcNotifierCompteRendu === 'function') tcNotifierCompteRendu(x.t);
+  });
+}
+if (typeof setInterval === 'function') setInterval(function () { try { tcLivrerCalmes217(); } catch (e) {} }, 60000);
+if (typeof setTimeout === 'function') setTimeout(function () { try { tcLivrerCalmes217(); } catch (e) {} }, 3000);
+
+/** Une heure lue dans le texte normalisé (« 21h », « 21h30 », « 21 h 30 », « 21 30 », « 7 heures », « minuit », « midi ») → minutes, ou null. */
+var TC_H217 = '(minuit|midi|\\d{1,2} ?h ?\\d{2}|\\d{1,2} ?h|\\d{1,2} heures? \\d{2}|\\d{1,2} heures?|\\d{1,2} \\d{2})';
+function tcLireHeure217(s) {
+  s = String(s || '').trim();
+  if (s === 'minuit') return 0;
+  if (s === 'midi') return 720;
+  const m = /^(\d{1,2})(?: ?h ?| heures? | heures?| )?(\d{2})?$/.exec(s);
+  if (!m) return null;
+  const h = Number(m[1]), mi = m[2] ? Number(m[2]) : 0;
+  if (h > 24 || mi > 59 || (h === 24 && mi)) return null;
+  return (h % 24) * 60 + mi;
+}
+
+/**
+ * Une phrase sur les heures calmes ? { quoi: 'regler', debut, fin } | 'aucune' | 'etat' | 'sujet' | 'bizarre' | 'inconnu', ou null.
+ * « ne me dérange jamais après 21h », « pas de message avant 8h », « ne me dérange pas entre 22h et 7h »,
+ * « tu peux me déranger à toute heure », « c'est quoi mes heures calmes ? ». Rien n'est deviné : sans heures claires, Charly le dit.
+ */
+function tcDetecterCalme217(text) {
+  const brut = String(text || '').trim();
+  const norm = tcClasseNormaliser(brut);
+  if (!norm || norm.split(' ').length > 22) return null;
+  const n = ' ' + norm + ' ';
+  const H = TC_H217;
+  const calmes = / heures? (calmes?|de calme|de silence|tranquilles?) /.test(n);
+  const deranger = / (ne me derange|ne me derangez|me deranger|me derange|me deranges|ne pas me deranger|ne pas deranger|m embeter|me reveiller|me reveille) /.test(n);
+  const notifs = /^(stp |svp |charly )?(pas|plus|aucune?|jamais) (de |d )?(messages?|notifications?|notifs?|alertes?) /.test(norm + ' ')
+    || /^(stp |svp |charly )?(ne m envoie|ne m envoies|n envoie) (pas|plus|rien|aucun|aucune|jamais) /.test(norm + ' ');
+  const moi = / (previens moi|me previens|me previent|notifie moi|me notifie|alerte moi|m alerte|derange moi|me derange|me deranger|m envoie|m envoies|m ecris) /.test(n);
+  const entre = new RegExp(' (?:entre|de) ' + H + ' (?:et|a|jusqu a) ' + H + ' ').exec(n);
+  const apres = new RegExp(' (?:apres|a partir de|des|passe) ' + H + ' ').exec(n);
+  const avant = new RegExp(' avant ' + H + ' ').exec(n);
+  const heures = !!(entre || apres || avant);
+  // Un filtre par sujet (« préviens-moi seulement pour le médical ») : pas dans cette mission ; Charly dit qu'il ne règle que les heures.
+  if (moi && / (seulement|uniquement|que|juste) (pour|si|quand|en cas) /.test(n)
+    && / (medical|medicale|medicaux|medecin|medecins|sante|travail|boulot|urgence|urgences|urgent|urgents|important|importants|importantes|famille|pro|perso|professionnel|personnel|sujet|sujets) /.test(n)
+    && !/ (rdv|rendez vous|demain|aujourd hui|ce soir|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche) /.test(n)) return { quoi: 'sujet' };
+  if (!calmes && !deranger && !((notifs || moi) && heures)) return null;
+  const toujours = / (a toute heure|a toutes heures|a n importe quelle heure|n importe quand|quand tu veux|jour et nuit|24h sur 24|24 h sur 24|tout le temps) /.test(n);
+  if (toujours && !/ (ne me derange|ne pas me deranger|ne pas deranger|jamais) /.test(n) && !heures) return { quoi: 'aucune' };
+  if (calmes && !heures && / (enleve|supprime|retire|desactive|coupe|arrete|annule|plus d|pas d|aucune|sans) /.test(n)) return { quoi: 'aucune' };
+  if (heures) {
+    const actuel = tcHeuresCalmes217() || TC_CALMES_DEFAUT217;
+    let debut = actuel.debut, fin = actuel.fin;
+    if (entre) { debut = tcLireHeure217(entre[1]); fin = tcLireHeure217(entre[2]); }
+    else {
+      if (apres) debut = tcLireHeure217(apres[1]);
+      if (avant) fin = tcLireHeure217(avant[1]);
+    }
+    if (debut === null || fin === null || debut === fin) return { quoi: 'inconnu' };
+    // Plus de 16 heures d'affilée (« après 8h » : de 8h à 6h30) : presque toute la journée. Charly ne devine pas, il demande.
+    if (((fin - debut + 1440) % 1440) > 16 * 60) return { quoi: 'bizarre', debut: debut, fin: fin };
+    return { quoi: 'regler', debut: debut, fin: fin };
+  }
+  const question = /\?\s*$/.test(brut) || /^(quel|quels|quelle|quelles|c est quoi|ce sont quoi|est ce que|combien|comment|qu est ce que|quand|a quelle heure|tu peux me dire|dis moi)(\s|$)/.test(norm);
+  if (question && (calmes || / (quand|a quelle heure|quelles heures) /.test(n))) return { quoi: 'etat' };
+  if (calmes && / (remets|remet|active|reactive|rallume|mets|met) /.test(n)) return { quoi: 'regler', debut: TC_CALMES_DEFAUT217.debut, fin: TC_CALMES_DEFAUT217.fin };
+  return { quoi: 'inconnu' };
+}
+
+/** La réponse de Charly : ce qu'il a retenu, avec les heures exactes, puis comment revenir en arrière (règle d'or 5). */
+async function tcGererCalme217(text, d) {
+  tcPousserMessageUtilisateur(text);
+  const avant = tcHeuresCalmes217();
+  const dire = function (contenu, nature) {
+    charlyIA.history.push({ role: 'assistant', content: contenu, nature: nature || 'reponse', _calmes217: d.quoi });
+    renderCharlyChat();
+  };
+  const exemple = 'Dis-moi par exemple : « ne me dérange pas entre 22h et 7h ».';
+  const retour = avant ? '« heures calmes ' + tcCalmesTexte217(avant) + ' »' : '« tu peux me déranger à toute heure »';
+  const pendant = function (hc) { return 'Pendant ces heures, je ne t’envoie aucune notification. Elles arrivent à ' + tcHeure217(hc.fin) + '. Les rappels de tes rendez-vous sonnent quand même.'; };
+  if (d.quoi === 'etat') {
+    if (!avant) { dire('Tu n’as pas d’heures calmes : je peux te prévenir à toute heure. Pour en mettre, ' + exemple.charAt(0).toLowerCase() + exemple.slice(1)); return; }
+    dire('Tes heures calmes : ' + tcCalmesTexte217(avant) + ', à l’heure de ton téléphone. ' + pendant(avant) + ' Pour les changer, ' + exemple.charAt(0).toLowerCase() + exemple.slice(1));
+    return;
+  }
+  if (d.quoi === 'sujet') {
+    dire('Je sais régler seulement les heures où je ne te dérange pas. Je ne sais pas choisir selon le sujet du message. Je n’ai rien changé. Tes heures calmes : ' + tcCalmesTexte217(avant) + '. Pour les changer, ' + exemple.charAt(0).toLowerCase() + exemple.slice(1));
+    return;
+  }
+  if (d.quoi === 'bizarre') {
+    dire('Je n’ai pas compris. Ça ferait des heures calmes ' + tcCalmesTexte217({ debut: d.debut, fin: d.fin }) + ', presque toute la journée. Je n’ai rien changé. Dis-moi les deux heures, par exemple : « ne me dérange pas entre 22h et 7h ».');
+    return;
+  }
+  if (d.quoi === 'inconnu') {
+    dire('Je n’ai pas compris quelles heures tu veux. Je n’ai rien changé. ' + exemple + ' En ce moment, tes heures calmes : ' + tcCalmesTexte217(avant) + '.');
+    return;
+  }
+  if (d.quoi === 'aucune') {
+    if (!avant) { dire('Tu n’as déjà plus d’heures calmes : je peux te prévenir à toute heure. Pour en remettre, dis-moi « heures calmes de 21h30 à 6h30 ».'); return; }
+    tcDefinirCalmes217(null);
+    if (typeof renderSettings === 'function' && typeof currentPage !== 'undefined' && currentPage === 'settings') renderSettings();
+    dire('C’est fait : je peux te prévenir à toute heure. Tu n’as plus d’heures calmes. Pour revenir comme avant, dis-moi ' + retour + '.', 'action');
+    return;
+  }
+  const hc = { debut: d.debut, fin: d.fin };
+  if (avant && avant.debut === hc.debut && avant.fin === hc.fin) {
+    dire('Tes heures calmes sont déjà ' + tcCalmesTexte217(hc) + ', à l’heure de ton téléphone. Je n’ai rien changé. ' + pendant(hc));
+    return;
+  }
+  tcDefinirCalmes217(hc);
+  if (typeof renderSettings === 'function' && typeof currentPage !== 'undefined' && currentPage === 'settings') renderSettings();
+  dire('C’est fait : tes heures calmes vont maintenant ' + tcCalmesTexte217(hc) + ', à l’heure de ton téléphone. ' + pendant(hc) + ' Pour revenir comme avant, dis-moi ' + retour + '.', 'action');
+}
+
+/** Paramètres > Notifications > « Heures calmes » : les deux heures à choisir, « Enregistrer », ou « Me prévenir à toute heure ». */
+function tcOuvrirCalmes217() {
+  const actuel = tcHeuresCalmes217();
+  const hc = actuel || TC_CALMES_DEFAUT217;
+  const hhmm = function (m) { return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
+  const champ = 'display:block; width:100%; margin-top:4px; padding:10px; font-size:15px; border:1.5px solid var(--border); border-radius:10px; box-sizing:border-box; background:var(--bg); color:var(--text);';
+  const ov = document.createElement('div');
+  ov.className = 'msg-sheet-ov';
+  ov.id = 'tcCalmesFenetre217';
+  ov.style.zIndex = '10050';
+  ov.onclick = function (e) { if (e.target === ov) ov.remove(); };
+  ov.innerHTML = '<div class="msg-sheet">'
+    + '<div class="msg-sheet-h">🌙 Heures calmes</div>'
+    + '<div style="padding:4px 20px 12px; font-size:13px; color:var(--text-sec); line-height:1.5;">En ce moment : ' + (actuel ? tcCalmesTexte217(actuel) : 'aucune heure calme') + '. Pendant ces heures, Charly ne t’envoie aucune notification. Les rappels de tes rendez-vous sonnent quand même.</div>'
+    + '<div style="display:flex; gap:12px; padding:0 20px 14px;">'
+    + '<label style="flex:1; font-size:13px; color:var(--text);">De<input type="time" id="tcCalmesDebut217" value="' + hhmm(hc.debut) + '" style="' + champ + '"></label>'
+    + '<label style="flex:1; font-size:13px; color:var(--text);">À<input type="time" id="tcCalmesFin217" value="' + hhmm(hc.fin) + '" style="' + champ + '"></label>'
+    + '</div>'
+    + '<div style="padding:0 20px 8px;"><button onclick="tcEnregistrerCalmes217()" style="width:100%; padding:12px; border:none; border-radius:12px; font-size:14px; font-weight:600; cursor:pointer; background:var(--g-blue); color:#fff;">Enregistrer</button></div>'
+    + '<div style="padding:0 20px 20px;"><button onclick="tcSansCalmes217()" style="width:100%; padding:12px; border:1.5px solid var(--border); border-radius:12px; font-size:14px; font-weight:600; cursor:pointer; background:var(--bg); color:var(--text);">Me prévenir à toute heure</button></div>'
+    + '</div>';
+  document.body.appendChild(ov);
+}
+
+function tcEnregistrerCalmes217() {
+  const lire = function (id) { const el = document.getElementById(id); const m = /^(\d{2}):(\d{2})/.exec(el ? el.value : ''); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+  const debut = lire('tcCalmesDebut217'), fin = lire('tcCalmesFin217');
+  if (debut === null || fin === null || debut === fin) { showToast('⚠️ Choisis deux heures différentes'); return; }
+  tcDefinirCalmes217({ debut: debut, fin: fin });
+  const ov = document.getElementById('tcCalmesFenetre217');
+  if (ov) ov.remove();
+  showToast('🌙 Heures calmes : ' + tcCalmesTexte217());
+  if (typeof renderSettings === 'function') renderSettings();
+}
+
+function tcSansCalmes217() {
+  tcDefinirCalmes217(null);
+  const ov = document.getElementById('tcCalmesFenetre217');
+  if (ov) ov.remove();
+  showToast('🔔 Plus d’heures calmes : Charly peut te prévenir à toute heure');
+  if (typeof renderSettings === 'function') renderSettings();
+}
+
 /** Le compte rendu de Charly signalé hors de la page : notification de l'appareil (Android) ou du navigateur, si elles sont permises. */
 async function tcNotifierCompteRendu(texte) {
   try {
     if (typeof currentPage !== 'undefined' && currentPage === 'assistant' && document.visibilityState === 'visible') return;
+    // Mission 217 : pendant les heures calmes, la notification est gardée et part à leur fin (le compte rendu reste dans la conversation).
+    if (typeof tcRetenirSiCalme217 === 'function' && tcRetenirSiCalme217(texte)) return;
     const corps = String(texte || '').replace(/^• /g, '').slice(0, 180);
     if (!corps) return;
     if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform() && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications) {

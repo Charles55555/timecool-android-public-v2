@@ -5230,3 +5230,22 @@ d'avant ; l'API est le filet. Suite verif-sync-deux-appareils199 (18) ; verif-sy
 - Gardé : « Les conditions tarifaires applicables sont précisées directement dans l’application. » et le paragraphe sur
   l’interruption de l’abonnement. Aucun prix écrit. Les conditions n’existent qu’en français dans l’appli.
 - Vérifié : verif-cgu216.
+
+## 26/12/2026 — Mission 217 : « Dis-le à Charly », les heures calmes (Codeur V2)
+
+- Charles, 26/12 : l’utilisateur dit à Charly quand il ne veut pas être dérangé, et Charly s’y tient. Défaut pour tous, comptes
+  existants compris : de 21h30 à 6h30, heure du téléphone. Réglage tc_heures_calmes (« 21:30-06:30 » ou « aucune »), recopié au
+  compte comme les autres réglages (table elements, type reglage).
+- Charly (sans le modèle) : « ne me dérange jamais après 21h », « pas de message avant 8h », « ne me dérange pas entre 22h et 7h »,
+  « tu peux me déranger à toute heure », « c’est quoi mes heures calmes ? ». Il dit les heures exactes puis comment revenir
+  (« heures calmes de 21h30 à 6h30 »). Sans heures claires, ou plus de 16 heures d’affilée : il le dit, rien ne change.
+  Un filtre par sujet (« préviens-moi seulement pour le médical ») : il dit qu’il ne règle que les heures.
+- Paramètres > Notifications, sous les sonneries : « Heures calmes : de 21h30 à 6h30 », « Modifier › » ouvre deux heures,
+  « Enregistrer » et « Me prévenir à toute heure ».
+- Pendant les heures calmes, la notification du compte rendu de Charly est gardée sur l’appareil et part à la fin ; le compte
+  rendu reste dans la conversation. Les rappels de rendez-vous (Android et e-mail) et les alertes de sécurité (mission 213)
+  ne changent pas : ils partent toujours.
+- API : l’e-mail de bienvenue d’une inscription faite pendant les heures calmes attend leur fin (table bienvenues_en_attente,
+  créée par l’API, servie par GET /taches/rappels chaque minute). Le serveur compte à l’heure de Paris.
+- verif-calmes217 (38 vérifications, rouge sur l’ancien code) : Chrome (phrases, Paramètres, notifications à 23h, 6h31, 10h)
+  et les fonctions de l’API jouées par PHP.
