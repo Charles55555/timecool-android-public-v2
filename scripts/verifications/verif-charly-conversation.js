@@ -27,7 +27,7 @@ if (!exe) {
 } else {
   const js = `<script>window.addEventListener('load', function () { setTimeout(function () {
     document.querySelectorAll('#onboardingScreen,[id^=ob],#permissionsScreen,#welcomeSplash').forEach(function (e) { e.style.display = 'none'; });
-    userAccount = { firstname: 'Charles', lastname: 'Haddad', reference: 'REFTEST' };
+    userAccount = { firstname: 'Charles', lastname: 'Essai', reference: 'REFTEST' };
     window.__modele = []; window.__reponse = 'Oui. TimeCool garde ton agenda sur ton téléphone, même sans internet.';
     tcCharlyPret = function () { return true; };
     callAI = async function (msgs) { window.__modele.push(msgs); return window.__reponse; };
@@ -36,7 +36,7 @@ if (!exe) {
     var histoPage = [{ role: 'user', content: 'Dentiste demain' }, { role: 'assistant', content: 'Je te propose :\\n[AGENDA]{"title":"Dentiste","date":"2026-11-16","time":"00:00","duration":30}[/AGENDA]', tempId: 'p0' }];
     try { localStorage.setItem('timecool_charly_historique', JSON.stringify(histoPage)); localStorage.removeItem('timecool_charly_aide'); } catch (e) {}
     charlyIA.history = histoPage.slice(); charlyIA._historiqueCharge = true;
-    contactsList = [{ id: 'w1', name: 'William Ayache', phone: '0611223344' }];
+    contactsList = [{ id: 'w1', name: 'William Tessier', phone: '0611223344' }];
     messages[mode] = [{ id: 'c1', with: 'Paul Martin', avatar: 'PM', color: '#123', icon: '', unread: 0, archived: false, thread: [{ from: 'them', text: 'Salut', time: '10:00' }] }];
     var res = {};
     var body = function () { return document.getElementById('convBody'); };

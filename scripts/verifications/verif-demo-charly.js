@@ -242,7 +242,7 @@ function monde(jour) {
       window.fetch = function (u) { window.__reseau.push(String(u)); return Promise.reject(new Error('hors ligne (banc)')); };
       // Mission 108 : les étapes de la bulle passent vite dans la suite (la durée réelle est contrôlée par verif-bulle-attente).
       if (typeof TC_ATTENTE_DUREES !== 'undefined') { TC_ATTENTE_DUREES.demo = 150; TC_ATTENTE_DUREES.vrai = 150; TC_ATTENTE_DUREES.feuilles = 150; }
-      userAccount = { firstname: 'Charles', lastname: 'Haddad', reference: 'REFTEST' };
+      userAccount = { firstname: 'Charles', lastname: 'Essai', reference: 'REFTEST' };
       tcCharlyPret = function () { return true; };
       charlyIA.history = []; charlyIA._historiqueCharge = true;
       hideAuthFlow();

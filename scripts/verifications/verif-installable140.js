@@ -91,7 +91,7 @@ const portLibre = () => new Promise((ok2) => { const s = net.createServer(); s.l
     R.avecEvenement = await js(
       "window.__prompts = 0; const ev = new Event('beforeinstallprompt', { cancelable: true }); ev.prompt = function () { window.__prompts++; return Promise.resolve(); }; ev.userChoice = Promise.resolve({ outcome: 'dismissed' });"
       + " window.dispatchEvent(ev); document.querySelectorAll('#onboardingScreen,[id^=ob],#permissionsScreen,#welcomeSplash').forEach(function (e) { e.style.display = 'none'; }); localStorage.setItem('tc_permissions_shown', '1');"
-      + " userAccount = { firstname: 'Charles', lastname: 'Haddad', reference: 'REFTEST' }; hideAuthFlow(); await new Promise(function (r) { setTimeout(r, 900); }); toggleMenu(); await new Promise(function (r) { setTimeout(r, 500); });"
+      + " userAccount = { firstname: 'Charles', lastname: 'Essai', reference: 'REFTEST' }; hideAuthFlow(); await new Promise(function (r) { setTimeout(r, 900); }); toggleMenu(); await new Promise(function (r) { setTimeout(r, 500); });"
       + " const z = document.getElementById('tcInstaller140'), m = document.getElementById('menuItems'), b = z.getBoundingClientRect(), menu = document.getElementById('sideMenu').getBoundingClientRect();"
       + " return { retenu: ev.defaultPrevented, visible: z.style.display !== 'none' && b.height > 0, texte: z.innerText.trim(), enHaut: z.nextElementSibling === m, dansMenu: b.left >= menu.left - 1 && b.right <= menu.right + 1, police: parseFloat(getComputedStyle(z.firstElementChild).fontSize) };");
     await js("const z = document.getElementById('tcInstaller140'); z.scrollIntoView({ block: 'end' }); return 1;");

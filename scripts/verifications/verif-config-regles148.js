@@ -46,7 +46,7 @@ async function parcours() {
     document.querySelectorAll('#onboardingScreen,[id^=ob],#permissionsScreen,#welcomeSplash').forEach((e) => { e.style.display = 'none'; });
     localStorage.setItem('tc_permissions_shown', '1');
     let appels = 0; window.fetch = function () { appels++; return Promise.reject(new Error('hors ligne')); };
-    userAccount = { firstname: 'Charles', lastname: 'Haddad', reference: 'REFTEST' };
+    userAccount = { firstname: 'Charles', lastname: 'Essai', reference: 'REFTEST' };
     hideAuthFlow();
     const corps = () => document.getElementById('configProCorps');
     const texte = () => corps().innerText;

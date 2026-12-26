@@ -47,7 +47,7 @@ const ctx = {
   getContactColor: () => '#000',
   tcConversations: () => [
     conv('AAA', 'AdminCharly', '2026-09-07T14:00:00+02:00', 'ancien'),
-    conv('BBB', 'Enzo Haddad', '2026-09-23T22:48:00+02:00', 'recent'),
+    conv('BBB', 'Enzo Essai', '2026-09-23T22:48:00+02:00', 'recent'),
     conv('CCC', 'Zoe Sansdate', '', 'sans date')
   ]
 };
@@ -59,7 +59,7 @@ titre('L ordre obtenu');
   const liste = ctx.tcConversationsAffichables();
   const noms = liste.map((c) => c.with);
   console.log('  ' + noms.join(' > '));
-  verifie('le plus recent arrive en tete', noms[0] === 'Enzo Haddad', noms[0]);
+  verifie('le plus recent arrive en tete', noms[0] === 'Enzo Essai', noms[0]);
   verifie('puis le plus ancien des dates',
     noms.indexOf('AdminCharly') < noms.indexOf('Zoe Sansdate'),
     'une conversation sans date ne doit pas doubler une vraie');

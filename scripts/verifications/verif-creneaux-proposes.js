@@ -223,7 +223,7 @@ titre('Un declencheur est un mot, pas un morceau de mot');
   const dans = ctxM.tcContientMot;
 
   verifie('« app » ne se cache plus dans « s’appelle »',
-    dans("il s’appelle william ayache", 'app') === false,
+    dans("il s’appelle william tessier", 'app') === false,
     'Charly repondait sur le Play Store a une demande de rendez-vous');
   verifie('mais « l’app » declenche toujours',
     dans("je n’arrive pas a ouvrir l’app", 'app') === true,
@@ -257,7 +257,7 @@ titre('Un declencheur est un mot, pas un morceau de mot');
 
   const phrases = [
     "tu peux me mettre un rendez-vous cet après-midi à 15h chez mon avocat, "
-      + "il s’appelle william ayache, il est dans mes contacts et ça se passe "
+      + "il s’appelle william tessier, il est dans mes contacts et ça se passe "
       + "au 36 avenue des champs-élysées à paris",
     "ajoute un déjeuner avec ma mère samedi midi",
     "décale mon rendez-vous de jeudi à 16h",
@@ -290,7 +290,7 @@ titre('Chercher un professionnel, ou poser un rendez-vous');
 
   // La phrase exacte qui partait chercher des avocats sur Google.
   const vraie = "Tu peux me mettre un rendez-vous pour aujourd'hui à 14h, j'ai rendez-vous "
-    + "chez mon avocat, il s'appelle William Ayache et il se trouve au 36 avenue des Champs-Élysées à Paris";
+    + "chez mon avocat, il s'appelle William Tessier et il se trouve au 36 avenue des Champs-Élysées à Paris";
   verifie('« il se trouve au 36 avenue » ne cherche plus un avocat',
     d(vraie) === null,
     'le verbe « trouve » seul suffisait, et la recherche est facturée');
@@ -300,7 +300,7 @@ titre('Chercher un professionnel, ou poser un rendez-vous');
   verifie('ni « mets-moi un RDV chez le dentiste »',
     d('mets-moi un rdv chez le dentiste jeudi') === null);
   verifie('ni une personne déjà nommée',
-    d('je cherche un avocat, il s’appelle William Ayache') === null,
+    d('je cherche un avocat, il s’appelle William Tessier') === null,
     'elle est connue : il n y a rien a chercher');
 
   verifie('mais « je cherche un avocat à Paris » cherche bien',

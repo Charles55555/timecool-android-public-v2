@@ -13,8 +13,9 @@ const page = fs.readFileSync(process.argv[2] || path.join(__dirname, '../../app/
 let ko = 0, ok = 0;
 const verifie = (l, c, d) => { if (c) ok++; else ko++; console.log('  ' + (c ? 'OK ' : 'KO ') + l + (!c && d !== undefined ? ' : ' + String(d).slice(0, 700) : '')); };
 // Le dentiste de la sonde 136 (même configuration), dessiné par la page d'avant la mission 136 (b5370cf).
-const EMPREINTES = { etape2: '8dd55ae79533d431', etape3: 'be820d1237b2169a', etape4: '223210c6ecd6de22', etape5: '58c0eb983958d3aa', etape6: '43fe0864b1e29472',
-  etape7: 'abb812e8f07dba34', editeurNeuf: '6a1ea468b9b27f6b', editeurQuestion: '404bc4c341d58421', remplir: '87a7c241d7821b3a', propose: 'ca2dfc56d793b727', rempli: 'd11812536b3e33e5' };
+// Mission 219 : dentiste et avocat recalculés, le seul changement étant le nom d'essai (vérifié caractère par caractère).
+const EMPREINTES = { etape2: '8dd55ae79533d431', etape3: 'be820d1237b2169a', etape4: '223210c6ecd6de22', etape5: '58c0eb983958d3aa', etape6: '36a580b37064ef7f',
+  etape7: '45c801d6eef5aa4a', editeurNeuf: '6a1ea468b9b27f6b', editeurQuestion: '404bc4c341d58421', remplir: '5676b96f925316fa', propose: 'bdf6e962994cb93e', rempli: 'c05812ca9d15d1de' };
 console.log('-- Dans la page (Chrome), 390 px --');
 const candidats = [process.env.TC_CHROME, 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe', 'C:/Program Files/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome', '/usr/bin/chromium'].filter(Boolean);
 const exe = candidats.find((x) => { try { return fs.existsSync(x); } catch (e) { return false; } });
@@ -26,7 +27,7 @@ const js = `<script>window.addEventListener('load', function () { setTimeout(asy
     document.querySelectorAll('#onboardingScreen,[id^=ob],#permissionsScreen,#welcomeSplash').forEach(function (e) { e.style.display = 'none'; });
     localStorage.setItem('tc_permissions_shown', '1');
     var appels = 0; window.fetch = function () { appels++; return Promise.reject(new Error('hors ligne')); };
-    userAccount = { firstname: 'Charles', lastname: 'Haddad', reference: 'REFTEST' };
+    userAccount = { firstname: 'Charles', lastname: 'Essai', reference: 'REFTEST' };
     hideAuthFlow();
     var texte = function () { return document.getElementById('configProCorps').innerText; };
     var garde = function () { return JSON.parse(localStorage.getItem('tc_config_pro') || 'null') || {}; };
@@ -41,7 +42,7 @@ const js = `<script>window.addEventListener('load', function () { setTimeout(asy
     e.familles.push({ id: 'pfixe', nom: 'Pédodontie', propre: true, gardee: true, duree: 20, sous: [{ id: 'sfixe', nom: 'Scellement de sillons', propre: true, gardee: true, duree: 25 }] });
     e.familles[0].sous[0].question = { texte: 'Quel est l’âge du patient ?', reponses: [{ texte: '13 ans ou moins', passe: false }, { texte: 'Plus de 13 ans', passe: true }] };
     e.jours[6] = { actif: true, matin: ['09:00', '12:10'], apres: ['14:00', '13:00'] };
-    e.fiche = { nom: 'Dr Charles Haddad', metier: 'Chirurgien-dentiste', adresse: '12 rue de la Paix, 75002 Paris', acces: 'Cabinet au rez-de-chaussée.', presentation: 'Bonjour.', consignes: 'Arrivez 5 minutes avant.', tarifs: 'Conventionné.', paiement: 'Carte bancaire', horaires: '', langues: 'Français', apporter: 'Votre carte Vitale.' };
+    e.fiche = { nom: 'Dr Charles Essai', metier: 'Chirurgien-dentiste', adresse: '12 rue de la Paix, 75002 Paris', acces: 'Cabinet au rez-de-chaussée.', presentation: 'Bonjour.', consignes: 'Arrivez 5 minutes avant.', tarifs: 'Conventionné.', paiement: 'Carte bancaire', horaires: '', langues: 'Français', apporter: 'Votre carte Vitale.' };
     localStorage.setItem('tc_config_pro', JSON.stringify(e));
     tcOuvrirConfigPro121(); await attendre(50);
     // Mission 139 : l'empreinte se lit sans le bouton « Voir tous les métiers » (le reste ne bouge pas).

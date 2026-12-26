@@ -277,7 +277,7 @@ const corpus = [
   ['je voudrais un rdv chez mon dentiste demain', 'ia'],
   ['mets-moi un rdv chez mon avocat demain 10h', 'ia'],
   ['Mardi 15h dr Martin', 'ia'],
-  ['demain 14h30 avec William Ayache', 'ia'],
+  ['demain 14h30 avec William Tessier', 'ia'],
   ['Dermatologue', 'ia'],
   ['Mercredi 15h', 'ia'],
   ['rdv chez mon kiné lundi 10h', 'ia'],

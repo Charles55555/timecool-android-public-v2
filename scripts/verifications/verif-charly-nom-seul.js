@@ -39,13 +39,13 @@ titre('Une carte à 0h sans heure demandée');
 const ctx = {};
 vm.createContext(ctx);
 try { vm.runInContext([fonction('tcSansAccents'), fonction('tcHeureDansTexte'), fonction('tcCarteMinuitSansHeure')].join('\n'), ctx); } catch (e) { verifie('les fonctions se chargent', false, e.message); }
-const bloc = (h) => 'Voici.\n[AGENDA]\n2026-11-16 | ' + h + ' | William Ayache\n[/AGENDA]';
+const bloc = (h) => 'Voici.\n[AGENDA]\n2026-11-16 | ' + h + ' | William Tessier\n[/AGENDA]';
 const m0 = (r, t) => { try { return vm.runInContext('tcCarteMinuitSansHeure', ctx)(r, t); } catch (e) { return 'erreur ' + e.message; } };
-verifie('« William ayache » et une carte à 00:00 : question', m0(bloc('00:00-01:00'), 'William ayache') === true);
+verifie('« William tessier » et une carte à 00:00 : question', m0(bloc('00:00-01:00'), 'William tessier') === true);
 verifie('« 0h », « minuit », « 00h30 » dans la phrase : la carte reste', m0(bloc('00:00-01:00'), 'fête à 0h') === false && m0(bloc('00:00-01:00'), 'fête à minuit') === false && m0(bloc('00:00-01:00'), 'fête à 00h') === false);
 verifie('une journée entière (00:00-23:59) : la carte reste', m0(bloc('00:00-23:59'), 'Vacances lundi') === false);
 verifie('« toute la journée » ou « journée entière » dans la phrase : la carte reste', m0(bloc('00:00-23:00'), 'salon demain toute la journée') === false && m0(bloc('00:00-23:00'), 'salon demain, journée entière') === false);
-verifie('une carte à 14h : la carte reste', m0(bloc('14:00-15:00'), 'William ayache') === false);
+verifie('une carte à 14h : la carte reste', m0(bloc('14:00-15:00'), 'William tessier') === false);
 verifie('sans carte : rien', m0('Bonjour', 'William') === false);
 
 titre('Dans la vraie page (Chrome), carnet de 3 316 contacts dont 25 William');
@@ -55,17 +55,17 @@ if (!exe) {
   console.log('  (non joué : pas de Chrome sur ce poste ; à rejouer avec TC_CHROME sur un poste qui en a un)');
 } else {
   const ESSAIS = [
-    ['bouton', 'William'], ['', 'William'], ['', 'william ayache'], ['', 'Hélène'], ['', 'helene'], ['', 'Sport'], ['', 'Super'], ['', 'Golf'], ['', 'Will'],
+    ['bouton', 'William'], ['', 'William'], ['', 'william tessier'], ['', 'Hélène'], ['', 'helene'], ['', 'Sport'], ['', 'Super'], ['', 'Golf'], ['', 'Will'],
     ['', 'Paul demain'], ['', 'annule'], ['', 'rappel'], ['', 'Bureau'], ['', 'Retrouve William'], ['bouton', 'Gaston'], ['question', 'William'], ['', 'Dentiste demain à 15h']
   ];
   const js = `<script>window.addEventListener('load', function () { setTimeout(function () {
     document.querySelectorAll('#onboardingScreen,[id^=ob],#permissionsScreen,#welcomeSplash').forEach(function (e) { e.style.display = 'none'; });
-    userAccount = { firstname: 'Charles', lastname: 'Haddad', reference: 'REFTEST' };
+    userAccount = { firstname: 'Charles', lastname: 'Essai', reference: 'REFTEST' };
     var prenoms = ['Paul', 'Marie', 'Hugo', 'Sophie', 'Léa', 'Jean', 'Hélène', 'Marc', 'Inès', 'Zoé', 'Lucas', 'Emma'];
     var noms = ['Martin', 'Bernard', 'Dubois', 'Thomas', 'Robert', 'Richard', 'Petit', 'Durand', 'Leroy', 'Moreau'];
     contactsList = [];
     for (var i = 0; i < 3290; i++) contactsList.push({ id: 'k' + i, name: prenoms[i % 12] + ' ' + noms[(i * 7) % 10] + ' ' + i, phone: '06' + String(10000000 + i) });
-    for (var j = 0; j < 25; j++) contactsList.push({ id: 'w' + j, name: 'William ' + (j === 0 ? 'Ayache' : noms[j % 10] + j), phone: '07' + String(10000000 + j) });
+    for (var j = 0; j < 25; j++) contactsList.push({ id: 'w' + j, name: 'William ' + (j === 0 ? 'Tessier' : noms[j % 10] + j), phone: '07' + String(10000000 + j) });
     contactsList.push({ id: 'cs', name: 'Sport Club Lilas', phone: '0100000000' }, { id: 'an', name: 'Annie Annule' }, { id: 'ra', name: 'Rappel Auto' }, { id: 'bu', name: 'Bureau Vallée' }, { id: 'go', name: 'Golf Club' });
     events.push({ id: 'g_golf', title: 'Golf', date: '2026-11-21', start: '10:00', end: '12:00' });
     events.push({ id: 'charly_ai_sport', mode: 'user', title: 'Sport', date: '2026-11-20', start: '18:00', end: '19:00' });
@@ -123,7 +123,7 @@ if (!exe) {
   const e = (q, c) => (res && res.essais.find((x) => x.q === q && x.c === (c || ''))) || {};
   verifie('après le bouton, « William » : 10 fiches, « Voir les 25 », sans le modèle', e('William', 'bouton').fiches === 10 && e('William', 'bouton').voir === 25 && e('William', 'bouton').modele === 0, JSON.stringify(e('William', 'bouton')));
   verifie('« William » tout seul : les mêmes fiches, sans le modèle', e('William').fiches === 10 && e('William').voir === 25 && e('William').modele === 0 && e('William').texte === 'Tu as 25 contacts à ce nom. Voici les 10 premiers :', JSON.stringify(e('William')));
-  verifie('« william ayache » : sa fiche, sans le modèle', e('william ayache').fiches === 1 && e('william ayache').modele === 0, JSON.stringify(e('william ayache')));
+  verifie('« william tessier » : sa fiche, sans le modèle', e('william tessier').fiches === 1 && e('william tessier').modele === 0, JSON.stringify(e('william tessier')));
   verifie('« helene » sans accent et « Hélène » : les mêmes fiches', e('helene').voir > 10 && e('helene').voir === e('Hélène').voir, JSON.stringify([e('helene'), e('Hélène')]));
   verifie('« Sport », titre d un rendez-vous : pas de fiches', e('Sport').fiches === 0, JSON.stringify(e('Sport')));
   verifie('« annule », « rappel », « Bureau » (mots courants, même portés par un contact) : pas de fiches', e('annule').fiches === 0 && e('rappel').fiches === 0 && e('Bureau').fiches === 0, JSON.stringify([e('annule'), e('rappel'), e('Bureau')]));

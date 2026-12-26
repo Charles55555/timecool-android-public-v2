@@ -64,7 +64,7 @@ const piege = mk({ firstname: '<img src=x onerror=1>', lastname: 'A"B', email: '
 verifie('le contenu saisi est echappe (nom, email, allergies)', !/<img src|<script|<b>x/.test(piege) && /&lt;img/.test(piege));
 
 titre('3. Un profil vide (ce qu\'on a a l\'inscription)');
-const vide = mk({ firstname: 'Charles', lastname: 'Haddad', email: 'c@exemple.fr', phone: '6 12 34 56 78', phoneCountry: '+33', zip: '75008', city: 'Paris' });
+const vide = mk({ firstname: 'Charles', lastname: 'Essai', email: 'c@exemple.fr', phone: '6 12 34 56 78', phoneCountry: '+33', zip: '75008', city: 'Paris' });
 const V = vide.h;
 verifie('les cartes sans aucune valeur : une seule ligne « Rien pour l\'instant » + « Compléter »', (V.match(/Rien pour l’instant<a onclick="tcModifierRubrique\('[a-z]+'\)">Compléter<\/a>/g) || []).length === 6, String((V.match(/Rien pour l’instant/g) || []).length));
 verifie('et ces cartes n affichent aucun champ « — » repete', !/profilCarte_sante[^]*?profil-champ"[^]*?profilCarte_/.test(V.slice(V.indexOf('profilCarte_sante'), V.indexOf('profilCarte_legale'))));

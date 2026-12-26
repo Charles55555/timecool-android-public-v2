@@ -27,7 +27,7 @@ const js = `<script>window.addEventListener('load', function () { setTimeout(asy
     document.querySelectorAll('#onboardingScreen,[id^=ob],#permissionsScreen,#welcomeSplash').forEach(function (e) { e.style.display = 'none'; });
     localStorage.setItem('tc_permissions_shown', '1');
     var appels = 0; window.fetch = function () { appels++; return Promise.reject(new Error('hors ligne')); };
-    userAccount = { firstname: 'Charles', lastname: 'Haddad', reference: 'REFTEST' };
+    userAccount = { firstname: 'Charles', lastname: 'Essai', reference: 'REFTEST' };
     hideAuthFlow();
     var texte = function () { return document.getElementById('configProCorps').innerText; };
     var garde = function () { return JSON.parse(localStorage.getItem('tc_config_pro') || 'null') || {}; };
@@ -153,7 +153,7 @@ else {
   verifie('les deux rendez-vous enregistrés : le premier contact à 30 €, le cabinet de 150 à 200 €, la case décochée puis recochée', JSON.stringify(S.rdv) === JSON.stringify({ contact: { prix: { type: 'fixe', min: 30 } }, cabinet: { prix: { type: 'fourchette', min: 150, max: 200 } }, nouveauContactSeul: true }) && S.caseDecochee === false, JSON.stringify([S.rdv, S.caseDecochee]));
   verifie('étape 4 : comme avant (« Quels jours travaillez-vous ? », privés)', /Quels jours travaillez-vous \?/.test(S.e4) && /restent privés/.test(S.e4) && !/coiffeur/i.test(S.e4), S.e4.slice(0, 200));
   verifie('étape 5 : une seule durée, « le premier contact par téléphone comme le rendez-vous au cabinet »', /le premier contact par téléphone comme le rendez-vous au cabinet/.test(S.e5) && sansMots(S.e5), S.e5.slice(0, 300));
-  verifie('étape 6 : « Maître Charles Haddad » ; barreau, honoraires, aide juridictionnelle (Oui / Non), ses domaines ; ni carte Vitale, ni tiers payant, ni « à apporter »', S.nom === 'Maître Charles Haddad' && S.champs === 'nom metier barreau adresse acces presentation honoraires paiement horaires langues'
+  verifie('étape 6 : « Maître Charles Essai » ; barreau, honoraires, aide juridictionnelle (Oui / Non), ses domaines ; ni carte Vitale, ni tiers payant, ni « à apporter »', S.nom === 'Maître Charles Essai' && S.champs === 'nom metier barreau adresse acces presentation honoraires paiement horaires langues'
     && /À quel barreau êtes-vous inscrit \?/.test(S.e6) && /Vos honoraires/.test(S.e6) && /Acceptez-vous l’aide juridictionnelle \?\s*Oui\s*Non/.test(S.e6) && /Vos domaines[\s\S]*Divorce et garde d’enfants[\s\S]*Droit du travail et licenciement[\s\S]*Changer mes domaines/.test(S.e6) && !/Vitale|tiers payant|Conventionn|apporter/i.test(S.e6) && /verront vos clients/.test(S.e6), S.champs + ' ' + S.nom);
   verifie('l’aide juridictionnelle : « Oui » (enregistré, le bouton allumé), puis « Non », puis plus de réponse', S.oui[0] === 'oui' && S.oui[1] === 'Oui' && S.non === 'non' && S.aucune === '', JSON.stringify([S.oui, S.non, S.aucune]));
   verifie('« Remplis à ma place » : la consigne parle d’un avocat et de ses domaines ; le cadre dit qu’il coche les domaines', S.consigne && /il les coche aussi/.test(S.cadre), S.consigne);
@@ -162,7 +162,7 @@ else {
   verifie('le récapitulatif : ses domaines et missions (sans durée), ses deux rendez-vous, la fiche', /Vos domaines et vos missions/.test(S.recap) && /Divorce et garde d’enfants\s*• Donner une consultation juridique/.test(S.recap) && !/Donner une consultation juridique · /.test(S.recap)
     && /📞 Premier contact par téléphone · 30 min · 30 €/.test(S.recap) && /🏛️ Rendez-vous au cabinet · 30 min · de 150 € à 200 €/.test(S.recap) && /🔒 Un nouveau client ne prend seul que le premier contact\./.test(S.recap)
     && /Aide juridictionnelle : Oui/.test(S.recap) && /Barreau : Barreau de Paris/.test(S.recap) && /Domaines : Divorce et garde d’enfants, Droit du travail et licenciement, Droit de la famille/.test(S.recap) && sansMots(S.recap), S.recap.slice(0, 1200));
-  verifie('changer de métier : « Maître » pour l’avocat, « Dr » pour le dentiste ; 30 minutes pour l’avocat', S.maitre === 'Maître Charles Haddad' && S.versDentiste[0] === 'Dr Charles Haddad' && S.versAvocat[0] === 'Maître Charles Haddad' && S.versAvocat[1] === 30 && S.versAvocat[2] === 'Avocat', JSON.stringify([S.maitre, S.versDentiste, S.versAvocat]));
+  verifie('changer de métier : « Maître » pour l’avocat, « Dr » pour le dentiste ; 30 minutes pour l’avocat', S.maitre === 'Maître Charles Essai' && S.versDentiste[0] === 'Dr Charles Essai' && S.versAvocat[0] === 'Maître Charles Essai' && S.versAvocat[1] === 30 && S.versAvocat[2] === 'Avocat', JSON.stringify([S.maitre, S.versDentiste, S.versAvocat]));
   verifie('la page ne déborde pas sur le côté (390 px), à chaque étape', S.debords.every((x) => x <= 0), JSON.stringify(S.debords));
   verifie('aucun appel réseau', S.appels === 0, S.appels);
   const diff = Object.keys(EMPREINTES).filter((k) => h((S.coiffeur || {})[k]) !== EMPREINTES[k]);

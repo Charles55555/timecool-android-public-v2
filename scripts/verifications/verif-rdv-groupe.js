@@ -151,7 +151,7 @@ titre('3. Charly reconnait la phrase (execute dans la vraie page)');
 const ctx = {}; vm.createContext(ctx);
 ['tcSansAccents', 'tcMotsDuTexte', 'tcComptesCitesDansTexte', 'tcDetecterRdvGroupe'].forEach((n) => { const s = fonction(page, n); if (s) vm.runInContext(s, ctx); else { ko++; console.log('  KO  ' + n + ' introuvable'); } });
 vm.runInContext(`var contactsList = [
-  { id: 'c1', name: 'William Ayache', referenceCompte: 'REFW' },
+  { id: 'c1', name: 'William Tessier', referenceCompte: 'REFW' },
   { id: 'c2', name: 'Stéphane Levy', referenceCompte: 'REFS' },
   { id: 'c3', name: 'Marie Dupont' },
   { id: 'c4', name: 'Marc Bloque', referenceCompte: 'REFM', blocked: true },
@@ -159,20 +159,20 @@ vm.runInContext(`var contactsList = [
   { id: 'c6', name: 'Paul Durand', referenceCompte: 'REFP2' }
 ];`, ctx);
 const det = (t) => vm.runInContext('(function () { const r = tcDetecterRdvGroupe(' + JSON.stringify(t) + '); return r ? { refs: r.contacts.map(c => c.referenceCompte), duree: r.duree } : null; })()', ctx);
-let r1 = det('William ayache et Stéphane levy et moi si tu peux trouver le créneau commun libre dans nos 3 agendas pour prendre un rendez vous a nous 3');
+let r1 = det('William tessier et Stéphane levy et moi si tu peux trouver le créneau commun libre dans nos 3 agendas pour prendre un rendez vous a nous 3');
 verifie('la phrase de la capture : 2 contacts reconnus, 1 heure', r1 && r1.refs.join() === 'REFW,REFS' && r1.duree === 1, JSON.stringify(r1));
 let r2 = det('Prends-nous un rdv avec William et Stéphane pendant 2h');
 verifie('prenoms seuls (uniques) reconnus, duree 2 h', r2 && r2.refs.join() === 'REFW,REFS' && r2.duree === 2, JSON.stringify(r2));
-verifie('« deux heures » en lettres', (det('trouve un creneau pour une reunion de deux heures avec William Ayache et Stéphane Levy') || {}).duree === 2);
-verifie('« de 9h à 11h » n est PAS lu comme une durée de 9 heures', (det('rendez-vous de 9h à 11h avec William Ayache et Stéphane Levy') || {}).duree === 1);
-verifie('« de 2 heures » : durée 2', (det('rendez-vous de 2 heures avec William Ayache et Stéphane Levy') || {}).duree === 2);
-verifie('un seul contact avec compte : le message suit son chemin habituel', det('rendez-vous avec William Ayache') === null);
-verifie('un contact sans compte ne compte pas', det('rendez-vous avec William Ayache et Marie Dupont') === null);
-verifie('un contact bloque ne compte pas', det('rendez-vous avec William Ayache et Marc Bloque') === null);
+verifie('« deux heures » en lettres', (det('trouve un creneau pour une reunion de deux heures avec William Tessier et Stéphane Levy') || {}).duree === 2);
+verifie('« de 9h à 11h » n est PAS lu comme une durée de 9 heures', (det('rendez-vous de 9h à 11h avec William Tessier et Stéphane Levy') || {}).duree === 1);
+verifie('« de 2 heures » : durée 2', (det('rendez-vous de 2 heures avec William Tessier et Stéphane Levy') || {}).duree === 2);
+verifie('un seul contact avec compte : le message suit son chemin habituel', det('rendez-vous avec William Tessier') === null);
+verifie('un contact sans compte ne compte pas', det('rendez-vous avec William Tessier et Marie Dupont') === null);
+verifie('un contact bloque ne compte pas', det('rendez-vous avec William Tessier et Marc Bloque') === null);
 verifie('deux « Paul » : le prenom seul est ambigu, on ne devine pas', det('rendez-vous avec Paul et William') === null);
 verifie('mais leurs noms complets suffisent', (det('rendez-vous avec Paul Martin et Paul Durand') || {}).refs.join() === 'REFP1,REFP2');
-verifie('sans mot de rendez-vous : rien', det('William Ayache et Stéphane Levy') === null);
-verifie('prevenir ou annuler : jamais intercepte ici', det('préviens William Ayache et Stéphane Levy que j annule le rendez-vous') === null && det('je serai en retard au rendez-vous avec William Ayache et Stéphane Levy') === null);
+verifie('sans mot de rendez-vous : rien', det('William Tessier et Stéphane Levy') === null);
+verifie('prevenir ou annuler : jamais intercepte ici', det('préviens William Tessier et Stéphane Levy que j annule le rendez-vous') === null && det('je serai en retard au rendez-vous avec William Tessier et Stéphane Levy') === null);
 
 titre('4. Branchements dans la page');
 verifie('Charly intercepte avant le modele (apres « prevenir »)', page.indexOf('const _prevenance = tcDetecterPrevenance(text);') < page.indexOf('const _groupe = tcDetecterRdvGroupe(text);') && page.indexOf('const _groupe = tcDetecterRdvGroupe(text);') < page.indexOf('// === IMPRÉVU sans jour'));

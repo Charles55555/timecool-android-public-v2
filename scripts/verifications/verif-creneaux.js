@@ -73,13 +73,13 @@ function envoi(contact, canal, echoue) {
 }
 
 (async function () {
-  const complet = { id: '1', name: 'Julian Haddad', phone: '+33 6 07 78 65 12',
+  const complet = { id: '1', name: 'Julian Essai', phone: '+33 6 12 34 56 78',
                     email: 'julian@exemple.fr' };
 
   console.log('\n── Les trois canaux ──');
   const sms = await envoi(complet, 'sms');
   verifie('SMS : la messagerie s ouvre avec le lien',
-    (sms.ouvert || '').indexOf('sms:+33607786512?body=') === 0
+    (sms.ouvert || '').indexOf('sms:+33612345678?body=') === 0
     && decodeURIComponent(sms.ouvert).indexOf(LIEN) > 0);
 
   const mail = await envoi(complet, 'email');
@@ -89,15 +89,15 @@ function envoi(contact, canal, echoue) {
 
   const wa = await envoi(complet, 'whatsapp');
   verifie('WhatsApp : wa.me avec le numero sans espaces',
-    (wa.ouvert || '').indexOf('https://wa.me/33607786512?text=') === 0
+    (wa.ouvert || '').indexOf('https://wa.me/33612345678?text=') === 0
     && decodeURIComponent(wa.ouvert).indexOf(LIEN) > 0);
 
   // La plupart des contacts d'un carnet francais sont dans cette forme.
   // wa.me la rejette : il lui faut l'international.
   const national = await envoi(
-    { id: '1', name: 'Julian', phone: '06 07 78 65 12', email: 'j@x.fr' }, 'whatsapp');
+    { id: '1', name: 'Julian', phone: '06 12 34 56 78', email: 'j@x.fr' }, 'whatsapp');
   verifie('WhatsApp : un numero « 06… » est mis au format international',
-    (national.ouvert || '').indexOf('https://wa.me/33607786512?text=') === 0,
+    (national.ouvert || '').indexOf('https://wa.me/33612345678?text=') === 0,
     (national.ouvert || '').split('?')[0]);
 
   console.log('\n── Le meme texte partout ──');

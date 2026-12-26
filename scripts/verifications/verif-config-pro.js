@@ -28,7 +28,7 @@ const js = `<script>window.addEventListener('load', function () { setTimeout(asy
     document.querySelectorAll('#onboardingScreen,[id^=ob],#permissionsScreen,#welcomeSplash').forEach(function (e) { e.style.display = 'none'; });
     localStorage.setItem('tc_permissions_shown', '1');
     window.fetch = function () { return Promise.reject(new Error('hors ligne')); };
-    userAccount = { firstname: 'Charles', lastname: 'Haddad', reference: 'REFTEST' };
+    userAccount = { firstname: 'Charles', lastname: 'Essai', reference: 'REFTEST' };
     hideAuthFlow();
     var menu = function () { renderMenu(); return document.getElementById('sideMenu').innerText; };
     var texte = function () { return document.getElementById('configProCorps').innerText; };
@@ -157,7 +157,7 @@ for (const [taille, w] of [['téléphone', 390], ['PC', 1366]]) {
   verifie(n + 'étape 6 : la fiche, question par question, « Remplis à ma place » en haut', /Étape 7 sur 7/i.test(S.e6) && /Votre fiche professionnelle/.test(S.e6) && /Remplis à ma place/.test(S.e6) && /Quelle est l’adresse du cabinet \?/.test(S.e6) && /Que doit apporter le patient \?/.test(S.e6), S.e6.slice(0, 300));
   verifie(n + 'étape 6 : les horaires du cabinet vides au départ (jamais ceux de l’étape 4)', S.horairesFiche === '', S.horairesFiche);
   verifie(n + '« Remplis à ma place » puis « Valider ces réponses » : la fiche remplie, ce qui manque garde la réponse proposée', S.fiche && S.fiche.nom === 'Dr Paul Martin' && S.fiche.adresse === '12 rue de la Paix, 75002 Paris' && S.fiche.horaires === 'Lundi au vendredi, 8h à 19h' && /cabinet de chirurgie dentaire/.test(S.fiche.presentation) && /Charly Pro IA a lu votre fiche/.test(S.e6b) && /Rien n’est encore enregistré/.test(S.e6b) && /C’est enregistré : 5 réponses/.test(S.valide), JSON.stringify(S.fiche));
-  verifie(n + '« Remplis à ma place » : en attente, rien n’est enregistré avant « Valider ces réponses »', S.enAttente && S.enAttente.nom === 'Dr Charles Haddad' && S.enAttente.garde !== 'Dr Paul Martin', JSON.stringify(S.enAttente));
+  verifie(n + '« Remplis à ma place » : en attente, rien n’est enregistré avant « Valider ces réponses »', S.enAttente && S.enAttente.nom === 'Dr Charles Essai' && S.enAttente.garde !== 'Dr Paul Martin', JSON.stringify(S.enAttente));
   verifie(n + 'morceau C : la question s’écrit sous la sous-famille ; vide, « Écrivez la question. »', S.qEditeur === true && /Écrivez la question\./.test(S.qVide), JSON.stringify([S.qEditeur]));
   verifie(n + 'morceau C : la question, ses réponses et celle qui permet de prendre rendez-vous sont enregistrées et résumées', S.qGarde && S.qGarde.texte === 'Quel est l’âge du patient ?' && S.qGarde.reponses.length === 2 && S.qGarde.reponses[1].passe === true && S.qGarde.reponses[0].passe === false && /Quel est l’âge du patient \?/.test(S.qResume) && /Plus de 13 ans ✓/.test(S.qResume), JSON.stringify([S.qGarde, S.qResume]));
   verifie(n + '« 📷 Envoyer une capture » : l’image part au modèle (réduite, moins de 200 Ko), le résultat attend « Valider ces réponses »', S.capture && S.capture.attente && S.capture.image && S.capture.taille > 1000 && S.capture.taille < 200000 && S.capture.garde !== '99 avenue de la Capture, 75001 Paris', JSON.stringify(S.capture));

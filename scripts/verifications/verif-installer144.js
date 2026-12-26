@@ -109,7 +109,7 @@ const FAUX = "window.__prompts = 0; window.__choix = window.__choix || 'accepted
     await ouvrir({});
     R.plusTard = await js("document.getElementById('tcPlusTard144').click(); await new Promise(function (r) { setTimeout(r, 200); }); window.__evenement(); await new Promise(function (r) { setTimeout(r, 300); });"
       + " document.querySelectorAll('#onboardingScreen,[id^=ob],#permissionsScreen,#welcomeSplash').forEach(function (e) { e.style.display = 'none'; }); localStorage.setItem('tc_permissions_shown', '1');"
-      + " userAccount = { firstname: 'Charles', lastname: 'Haddad', reference: 'REFTEST' }; hideAuthFlow(); await new Promise(function (r) { setTimeout(r, 800); }); toggleMenu(); await new Promise(function (r) { setTimeout(r, 500); });"
+      + " userAccount = { firstname: 'Charles', lastname: 'Essai', reference: 'REFTEST' }; hideAuthFlow(); await new Promise(function (r) { setTimeout(r, 800); }); toggleMenu(); await new Promise(function (r) { setTimeout(r, 500); });"
       + " const z = document.getElementById('tcInstaller140'), l = z.firstElementChild, m = document.getElementById('menuItems'), b = z.getBoundingClientRect(), mi = m.getBoundingClientRect(), s = l ? getComputedStyle(l) : null;"
       + " return { carte: !!document.getElementById('tcCarteInstaller144'), ligne: { visible: z.style.display !== 'none' && b.height > 0, texte: z.innerText.trim(), avantMenu: z.nextElementSibling === m && b.bottom <= mi.top + 1, police: s ? parseFloat(s.fontSize) : 0, gras: s ? Number(s.fontWeight) : 0, couleur: s ? s.color : '', fond: s ? s.backgroundColor : '' } };");
     await capture('3-menu-telephone');
@@ -152,7 +152,7 @@ const FAUX = "window.__prompts = 0; window.__choix = window.__choix || 'accepted
     R.auto = await mesureCarte();
     await ouvrir({ ua: UA.iphone, avant: " try { localStorage.setItem('tc_theme', 'dark'); } catch (e) {}" });
     R.menuSombre = await js(CONTRASTE + " const p = document.getElementById('tcPlusTard144'); if (p) p.click(); document.querySelectorAll('#onboardingScreen,[id^=ob],#permissionsScreen,#welcomeSplash').forEach(function (e) { e.style.display = 'none'; }); localStorage.setItem('tc_permissions_shown', '1');"
-      + " userAccount = { firstname: 'Charles', lastname: 'Haddad', reference: 'REFTEST' }; hideAuthFlow(); await new Promise(function (r) { setTimeout(r, 800); }); toggleMenu(); await new Promise(function (r) { setTimeout(r, 500); });"
+      + " userAccount = { firstname: 'Charles', lastname: 'Essai', reference: 'REFTEST' }; hideAuthFlow(); await new Promise(function (r) { setTimeout(r, 800); }); toggleMenu(); await new Promise(function (r) { setTimeout(r, 500); });"
       + " const z = document.getElementById('tcInstaller140'); const l = Array.prototype.slice.call(z.querySelectorAll('span, b')).filter(function (x) { return x.innerText.trim().length > 3; });"
       + " return { sombre: getComputedStyle(document.documentElement).getPropertyValue('--text').trim(), visible: z.style.display !== 'none', mini: l.length ? Math.min.apply(null, l.map(contraste)) : 0, contrastes: l.map(function (x) { return x.tagName + ' ' + contraste(x); }) };");
     await cdp('Emulation.setEmulatedMedia', { features: [] });

@@ -11,7 +11,10 @@ set -u
 ICI=$(cd "$(dirname "$0")" && pwd)
 ETAT=${SENTINELLE_ETAT:-$HOME/.timecool-sentinelle}
 SESSION=${SENTINELLE_SESSION:-timecool}
-EMAIL=${SENTINELLE_EMAIL:-5@dentalcortex.fr}
+# L'adresse des alertes n'est pas dans le dépôt (public) : la variable, sinon le fichier ~/.timecool-alertes-email
+# (hors dépôt, une ligne). Ni l'une ni l'autre : le courrier local du compte, pour qu'aucune alerte ne se perde.
+EMAIL=${SENTINELLE_EMAIL:-$(head -n1 "$HOME/.timecool-alertes-email" 2>/dev/null)}
+EMAIL=${EMAIL:-$(whoami)}
 ESSAI=${CONTROLE_ESSAI:-0}
 JOURNAL=$ETAT/controle-dates.log
 export TC_CHROME=${TC_CHROME:-$HOME/outils-tc/chrome}

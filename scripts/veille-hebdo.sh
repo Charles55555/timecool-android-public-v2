@@ -13,7 +13,10 @@
 
 set -u
 SESSION=${VEILLE_SESSION:-timecool}
-EMAIL=${VEILLE_EMAIL:-5@dentalcortex.fr}
+# L'adresse des alertes n'est pas dans le dépôt (public) : la variable, sinon le fichier ~/.timecool-alertes-email
+# (hors dépôt, une ligne). Ni l'une ni l'autre : le courrier local du compte, pour qu'aucune alerte ne se perde.
+EMAIL=${VEILLE_EMAIL:-$(head -n1 "$HOME/.timecool-alertes-email" 2>/dev/null)}
+EMAIL=${EMAIL:-$(whoami)}
 ESSAI=${VEILLE_ESSAI:-0}
 
 points=()

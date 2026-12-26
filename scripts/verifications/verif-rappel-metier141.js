@@ -14,7 +14,8 @@ const page = fs.readFileSync(process.argv[2] || path.join(__dirname, '../../app/
 let ko = 0, ok = 0;
 const verifie = (l, c, d) => { if (c) ok++; else ko++; console.log('  ' + (c ? 'OK ' : 'KO ') + l + (!c && d !== undefined ? ' : ' + String(d).slice(0, 700) : '')); };
 // L'avocat de cette suite, dessiné par la page d'avant la mission 141 (be6740e).
-const EMPREINTES = { etape2: '0604a0b353acfa30', etape3: '563781055c2b6e15', etape4: 'c6ef638869b52ab2', etape5: '848b3ec16b863a18', etape6: '6d9f1202d4762534', etape7: 'cf1c3b8f8cc057c5' };
+// Mission 219 : dentiste et avocat recalculés, le seul changement étant le nom d'essai (vérifié caractère par caractère).
+const EMPREINTES = { etape2: '0604a0b353acfa30', etape3: '563781055c2b6e15', etape4: 'c6ef638869b52ab2', etape5: '848b3ec16b863a18', etape6: '35e583cedb450e42', etape7: 'fb88e375897c1970' };
 console.log('-- Dans la page (Chrome), 390 px --');
 const candidats = [process.env.TC_CHROME, 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe', 'C:/Program Files/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome', '/usr/bin/chromium'].filter(Boolean);
 const exe = candidats.find((x) => { try { return fs.existsSync(x); } catch (e) { return false; } });
@@ -26,7 +27,7 @@ const js = `<script>window.addEventListener('load', function () { setTimeout(asy
     document.querySelectorAll('#onboardingScreen,[id^=ob],#permissionsScreen,#welcomeSplash').forEach(function (e) { e.style.display = 'none'; });
     localStorage.setItem('tc_permissions_shown', '1');
     var appels = 0; window.fetch = function () { appels++; return Promise.reject(new Error('hors ligne')); };
-    userAccount = { firstname: 'Charles', lastname: 'Haddad', reference: 'REFTEST' };
+    userAccount = { firstname: 'Charles', lastname: 'Essai', reference: 'REFTEST' };
     hideAuthFlow(); FEATURES.CONFIG_PRO = true;
     var NBSP = String.fromCharCode(160);
     var corps = function () { return document.getElementById('configProCorps'); };
@@ -84,7 +85,7 @@ const js = `<script>window.addEventListener('load', function () { setTimeout(asy
     var neuf = function (id, d) { return { v: 1, metier: id, familles: tcConfigProFamillesDuMetier(id), jours: tcConfigProJoursDefaut(), dureeRdv: d, etape: 2, termine: false }; };
     navigate('configpro'); await attendre(300);
     // A. Le chirurgien-dentiste, le coiffeur seul, l'avocat : les étapes 1 à 7.
-    var e = neuf('chirurgien-dentiste', 20); e.fiche = { nom: 'Dr Charles Haddad', metier: 'Chirurgien-dentiste', adresse: '12 rue de la Paix, 75002 Paris' };
+    var e = neuf('chirurgien-dentiste', 20); e.fiche = { nom: 'Dr Charles Essai', metier: 'Chirurgien-dentiste', adresse: '12 rue de la Paix, 75002 Paris' };
     ouvrir(e); R.dentiste = etapes(); R.recapDentiste = carteRecap();
     var c = neuf('coiffeur', 30);
     ouvrir(c); R.coiffeur = etapes(); R.recapCoiffeur = carteRecap();
@@ -92,7 +93,7 @@ const js = `<script>window.addEventListener('load', function () { setTimeout(asy
     c.equipe = { mode: 'plusieurs', coiffeurs: [{ id: 'cA', prenom: 'Marie', jours: tcConfigProJoursDefaut(), sans: [] }, { id: 'cB', prenom: 'Julien', jours: tcConfigProJoursDefaut(), sans: [] }] };
     ouvrir(c); R.equipe = etapes();
     var a = neuf('avocat', 30); a.familles[0].gardee = true;
-    a.fiche = { nom: 'Maître Charles Haddad', metier: 'Avocat', adresse: '3 place du Palais, 75001 Paris', barreau: 'Paris' };
+    a.fiche = { nom: 'Maître Charles Essai', metier: 'Avocat', adresse: '3 place du Palais, 75001 Paris', barreau: 'Paris' };
     ouvrir(a); R.avocat = etapes(); R.recapAvocat = carteRecap();
     // L'avocat sans la ligne, étape par étape (empreintes) ; dessiné sans « Voir tous les métiers ».
     // Mission 148 : l'empreinte d'avant se lit sans l'étape « Vos règles de réservation » (sans son cadre au récapitulatif, avec le compteur
@@ -109,7 +110,7 @@ const js = `<script>window.addEventListener('load', function () { setTimeout(asy
     await cliquer(carte('Avocat')); R.neufChoisi = mesure();
     await cliquer(document.getElementById('cpSuivant')); R.neuf2 = mesure();
     // C. En regardant les métiers, depuis le récapitulatif d'un dentiste : le métier regardé ; rien n'est écrit.
-    var d = neuf('chirurgien-dentiste', 20); d.etape = 6; d.termine = true; d.fiche = { nom: 'Dr Charles Haddad', metier: 'Chirurgien-dentiste', adresse: '12 rue de la Paix, 75002 Paris' };
+    var d = neuf('chirurgien-dentiste', 20); d.etape = 6; d.termine = true; d.fiche = { nom: 'Dr Charles Essai', metier: 'Chirurgien-dentiste', adresse: '12 rue de la Paix, 75002 Paris' };
     localStorage.setItem('tc_config_pro', JSON.stringify(d)); _tcConfigPro = null; _tcConfigProEtape = 1;
     navigate('configpro'); await attendre(200);
     var avant = localStorage.getItem('tc_config_pro');

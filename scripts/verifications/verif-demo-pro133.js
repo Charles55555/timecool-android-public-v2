@@ -38,7 +38,7 @@ const js = (pc) => `<script>window.addEventListener('load', function () { setTim
     document.querySelectorAll('#onboardingScreen,[id^=ob],#permissionsScreen,#welcomeSplash').forEach(function (e) { e.style.display = 'none'; });
     localStorage.setItem('tc_permissions_shown', '1');
     var appels = 0; window.fetch = function () { appels++; return Promise.reject(new Error('hors ligne')); };
-    userAccount = { firstname: 'Charles', lastname: 'Haddad', reference: 'REFTEST' };
+    userAccount = { firstname: 'Charles', lastname: 'Essai', reference: 'REFTEST' };
     tcCharlyPret = function () { return true; };
     hideAuthFlow(); navigate('assistant'); await attendre(500);
     TC_ATTENTE_DUREES.demo = 40; TC_ATTENTE_DUREES.vrai = 40; TC_ATTENTE_DUREES.feuilles = 40; TC_ATTENTE_DUREES.consulte = 40;

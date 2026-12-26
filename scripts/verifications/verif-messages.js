@@ -99,7 +99,7 @@ titre('Qui tutoie-t-on, qui vouvoie-t-on ?');
 {
   verifie('un titre fait vouvoyer',
     ctx.tcVouvoiement({ name: 'Dr Benali' }) === true);
-  verifie('« Maitre » aussi', ctx.tcVouvoiement({ name: 'Maître Ayache' }) === true);
+  verifie('« Maitre » aussi', ctx.tcVouvoiement({ name: 'Maître Tessier' }) === true);
   verifie('et « Mme »', ctx.tcVouvoiement({ name: 'Mme Dupont' }) === true);
   verifie('la categorie travail aussi',
     ctx.tcVouvoiement({ name: 'Paul', cats: ['travail'] }) === true);
@@ -123,9 +123,9 @@ titre('Qui tutoie-t-on, qui vouvoie-t-on ?');
 titre('Les variables sont remplacees');
 {
   const ev = { date: '2026-10-15', startH: 18, startM: 0 };
-  const v = ctx.tcValeursDuRdv('William Ayache', ev);
+  const v = ctx.tcValeursDuRdv('William Tessier', ev);
   verifie('le prenom seul est pris', v['[Prénom]'] === 'William',
-    'ecrire « Bonjour William Ayache » sonne comme un courrier administratif');
+    'ecrire « Bonjour William Tessier » sonne comme un courrier administratif');
   verifie('la date est lisible', /octobre/.test(v['[date]']), v['[date]']);
   verifie('et l heure aussi', v['[heure]'] === '18h00', v['[heure]']);
 
@@ -142,7 +142,7 @@ titre('Les variables sont remplacees');
 titre('Le message complet, de bout en bout');
 {
   memoire = {};
-  const avocat = { id: 'c1', name: 'Maître Ayache' };
+  const avocat = { id: 'c1', name: 'Maître Tessier' };
   const texte = ctx.tcRemplirModele(
     ctx.tcModeleMessage('retard', ctx.tcVouvoiement(avocat)),
     { '[Prénom]': 'Maître', '[minutes]': '10' });

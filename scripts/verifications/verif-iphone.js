@@ -34,15 +34,15 @@ const IPAD    = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Safari/605';
 
 console.log('\n── Le corps du SMS, selon le téléphone ──');
 {
-  const a = avec(ANDROID)._s('+33 6 07 78 65 12', 'Bonjour');
-  verifie('Android : séparateur « ? »', a === 'sms:+33607786512?body=Bonjour', a);
+  const a = avec(ANDROID)._s('+33 6 12 34 56 78', 'Bonjour');
+  verifie('Android : séparateur « ? »', a === 'sms:+33612345678?body=Bonjour', a);
 
-  const i = avec(IPHONE)._s('+33 6 07 78 65 12', 'Bonjour');
-  verifie('iPhone : séparateur « & »', i === 'sms:+33607786512&body=Bonjour', i);
+  const i = avec(IPHONE)._s('+33 6 12 34 56 78', 'Bonjour');
+  verifie('iPhone : séparateur « & »', i === 'sms:+33612345678&body=Bonjour', i);
 
-  const p = avec(IPAD)._s('0607786512', 'Bonjour');
+  const p = avec(IPAD)._s('0612345678', 'Bonjour');
   verifie('iPad en mode bureau : « & » aussi',
-    p === 'sms:0607786512&body=Bonjour', p);
+    p === 'sms:0612345678&body=Bonjour', p);
 }
 
 console.log('\n── Le texte reste intact ──');

@@ -39,7 +39,7 @@ const js = `<script>window.addEventListener('load', function () { setTimeout(asy
     localStorage.setItem('tc_permissions_shown', '1');
     window.__exterieur = 0;
     window.fetch = function () { window.__exterieur++; return Promise.reject(new Error('hors ligne')); };
-    userAccount = { firstname: 'Charles', lastname: 'Haddad', reference: 'REFTEST' };
+    userAccount = { firstname: 'Charles', lastname: 'Essai', reference: 'REFTEST' };
     tcCharlyPret = function () { return true; };
     charlyIA.history = []; charlyIA._historiqueCharge = true;
     hideAuthFlow(); navigate('assistant');

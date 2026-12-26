@@ -42,7 +42,7 @@ function invitation(contact) {
   return ouvert;
 }
 
-const lien = invitation({ id: '1', name: 'Julian Haddad', phone: '+33 6 07 78 65 12' });
+const lien = invitation({ id: '1', name: 'Julian Essai', phone: '+33 6 12 34 56 78' });
 const corps = decodeURIComponent((lien || '').split('?body=')[1] || '');
 
 console.log('\n── Ce que le contact recevra ──');
@@ -63,7 +63,7 @@ console.log('\n── Mot pour mot ──');
 
 console.log('\n── Le numero appele ──');
 verifie('les espaces du numero sont retires',
-  (lien || '').indexOf('sms:+33607786512?') === 0, lien && lien.split('?')[0]);
+  (lien || '').indexOf('sms:+33612345678?') === 0, lien && lien.split('?')[0]);
 
 console.log('\n── Sans prenom connu ──');
 const sansNom = invitation({ id: '2', name: '', phone: '0600000000' });

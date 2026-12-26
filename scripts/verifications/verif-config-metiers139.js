@@ -25,7 +25,7 @@ const js = `<script>window.addEventListener('load', function () { setTimeout(asy
     document.querySelectorAll('#onboardingScreen,[id^=ob],#permissionsScreen,#welcomeSplash').forEach(function (e) { e.style.display = 'none'; });
     localStorage.setItem('tc_permissions_shown', '1');
     var appels = 0; window.fetch = function () { appels++; return Promise.reject(new Error('hors ligne')); };
-    userAccount = { firstname: 'Charles', lastname: 'Haddad', reference: 'REFTEST' };
+    userAccount = { firstname: 'Charles', lastname: 'Essai', reference: 'REFTEST' };
     hideAuthFlow();
     var corps = function () { return document.getElementById('configProCorps'); };
     var texte = function () { return corps().innerText; };
@@ -49,7 +49,7 @@ const js = `<script>window.addEventListener('load', function () { setTimeout(asy
     e.familles.push({ id: 'pfixe', nom: 'Pédodontie', propre: true, gardee: true, duree: 20, sous: [{ id: 'sfixe', nom: 'Scellement de sillons', propre: true, gardee: true, duree: 25 }] });
     e.familles[0].sous[0].question = { texte: 'Quel est l’âge du patient ?', reponses: [{ texte: '13 ans ou moins', passe: false }, { texte: 'Plus de 13 ans', passe: true }] };
     e.jours[6] = { actif: true, matin: ['09:00', '12:30'], apres: ['14:00', '17:00'] };
-    e.fiche = { nom: 'Dr Charles Haddad', metier: 'Chirurgien-dentiste', adresse: '12 rue de la Paix, 75002 Paris', acces: 'Cabinet au rez-de-chaussée.', presentation: 'Bonjour.', consignes: 'Arrivez 5 minutes avant.', tarifs: 'Conventionné.', paiement: 'Carte bancaire', horaires: '', langues: 'Français', apporter: 'Votre carte Vitale.' };
+    e.fiche = { nom: 'Dr Charles Essai', metier: 'Chirurgien-dentiste', adresse: '12 rue de la Paix, 75002 Paris', acces: 'Cabinet au rez-de-chaussée.', presentation: 'Bonjour.', consignes: 'Arrivez 5 minutes avant.', tarifs: 'Conventionné.', paiement: 'Carte bancaire', horaires: '', langues: 'Français', apporter: 'Votre carte Vitale.' };
     var PHOTO = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
     var PHOTOS0 = JSON.stringify({ cX: PHOTO });
     localStorage.setItem('tc_config_pro', JSON.stringify(e)); localStorage.setItem('tc_config_pro_photo', PHOTO); localStorage.setItem('tc_config_pro_photos', PHOTOS0);

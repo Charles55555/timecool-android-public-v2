@@ -13,7 +13,8 @@ const page = fs.readFileSync(process.argv[2] || path.join(__dirname, '../../app/
 let ko = 0, ok = 0;
 const verifie = (l, c, d) => { if (c) ok++; else ko++; console.log('  ' + (c ? 'OK ' : 'KO ') + l + (!c && d !== undefined ? ' : ' + String(d).slice(0, 700) : '')); };
 // Les trois métiers de cette suite, étapes 2 à 7, dessinés par la page d'avant la mission 142 (ecf9c94), sans la ligne.
-const EMPREINTES = { 'chirurgien-dentiste': 'ac233d86dbe60a71', coiffeur: 'a92a6fca3bd3f44c', avocat: 'fdd32f51454c7fce' };
+// Mission 219 : dentiste et avocat recalculés, le seul changement étant le nom d'essai (vérifié caractère par caractère).
+const EMPREINTES = { 'chirurgien-dentiste': '560fdc23e170f074', coiffeur: 'a92a6fca3bd3f44c', avocat: '62ba8226e03bd3b1' };
 const candidats = [process.env.TC_CHROME, 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe', 'C:/Program Files/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome', '/usr/bin/chromium'].filter(Boolean);
 const exe = candidats.find((x) => { try { return fs.existsSync(x); } catch (e) { return false; } });
 if (!exe) { console.log('NON JOUÉ : pas de Chrome sur ce poste'); process.exit(1); }
@@ -26,7 +27,7 @@ const jouer = (largeur) => {
     document.querySelectorAll('#onboardingScreen,[id^=ob],#permissionsScreen,#welcomeSplash').forEach(function (e) { e.style.display = 'none'; });
     localStorage.setItem('tc_permissions_shown', '1');
     var appels = 0; window.fetch = function () { appels++; return Promise.reject(new Error('hors ligne')); };
-    userAccount = { firstname: 'Charles', lastname: 'Haddad', reference: 'REFTEST' };
+    userAccount = { firstname: 'Charles', lastname: 'Essai', reference: 'REFTEST' };
     hideAuthFlow(); FEATURES.CONFIG_PRO = true; navigate('configpro'); await attendre(300);
     var NBSP = String.fromCharCode(160);
     var corps = function () { return document.getElementById('configProCorps'); };

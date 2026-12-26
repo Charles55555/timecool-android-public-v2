@@ -377,7 +377,7 @@ préférence de notification par contact ; fuseaux horaires (plus tard, validé 
   déployée, horodatage 1790797346, le bloc « 📅 Google Agenda » est en
   ligne. `deployer-web.sh` avait perdu son droit d'exécution (644) ; remis
   à 775. **À faire avant le lancement : passer l'application Google de
-  « Test » à « Production », sinon seul `5@dentalcortex.fr` peut relier
+  « Test » à « Production », sinon seul le compte de test déclaré peut relier
   son agenda.**
   **Étape 2 en ligne le 30/09 à 22h17** (session serveur) : recopie
   TimeCool → Google, faite par le serveur après chaque POST /sync qui
@@ -3445,7 +3445,7 @@ Chef, 16/11 (rien ne change à l'écran).
 Chef, 16/11 (validé par Charles : « William » ne trouvait rien alors que 8 William sont dans ses contacts).
 - Cause : depuis la mission 93, la phrase du bouton « Retrouver un contact » n'attendait plus de nom ; « William » partait au modèle, qui n'a pas le carnet et répondait « je ne trouve pas, je l'ajoute ? », puis proposait un rendez-vous à 0h.
 - La phrase du bouton attend de nouveau un nom : la réponse est cherchée sur place (« Je ne trouve pas « X » dans tes contacts. Tu veux l’ajouter ? » si personne).
-- Hors bouton, 1 à 3 mots qui sont le nom d'un contact (« William », « william ayache ») montrent les fiches, sans le modèle (tcDetecterNomSeul). Jamais quand une question ou une carte attend, ni avec un chiffre, un petit mot (« super »), un mot de moment ou le titre d'un de ses rendez-vous ; il faut au moins une fiche qui porte le mot en entier (« Will » ne suffit pas).
+- Hors bouton, 1 à 3 mots qui sont le nom d'un contact (« William », « william tessier ») montrent les fiches, sans le modèle (tcDetecterNomSeul). Jamais quand une question ou une carte attend, ni avec un chiffre, un petit mot (« super »), un mot de moment ou le titre d'un de ses rendez-vous ; il faut au moins une fiche qui porte le mot en entier (« Will » ne suffit pas).
 - Jusqu'à 10 fiches ; au-delà, « Tu as N contacts à ce nom. Voici les 10 premiers : » et le bouton « Voir les N », qui ouvre « Mes contacts » sur ces N fiches exactement. « Lequel ? » se répond de 1 à 10.
 - Modèle : la consigne lui dit qu'il n'a pas le carnet (jamais « absent », jamais « je l'ajoute ») et le renvoie vers « Retrouve <son nom> ». Une carte à 00:00 sans heure ni « minuit » dans la phrase devient « À quelle heure ? » (tcCarteMinuitSansHeure). Consigne dans la page (TC_DEFAULT_SYSTEM_PROMPT) : API non touchée.
 - Fluidité : carnet de 3 316 contacts, environ 1 ms par message, 2,5 ms avec l'affichage (Chrome).
@@ -5264,3 +5264,15 @@ d'avant ; l'API est le filet. Suite verif-sync-deux-appareils199 (18) ; verif-sy
   dit comment l’enlever, et propose « 📅 Chercher un créneau avec Paul » (la phrase part à Charly ; rien n’entre dans l’agenda avant le oui).
   Notification de l’invitant sans nom, soumise aux heures calmes (mission 217). Le bouton des fiches ne change pas.
 - verif-inviter218 (Chrome, 21 vérifications) et verif-inviter218-e2e (API locale, 11), rouges sur l’ancien code.
+
+## 26/12/2026 — Mission 219 : plus de vrais noms dans le dépôt public (Codeur V2)
+
+- Règle de Charles : son nom et ceux de ses proches n’apparaissent pas sur internet. Copie de travail seulement, l’historique
+  n’est pas réécrit.
+- Le nom de famille du fondateur devient « Essai » dans les suites (comptes d’essai, « Dr » et « Maître » des suites métier)
+  et dans deux commentaires de la page ; le prénom seul reste, il sert de prénom d’essai (« Bonjour Charles ! »).
+- L’exemple « William … » de Charly et des suites devient « William Tessier », partout, le même ; ce que l’exemple montre
+  ne change pas. Le numéro de l’exemple « Julian » devient 06 12 34 56 78, dans toutes ses écritures.
+- Les alertes (sentinelle, veille hebdomadaire, contrôle des dates de la nuit) n’ont plus d’adresse en dur : la variable,
+  sinon le fichier ~/.timecool-alertes-email (hors dépôt), sinon le courrier local du compte. Même adresse qu’avant, vérifié.
+- Laissé tel quel : « Directeur de la publication » dans les mentions légales (obligatoire). Rien ne change à l’écran.

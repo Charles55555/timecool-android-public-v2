@@ -48,7 +48,7 @@ function traduire(string $t, string $a, string $b, int $c): ?string { return nul
 ${src.join('\n')}
 $res = []; function t(string $n, bool $ok, string $d = ''): void { global $res; $res[] = [$n, $ok, $d]; }
 $demandeur = ['id' => 7, 'prenom' => 'Inès', 'nom' => 'Testeur', 'telephone' => '+33611223344', 'email' => 'ines@exemple.fr', 'reference' => 'REFINES', 'cree_le' => '2026-09-05 10:00:00', 'langue' => 'fr'];
-$titulaire = ['id' => 1, 'prenom' => 'Charles', 'nom' => 'Haddad', 'telephone' => '+33699999999', 'email' => 'charles@exemple.fr', 'reference' => 'REFCH', 'langue' => 'fr'];
+$titulaire = ['id' => 1, 'prenom' => 'Charles', 'nom' => 'Essai', 'telephone' => '+33699999999', 'email' => 'charles@exemple.fr', 'reference' => 'REFCH', 'langue' => 'fr'];
 
 // Le texte de la demande
 $m = messageDemandeRdv($demandeur, $titulaire);

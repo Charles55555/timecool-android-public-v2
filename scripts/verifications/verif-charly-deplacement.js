@@ -45,7 +45,7 @@ function contexte(avecContacts) {
   const ctx = {
     console, Date, Math, JSON, Number, String, Set, Array, RegExp, Object, Promise, parseInt,
     mode: 'user', currentPage: 'chat', charlyIA: { history: [] },
-    contactsList: [{ id: 'c1', name: 'William Ayache', referenceCompte: 'REFW' }, { id: 'c2', name: 'Marie Dupont', phone: '0600000000' }],
+    contactsList: [{ id: 'c1', name: 'William Tessier', referenceCompte: 'REFW' }, { id: 'c2', name: 'Marie Dupont', phone: '0600000000' }],
     events: [
       { id: 'charly_ai_1', mode: 'user', date: demain, startH: 10, startM: 0, endH: 11, endM: 0,
         title: 'Rendez-vous avocat', lieu: '12 rue X', ...(avecContacts ? { contact: 'c1' } : {}) },
@@ -122,7 +122,7 @@ const attendre = () => new Promise((r) => setTimeout(r, 50));
   verifie('rien n est parti par l ancien chemin (pas de fenêtre par contact)', c2.envoyes.length === 0);
   const bilan2 = c2.charlyIA.history[c2.charlyIA.history.length - 1];
   verifie('le bilan : les créneaux de chacun, William dans sa messagerie, Marie à envoyer d un geste (bouton, avec le lien)',
-    /• « Rendez-vous avocat » : je propose à William Ayache /.test(bilan2.content) && /• Envoyé dans la messagerie TimeCool : William Ayache/.test(bilan2.content)
+    /• « Rendez-vous avocat » : je propose à William Tessier /.test(bilan2.content) && /• Envoyé dans la messagerie TimeCool : William Tessier/.test(bilan2.content)
     && /• Message prêt avec le lien des créneaux, à envoyer toi-même d’un geste \(SMS ou email\) : Marie Dupont/.test(bilan2.content)
     && /restent à leur place, marqués ⏳/.test(bilan2.content) && bilan2._envois && bilan2._envois.length === 1 && / https:\/\/timecool\.fr\/rdv\/ABCD2345$/.test(bilan2._envois[0].texte), bilan2.content);
 

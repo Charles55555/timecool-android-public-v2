@@ -37,12 +37,12 @@ vm.createContext(ctx);
 if (ko) { console.log(ko + ' anomalie(s).'); process.exit(1); }
 const prenom = (compte) => { ctx.userAccount = compte; return ctx.tcPrenomUtilisateur(); };
 const cas = [
-  [{ firstname: 'Charles', lastname: 'Haddad', email: 'c@x.fr' }, 'Charles', 'prénom normal'],
-  [{ firstname: 'charles', lastname: 'Haddad' }, 'Charles', 'saisi en minuscules : première lettre en majuscule'],
+  [{ firstname: 'Charles', lastname: 'Essai', email: 'c@x.fr' }, 'Charles', 'prénom normal'],
+  [{ firstname: 'charles', lastname: 'Essai' }, 'Charles', 'saisi en minuscules : première lettre en majuscule'],
   [{ firstname: 'élodie', lastname: 'Martin' }, 'Élodie', 'première lettre accentuée'],
   [{ firstname: 'jean-pierre', lastname: 'Roux' }, 'Jean-Pierre', 'prénom composé avec un trait d union'],
   [{ firstname: 'JEAN PIERRE', lastname: 'Roux' }, 'Jean Pierre', 'deux mots en majuscules'],
-  [{ firstname: 'CHARLES', lastname: 'Haddad' }, 'Charles', 'un mot en majuscules'],
+  [{ firstname: 'CHARLES', lastname: 'Essai' }, 'Charles', 'un mot en majuscules'],
   [{ firstname: 'ÉLODIE', lastname: 'Martin' }, 'Élodie', 'un mot en majuscules accentué'],
   [{ firstname: 'mArIe', lastname: 'Martin' }, 'Marie', 'casse mélangée'],
   [{ firstname: '  Marie   Claire ', lastname: 'Dupont' }, 'Marie Claire', 'espaces en trop retirés'],
@@ -51,14 +51,14 @@ const cas = [
   [{ prenom: 'Zoé', nom: 'Petit' }, 'Zoé', 'champ prenom'],
   [{ firstname: 'Lo', lastname: 'X' }, 'Lo', 'prénom court'],
   [{ firstname: 'A', lastname: 'B' }, 'A', 'une seule lettre majuscule (pas un mot en majuscules)'],
-  [{ firstname: '', lastname: 'Haddad', email: 'charles@x.fr' }, '', 'champ vide : rien, pas l e-mail'],
-  [{ firstname: '   ', lastname: 'Haddad' }, '', 'champ blanc'],
-  [{ lastname: 'Haddad', email: 'charles@x.fr' }, '', 'pas de champ prénom'],
-  [{ firstname: 'Haddad', lastname: 'Haddad' }, '', 'prénom = nom'],
-  [{ firstname: 'haddad', lastname: 'HADDAD' }, '', 'prénom = nom, casse différente'],
+  [{ firstname: '', lastname: 'Essai', email: 'charles@x.fr' }, '', 'champ vide : rien, pas l e-mail'],
+  [{ firstname: '   ', lastname: 'Essai' }, '', 'champ blanc'],
+  [{ lastname: 'Essai', email: 'charles@x.fr' }, '', 'pas de champ prénom'],
+  [{ firstname: 'Essai', lastname: 'Essai' }, '', 'prénom = nom'],
+  [{ firstname: 'essai', lastname: 'ESSAI' }, '', 'prénom = nom, casse différente'],
   [{ firstname: 'Hélène', lastname: 'Helene' }, '', 'prénom = nom, accents différents'],
   [{ firstname: 'charles@exemple.fr' }, '', 'une adresse e-mail'],
-  [{ firstname: 'charles.haddad' }, '', 'un identifiant avec un point'],
+  [{ firstname: 'charles.essai' }, '', 'un identifiant avec un point'],
   [{ firstname: 'Test123' }, '', 'des chiffres'],
   [{ firstname: 'Abcdefghijabcdefghijabcdefghijabcdefghijk' }, '', 'plus de 40 caractères'],
   [null, '', 'pas de compte']
@@ -66,14 +66,14 @@ const cas = [
 cas.forEach(([compte, attendu, l]) => { const r = prenom(compte); verifie(l + ' : « ' + attendu + ' »', r === attendu, r); });
 
 console.log('-- 2. La consigne donnée à Charly --');
-ctx.userAccount = { firstname: 'charles', lastname: 'Haddad' };
+ctx.userAccount = { firstname: 'charles', lastname: 'Essai' };
 const consigne = ctx.tcConsignePrenom();
 verifie('elle donne le prénom avec la majuscule', /l’utilisateur s’appelle Charles\./.test(consigne), consigne);
 verifie('le bonjour attendu : « Bonjour Charles ! Qu’est-ce que je peux faire pour toi ? »', consigne.indexOf('« Bonjour Charles ! Qu’est-ce que je peux faire pour toi ? »') > -1, consigne);
 verifie('« C’est noté, Charles » et « Bonne journée, Charles »', consigne.indexOf('« C’est noté, Charles »') > -1 && consigne.indexOf('« Bonne journée, Charles »') > -1, consigne);
 verifie('jamais à chaque phrase, jamais dans un titre ni un bloc [AGENDA], jamais dans un message pour une autre personne', /Jamais à chaque phrase/.test(consigne) && /titre d’un rendez-vous/.test(consigne) && /\[AGENDA\]/.test(consigne) && /message écrit pour une autre personne/.test(consigne), consigne);
 verifie('pas de tiret long, pas d apostrophe droite', consigne.indexOf('—') < 0 && consigne.indexOf("'") < 0, consigne);
-[{ firstname: '', email: 'charles@x.fr' }, { firstname: 'charles@x.fr' }, { firstname: 'Haddad', lastname: 'Haddad' }, null].forEach((c) => {
+[{ firstname: '', email: 'charles@x.fr' }, { firstname: 'charles@x.fr' }, { firstname: 'Essai', lastname: 'Essai' }, null].forEach((c) => {
   ctx.userAccount = c;
   verifie('sans prénom exploitable (' + JSON.stringify(c) + ') : aucune consigne, Charly parle comme avant', ctx.tcConsignePrenom() === '');
 });

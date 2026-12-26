@@ -28,7 +28,7 @@ const js = `<script>window.addEventListener('load', function () { setTimeout(asy
     document.querySelectorAll('#onboardingScreen,[id^=ob],#permissionsScreen,#welcomeSplash').forEach(function (e) { e.style.display = 'none'; });
     localStorage.setItem('tc_permissions_shown', '1');
     window.fetch = function () { return Promise.reject(new Error('hors ligne')); };
-    userAccount = { firstname: 'Charles', lastname: 'Haddad', reference: 'REFTEST' };
+    userAccount = { firstname: 'Charles', lastname: 'Essai', reference: 'REFTEST' };
     hideAuthFlow();
     var style = function (el) { if (!el) return null; var c = getComputedStyle(el); return { texte: el.textContent.trim(), fond: c.backgroundColor, couleur: c.color, image: c.backgroundImage }; };
     navigate('messages'); await attendre(500);

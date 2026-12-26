@@ -135,11 +135,11 @@ verifie('« merci », « super » : avec plaisir, et une question', classer('mer
 verifie('« ok » : d accord, et une question', classer('ok').question === 'D’accord, tu veux autre chose ?');
 verifie('« bonjour Charly » (pas le premier message) : bonjour, et une question', /^Bonjour ! Qu’est-ce que je peux faire pour toi \?$/.test(classer('bonjour Charly').question), classer('bonjour Charly').question);
 // Mission 72 : le prénom du compte au bonjour et à l'au revoir ; sans prénom exploitable, la phrase d'avant.
-ctx.userAccount = { firstname: 'charles', lastname: 'Haddad' };
+ctx.userAccount = { firstname: 'charles', lastname: 'Essai' };
 verifie('« bonjour » avec un prénom : « Bonjour Charles ! Qu’est-ce que je peux faire pour toi ? », même classement', classer('bonjour').question === 'Bonjour Charles ! Qu’est-ce que je peux faire pour toi ?' && classer('bonjour').classe === 'salutation', classer('bonjour').question);
 verifie('« au revoir » avec un prénom : « À bientôt, Charles ! », même classement', classer('au revoir').question === 'À bientôt, Charles ! Je reste là si tu as besoin de moi.' && classer('au revoir').classe === 'au_revoir', classer('au revoir').question);
 verifie('« merci » avec un prénom : inchangé (pas à chaque phrase)', classer('merci').question === 'Avec plaisir, tu veux autre chose ?', classer('merci').question);
-ctx.userAccount = { firstname: '', lastname: 'Haddad', email: 'charles@exemple.fr' };
+ctx.userAccount = { firstname: '', lastname: 'Essai', email: 'charles@exemple.fr' };
 verifie('« bonjour » sans prénom (champ vide) : la phrase d avant, jamais l e-mail', classer('bonjour').question === 'Bonjour ! Qu’est-ce que je peux faire pour toi ?' && classer('au revoir').question === 'À bientôt ! Je reste là si tu as besoin de moi.', classer('bonjour').question);
 ctx.userAccount = null;
 verifie('« laisse tomber » : d accord, je laisse tomber, et une question', classer('laisse tomber').classe === 'abandon' && /\?$/.test(classer('laisse tomber').question));

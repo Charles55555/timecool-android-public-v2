@@ -405,7 +405,7 @@ titre('Repondre en tapant un nom');
 
 titre('Repondre « oui », comme tout le monde');
 {
-  const bloc = 'Parfait !\n[AGENDA]\n2026-09-25 | 15:00-16:00 | Avocat | rdv | - | William Ayache\n[/AGENDA]';
+  const bloc = 'Parfait !\n[AGENDA]\n2026-09-25 | 15:00-16:00 | Avocat | rdv | - | William Tessier\n[/AGENDA]';
   const poser = () => {
     choisisseurOuvert = false;
     ctx.charlyIA.history = [
@@ -415,24 +415,24 @@ titre('Repondre « oui », comme tout le monde');
     return ctx.charlyIA.history[1];
   };
 
-  const pistes = ctx.tcPistesDeRecherche('Oui il existe dans mes contacts', 'William Ayache');
+  const pistes = ctx.tcPistesDeRecherche('Oui il existe dans mes contacts', 'William Tessier');
   verifie('la phrase telle quelle reste la premiere piste',
     pistes[0] === 'Oui il existe dans mes contacts');
   verifie('la designation sert de dernier recours',
-    pistes[pistes.length - 1] === 'William Ayache',
+    pistes[pistes.length - 1] === 'William Tessier',
     'repondre « oui » revient a dire qu elle est dans le carnet');
 
   // Deux homonymes : la situation reelle d un carnet importe.
   carnet();
-  ctx.contactsList.push({ id: 'w1', name: 'William Ayache', phone: '06 09 69 31 63' });
-  ctx.contactsList.push({ id: 'w2', name: 'William Ayache', email: 'w.ayache@ex.fr' });
+  ctx.contactsList.push({ id: 'w1', name: 'William Tessier', phone: '06 09 69 31 63' });
+  ctx.contactsList.push({ id: 'w2', name: 'William Tessier', email: 'w.tessier@ex.fr' });
 
   verifie('avec deux homonymes, la question se pose',
-    ctx.tcAttenteContact(poser(), [{ contact: 'William Ayache' }]) === 'William Ayache',
+    ctx.tcAttenteContact(poser(), [{ contact: 'William Tessier' }]) === 'William Tessier',
     'on ne choisit pas a la place de quelqu un entre deux fiches identiques');
   verifie('(mission 93) et elle demande « C’est l’un d’eux ? »',
-    ctx.tcQuestionContact('William Ayache') === 'C’est l’un d’eux\u00a0?',
-    ctx.tcQuestionContact('William Ayache'));
+    ctx.tcQuestionContact('William Tessier') === 'C’est l’un d’eux\u00a0?',
+    ctx.tcQuestionContact('William Tessier'));
 
   let msg = poser();
   ctx.tcRepondreQuiEstCe('Oui il existe dans mes contacts');
@@ -440,32 +440,32 @@ titre('Repondre « oui », comme tout le monde');
     choisisseurOuvert === true,
     'c est exactement ce qui se passait : « je ne trouve personne » devant deux fiches');
   verifie('et rien n est relie a l aveugle',
-    !msg._contacts || !msg._contacts['william ayache']);
+    !msg._contacts || !msg._contacts['william tessier']);
 
   // Un seul homonyme : la personne est trouvee, aucune question.
   carnet();
-  ctx.contactsList.push({ id: 'w1', name: 'William Ayache', phone: '06 09 69 31 63' });
+  ctx.contactsList.push({ id: 'w1', name: 'William Tessier', phone: '06 09 69 31 63' });
   verifie('avec un seul, aucune question ne se pose',
-    ctx.tcAttenteContact(poser(), [{ contact: 'William Ayache' }]) === null,
+    ctx.tcAttenteContact(poser(), [{ contact: 'William Tessier' }]) === null,
     'il est trouve tout seul');
 
   // Le contact ajoute entre la question et la reponse.
   carnet();
   msg = poser();
   verifie('carnet vide : la question se pose',
-    ctx.tcAttenteContact(msg, [{ contact: 'William Ayache' }]) === 'William Ayache');
-  ctx.contactsList.push({ id: 'w9', name: 'William Ayache', phone: '06 09 69 31 63' });
+    ctx.tcAttenteContact(msg, [{ contact: 'William Tessier' }]) === 'William Tessier');
+  ctx.contactsList.push({ id: 'w9', name: 'William Tessier', phone: '06 09 69 31 63' });
   verifie('ajoute entre-temps, la question tombe d elle-meme',
-    ctx.tcAttenteContact(msg, [{ contact: 'William Ayache' }]) === null,
+    ctx.tcAttenteContact(msg, [{ contact: 'William Tessier' }]) === null,
     'la proposition le relie au rendu suivant, sans rien redemander');
   verifie('et la personne est bien celle ajoutee',
-    ctx.tcContactDeProposition(msg, { contact: 'William Ayache' }).id === 'w9');
+    ctx.tcContactDeProposition(msg, { contact: 'William Tessier' }).id === 'w9');
 
   carnet();
   msg = poser();
   ctx.tcRepondreQuiEstCe('Gontran de Kermadec');
   verifie('mais un nom introuvable reste introuvable',
-    !msg._contacts || !msg._contacts['william ayache'],
+    !msg._contacts || !msg._contacts['william tessier'],
     'une piste de repli ne doit pas relier n importe qui');
   verifie('et on le dit',
     ctx.charlyIA.history.some((m) => m.role === 'system_info'

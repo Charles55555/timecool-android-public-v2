@@ -13573,9 +13573,9 @@ function tcCpFicheChangerMetier136(e, ancien, nouveau) {
     if (a[c] !== undefined && fi[c] === a[c]) fi[c] = b[c] || '';
   });
   Object.keys(b).forEach(function (c) { if (!fi[c]) fi[c] = b[c]; });
-  // « Dr Charles Haddad », proposé au dentiste, n'est pas un nom de salon.
+  // « Dr Charles Essai », proposé au dentiste, n'est pas un nom de salon.
   const dr = typeof userAccount !== 'undefined' && userAccount ? 'Dr ' + String((userAccount.firstname || '') + ' ' + (userAccount.lastname || '')).trim() : null;
-  // Mission 137 : « Maître Charles Haddad » pour l'avocat ; le nom proposé (ou vide) suit le métier, celui écrit reste.
+  // Mission 137 : « Maître Charles Essai » pour l'avocat ; le nom proposé (ou vide) suit le métier, celui écrit reste.
   const me = dr ? dr.replace(/^Dr /, 'Maître ') : null;
   if (dr && (fi.nom === dr || fi.nom === me || (!fi.nom && !tcCpPrestations136(e)))) fi.nom = tcCpPrestations136(e) ? '' : (tcCpAvocat137(e) ? me : dr);
 }
@@ -24795,7 +24795,7 @@ async function charlySendMessage() {
     return;
   }
 
-  // === RENDEZ-VOUS À PLUSIEURS : « trouve-nous un créneau avec William Ayache et Stéphane Lévy » ===
+  // === RENDEZ-VOUS À PLUSIEURS : « trouve-nous un créneau avec William Tessier et Stéphane Lévy » ===
   // Le serveur cherche chez tout le monde ; jamais laissé au modèle, qui n'a pas accès aux autres agendas.
   const _groupe = tcDetecterRdvGroupe(text);
   if (_groupe) {
@@ -35641,7 +35641,7 @@ function tcOuvrirFicheContact(id) {
 }
 
 /**
- * Mission 99 (Charles, 16/11) : un message de 1 à 3 mots qui sont le nom d'un ou plusieurs contacts (« William », « william ayache ») :
+ * Mission 99 (Charles, 16/11) : un message de 1 à 3 mots qui sont le nom d'un ou plusieurs contacts (« William », « william tessier ») :
  * les fiches, sans le modèle. Jamais quand une question ou une carte attend, ni avec un jour, une heure, un chiffre, un petit mot
  * (« super », « merci ») ou le titre d'un de ses rendez-vous (« Sport »). { nom, affiche, fiches } ; null sinon.
  */
@@ -42931,7 +42931,7 @@ async function confirmRdvContact(contactId, rang) {
 
 /* ══════════════════════════════════════════════════════════════
    RENDEZ-VOUS À PLUSIEURS
-   « Prends-moi un rendez-vous avec William Ayache et Stéphane Lévy » :
+   « Prends-moi un rendez-vous avec William Tessier et Stéphane Lévy » :
    Charly demande au serveur les créneaux où tout le monde est libre
    (seul « libre ou pas » sort des agendas des autres, jamais leur
    contenu), puis le rendez-vous s'inscrit dans tous les agendas.
@@ -45176,8 +45176,8 @@ async function sendCreneauxDirect(contactId, channel) {
       ouvert = true;
     } else if (channel === 'whatsapp' && c.phone) {
       /* wa.me n'accepte que la forme internationale sans le « + ».
-         Retirer les non-chiffres ne suffit pas : « 06 07 78 65 12 »
-         donnait wa.me/0607786512, que WhatsApp rejette. */
+         Retirer les non-chiffres ne suffit pas : « 06 12 34 56 78 »
+         donnait wa.me/0612345678, que WhatsApp rejette. */
       const numeroWa = tcNormaliserTelephone(c.phone).replace(/[^0-9]/g, '');
       tcOuvrirAilleurs('https://wa.me/' + numeroWa + '?text=' + encodeURIComponent(text));
       ouvert = true;

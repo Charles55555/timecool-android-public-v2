@@ -87,7 +87,7 @@ if (!exe) {
   const js = (compte) => `<script>window.addEventListener('load', function () { setTimeout(function () {
     document.querySelectorAll('#onboardingScreen,[id^=ob],#permissionsScreen,#welcomeSplash').forEach(function (e) { e.style.display = 'none'; });
     try { localStorage.setItem('tc_permissions_shown', '1'); } catch (e) {}
-    userAccount = { firstname: 'Charles', lastname: 'Haddad', reference: 'REFTEST' };
+    userAccount = { firstname: 'Charles', lastname: 'Essai', reference: 'REFTEST' };
     window.__modele = 0;
     tcCharlyPret = function () { return true; };
     tcRelais = async function () { window.__modele++; throw new Error('modele'); };

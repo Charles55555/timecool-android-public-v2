@@ -26,7 +26,10 @@ JOURNAL_API=${SENTINELLE_JOURNAL:-/var/www/vhosts/system/api.timecool.fr/logs/er
 PROD_API=${SENTINELLE_PROD_API:-/var/www/vhosts/timecool.fr/site1/index.php}
 ETAT=${SENTINELLE_ETAT:-$HOME/.timecool-sentinelle}
 SESSION=${SENTINELLE_SESSION:-timecool}
-EMAIL=${SENTINELLE_EMAIL:-5@dentalcortex.fr}
+# L'adresse des alertes n'est pas dans le dépôt (public) : la variable, sinon le fichier ~/.timecool-alertes-email
+# (hors dépôt, une ligne). Ni l'une ni l'autre : le courrier local du compte, pour qu'aucune alerte ne se perde.
+EMAIL=${SENTINELLE_EMAIL:-$(head -n1 "$HOME/.timecool-alertes-email" 2>/dev/null)}
+EMAIL=${EMAIL:-$(whoami)}
 ESSAI=${SENTINELLE_ESSAI:-0}
 
 # Une mise en ligne plus récente que ça, suivie d'une panne : on revient en arrière.
