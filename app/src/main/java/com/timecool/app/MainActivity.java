@@ -988,6 +988,27 @@ public class MainActivity extends Activity {
         }
 
         /**
+         * Mission 218 (Charles, 26/12) : « 🎁 Inviter un ami ». La WebView n'a pas navigator.share : ce pont ouvre le partage
+         * du téléphone (WhatsApp, SMS, e-mail…) avec le message déjà écrit.
+         */
+        @JavascriptInterface
+        public void partagerTexte(final String texte) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        Intent envoi = new Intent(Intent.ACTION_SEND);
+                        envoi.setType("text/plain");
+                        envoi.putExtra(Intent.EXTRA_TEXT, texte == null ? "" : texte);
+                        startActivity(Intent.createChooser(envoi, "Inviter un ami"));
+                    } catch (Exception e) {
+                        android.util.Log.w("TimeCool", "Partage impossible", e);
+                    }
+                }
+            });
+        }
+
+        /**
          * Canal de distribution de cette appli : « site » (APK de timecool.fr,
          * mise a jour integree) ou « play » (Google Play, qui fait lui-meme
          * les mises a jour). Mission 79 : la page n affiche rien de la mise a

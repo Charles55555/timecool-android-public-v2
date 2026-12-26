@@ -2250,6 +2250,13 @@ if (window.pdfjsLib) {
     <span style="color:var(--text-sec); font-size:16px;">›</span>
   </div>
 
+  <!-- Mission 218 (Charles, 26/12) : inviter un ami d'un geste (le partage du téléphone, ou WhatsApp, e-mail, « Copier le lien »). -->
+  <div id="tcMenuInviter218" onclick="closeAccountMenu(); tcInviterAmi218();" style="padding:14px 20px; cursor:pointer; display:flex; align-items:center; gap:14px; font-size:14px; color:var(--text); border-top:1px solid #f1f3f4;" onmouseover="this.style.background='#f8f9fa'" onmouseout="this.style.background='transparent'">
+    <span style="font-size:20px; width:24px; text-align:center;">🎁</span>
+    <span style="flex:1;">Inviter un ami</span>
+    <span style="color:var(--text-sec); font-size:16px;">›</span>
+  </div>
+
   <div onclick="closeAccountMenu(); navigate('settings');" style="padding:14px 20px; cursor:pointer; display:flex; align-items:center; gap:14px; font-size:14px; color:var(--text); border-top:1px solid #f1f3f4;" onmouseover="this.style.background='#f8f9fa'" onmouseout="this.style.background='transparent'">
     <span style="font-size:20px; width:24px; text-align:center;">⚙️</span>
     <span style="flex:1;">Paramètres</span>
@@ -19329,6 +19336,7 @@ function renderChatMessage(m) {
   if (m && m._prenom195 && typeof tcRendrePrenom195 === 'function') return tcRendrePrenom195(m);   // mission 195
   if (m && m._reponseCreneau) return tcRendreReponseCreneau(m);
   if (m && m._boutonsEnvoi) return tcRendreBoutonsEnvoi(m);
+  if (m && m._ami218 && typeof tcRendreAmi218 === 'function') return tcRendreAmi218(m);   // mission 218
   if (m && m._demande122) return tcRendreDemande122(m);   // mission 122
   if (m && m._visio149 && typeof tcRendreVisio149 === 'function') return tcRendreVisio149(m);   // mission 149
   if (m && (m._carte163 || m._rdv163) && typeof tcRendreQuestion163 === 'function') return tcRendreQuestion163(m);   // mission 163
@@ -27689,6 +27697,7 @@ function closeAccountMenu() {
 }
 
 function refreshAccountMenu() {
+  if (typeof tcPreparerInvitation218 === 'function') { try { tcPreparerInvitation218(); } catch (e) {} }   // mission 218
   // Version reelle : meme source que les Parametres. Renseignee avant le
   // garde ci-dessous, pour rester affichee meme si le bloc identite du
   // menu venait a manquer.
@@ -44525,10 +44534,18 @@ const TC_BACKEND = {
       pays: champs.pays || 'FR',
       langue: champs.langue || 'fr',
       appareil: navigator.userAgent.slice(0, 160),
-      appareil_id: (typeof TC_USER_ID === 'string' ? TC_USER_ID : undefined)   // mission 213 : reconnaître un appareil déjà vu
+      appareil_id: (typeof TC_USER_ID === 'string' ? TC_USER_ID : undefined),   // mission 213 : reconnaître un appareil déjà vu
+      invitation: (typeof tcInvitationGardee218 === 'function' ? tcInvitationGardee218() : undefined)   // mission 218 : le lien d'un ami
     }, false);
     tcPoserJeton(d.session.jeton);
+    try { localStorage.removeItem('tcInvitation218'); } catch (e) {}
     return d.compte;
+  },
+
+  /** Mission 218 : mon code d'invitation (ni e-mail ni numéro dedans). */
+  async invitationCode() {
+    const d = await tcAppel('GET', '/invitation/code');
+    return d && d.code;
   },
 
   /** Connexion par email ou téléphone. */
@@ -45292,6 +45309,173 @@ function tcTexteInvitationTimeCool(contact) {
     + 'TimeCool est un agenda qui parle aux autres agendas. Il simplifie la prise de rendez-vous, et m\u00eame la saisie d\'un rendez-vous gr\u00e2ce \u00e0 Charly IA.\n'
     + 'Crois-moi, tu vas \u00eatre surpris !\n'
     + 'Rejoins-moi sur TimeCool, on va optimiser notre temps : https://timecool.fr';
+}
+
+/* ══════════════════════════════════════════════════════════════
+   MISSION 218 (Charles, 26/12) : « 🎁 Inviter un ami », dans le panneau du compte (sous « Mon profil »).
+   Un geste : le partage du téléphone (pont Android partagerTexte, sinon navigator.share), avec un message court signé du
+   prénom et le lien d'installation ; sans partage : un écran simple (WhatsApp, e-mail, « Copier le lien »), sans aucun numéro
+   dans une adresse web. Le lien porte un code d'invitation (GET /invitation/code) qui ne dit ni e-mail ni numéro.
+   Arrivée avec ?invitation=CODE : le code est gardé sur l'appareil et part avec l'inscription. Le serveur rend alors les
+   deux contacts l'un de l'autre (champ ami218 de la fiche) ; ici, Charly l'annonce à chacun et propose de chercher un
+   premier moment ; rien n’entre dans l’agenda avant le oui de l’utilisateur. La notification de l'invitant passe par les heures calmes (mission 217).
+   Le bouton « 💌 Inviter sur TimeCool » des fiches de contacts ne change pas.
+   ══════════════════════════════════════════════════════════════ */
+var TC_INVITATION_GARDEE218 = 'tcInvitation218';      // le code reçu, sur cet appareil (jamais recopié)
+var TC_CODE_INVITATION218 = 'tcCodeInvitation218';    // mon code, gardé pour partager d'un geste
+var TC_AMIS_ANNONCES218 = 'tc_amis_annonces218';      // les amis déjà annoncés (recopié : un seul message par compte)
+var TC_LIEN_APP218 = 'https://timecool.fr/app/?installer=1';
+
+/** Au démarrage : un lien d'invitation (?invitation=CODE) est gardé 30 jours, puis retiré de l'adresse. */
+function tcLireInvitation218() {
+  let p = null;
+  try { p = new URLSearchParams(location.search); } catch (e) { return; }
+  const code = p ? String(p.get('invitation') || '') : '';
+  if (!code) return;
+  p.delete('invitation');
+  try { const q = p.toString(); history.replaceState(history.state, '', location.pathname + (q ? '?' + q : '') + location.hash); } catch (e) {}
+  if (!/^[a-z0-9]{6,16}$/i.test(code)) return;
+  try { localStorage.setItem(TC_INVITATION_GARDEE218, JSON.stringify({ code: code.toLowerCase(), le: Date.now() })); } catch (e) {}
+}
+tcLireInvitation218();
+
+/** Le code d'invitation reçu, s'il a moins de 30 jours ; sinon undefined. */
+function tcInvitationGardee218() {
+  try {
+    const g = JSON.parse(localStorage.getItem(TC_INVITATION_GARDEE218) || 'null');
+    if (g && typeof g.code === 'string' && Date.now() - Number(g.le || 0) < 30 * 86400000) return g.code;
+  } catch (e) {}
+  return undefined;
+}
+
+/** Le lien à partager : avec mon code si je l'ai, sinon le lien d'installation seul. */
+function tcLienInvitation218(code) {
+  return TC_LIEN_APP218 + (code ? '&invitation=' + encodeURIComponent(code) : '');
+}
+
+/** Le message, court, signé de mon prénom. */
+function tcMessageInvitation218(lien) {
+  const prenom = (typeof tcPrenomPresentable === 'function' && typeof userAccount !== 'undefined' && userAccount) ? tcPrenomPresentable(userAccount.firstname || '') : '';
+  return 'Salut ! J’utilise TimeCool, un agenda qui parle aux autres agendas. '
+    + 'Inscris-toi avec ce lien et nous serons tout de suite en contact : ' + lien
+    + (prenom ? '\n' + prenom : '');
+}
+
+/** Mon code d'invitation : celui gardé, sinon demandé au serveur (4 secondes au plus). Sans compte ni réseau : null. */
+async function tcCodeInvitation218() {
+  try { const c = localStorage.getItem(TC_CODE_INVITATION218); if (c && /^[a-z0-9]{6,16}$/.test(c)) return c; } catch (e) {}
+  if (typeof TC_BACKEND === 'undefined' || !TC_BACKEND.invitationCode || (typeof tcJeton === 'function' && !tcJeton())) return null;
+  try {
+    const code = await Promise.race([TC_BACKEND.invitationCode(), new Promise(function (r) { setTimeout(function () { r(null); }, 4000); })]);
+    if (code && /^[a-z0-9]{6,16}$/.test(code)) { try { localStorage.setItem(TC_CODE_INVITATION218, code); } catch (e) {} return code; }
+  } catch (e) {}
+  return null;
+}
+
+/** Le panneau du compte s'ouvre : le code est préparé, pour que le partage parte du geste lui-même. */
+function tcPreparerInvitation218() { tcCodeInvitation218(); }
+
+/** « 🎁 Inviter un ami » : le partage du téléphone ; sinon l'écran simple. */
+async function tcInviterAmi218() {
+  const code = await tcCodeInvitation218();
+  const lien = tcLienInvitation218(code);
+  const texte = tcMessageInvitation218(lien);
+  if (typeof window !== 'undefined' && window.TimeCoolNatif && typeof window.TimeCoolNatif.partagerTexte === 'function') {
+    try { window.TimeCoolNatif.partagerTexte(texte); return; } catch (e) {}
+  }
+  if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+    try { await navigator.share({ title: 'Inviter un ami', text: texte }); return; }
+    catch (e) { if (e && e.name === 'AbortError') return; }
+  }
+  tcEcranInvitation218(texte, lien);
+}
+
+/** Sans partage natif : WhatsApp, e-mail, « Copier le lien ». Aucun numéro dans les adresses. */
+function tcEcranInvitation218(texte, lien) {
+  const vieux = document.getElementById('tcInviter218');
+  if (vieux) vieux.remove();
+  const ov = document.createElement('div');
+  ov.className = 'msg-sheet-ov';
+  ov.id = 'tcInviter218';
+  ov.style.zIndex = '10050';
+  ov.onclick = function (e) { if (e.target === ov) ov.remove(); };
+  const bouton = 'display:block; width:100%; padding:12px; margin-top:8px; border-radius:12px; font-size:14px; font-weight:600; cursor:pointer; text-align:center; text-decoration:none; box-sizing:border-box;';
+  const wa = 'https://wa.me/?text=' + encodeURIComponent(texte);
+  const mail = 'mailto:?subject=' + encodeURIComponent('Rejoins-moi sur TimeCool') + '&body=' + encodeURIComponent(texte);
+  ov.innerHTML = '<div class="msg-sheet">'
+    + '<div class="msg-sheet-h">🎁 Inviter un ami</div>'
+    + '<div style="padding:4px 20px 10px; font-size:13px; color:var(--text-sec); line-height:1.5;">Envoie ce message à un ami. S’il s’inscrit avec ton lien, vous serez tout de suite contacts.</div>'
+    + '<div id="tcInviterTexte218" style="margin:0 20px; padding:10px 12px; background:var(--bg-soft); border-radius:10px; font-size:13px; color:var(--text); line-height:1.5; white-space:pre-wrap; word-break:break-word;">' + escapeHTMLSafe(texte) + '</div>'
+    + '<div style="padding:6px 20px 20px;">'
+    + '<a href="' + escapeHTMLSafe(wa) + '" target="_blank" rel="noopener" onclick="event.preventDefault(); tcOuvrirAilleurs(this.href);" style="' + bouton + ' background:#25a244; color:#fff;">WhatsApp</a>'
+    + '<a href="' + escapeHTMLSafe(mail) + '" onclick="event.preventDefault(); tcOuvrirAilleurs(this.href);" style="' + bouton + ' background:var(--g-blue); color:#fff;">E-mail</a>'
+    + '<button onclick="tcCopierLien218()" data-lien="' + escapeHTMLSafe(lien) + '" id="tcCopierLien218" style="' + bouton + ' background:var(--bg); color:var(--text); border:1.5px solid var(--border);">Copier le lien</button>'
+    + '</div></div>';
+  document.body.appendChild(ov);
+}
+
+async function tcCopierLien218() {
+  const b = document.getElementById('tcCopierLien218');
+  const lien = b ? b.getAttribute('data-lien') : TC_LIEN_APP218;
+  let fait = false;
+  // Certains navigateurs ne répondent jamais à la demande de presse-papier : une seconde au plus, puis la copie de secours.
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      fait = await Promise.race([navigator.clipboard.writeText(lien).then(function () { return true; }, function () { return false; }),
+        new Promise(function (r) { setTimeout(function () { r(false); }, 1000); })]);
+    }
+  } catch (e) {}
+  if (!fait) {
+    try { const t = document.createElement('textarea'); t.value = lien; document.body.appendChild(t); t.select(); fait = document.execCommand('copy'); t.remove(); } catch (e) {}
+  }
+  showToast(fait ? '🔗 Lien copié : colle-le dans un message' : '⚠️ Copie impossible : le lien est dans le message ci-dessus');
+}
+
+/** Les amis arrivés par une invitation, pas encore annoncés : Charly le dit, une fois, à chacun. */
+function tcAnnoncerAmis218() {
+  if (typeof contactsList === 'undefined' || !Array.isArray(contactsList) || typeof charlyIA === 'undefined') return;
+  let deja = [];
+  try { deja = JSON.parse(localStorage.getItem(TC_AMIS_ANNONCES218) || '[]'); } catch (e) {}
+  if (!Array.isArray(deja)) deja = [];
+  const nouveaux = contactsList.filter(function (c) { return c && c.ami218 && (c.ami218.role === 'invitant' || c.ami218.role === 'invite') && !c.blocked && deja.indexOf(String(c.referenceCompte || c.id)) < 0; });
+  if (!nouveaux.length) return;
+  nouveaux.forEach(function (c) {
+    deja.push(String(c.referenceCompte || c.id));
+    const prenom = (typeof tcPrenomPresentable === 'function' ? tcPrenomPresentable(c.name) : String(c.name || '').split(' ')[0]) || 'Ton ami';
+    const texte = c.ami218.role === 'invitant'
+      ? '🎁 Ton ami ' + prenom + ' a rejoint TimeCool, vos agendas peuvent se parler. Je l’ai ajouté à tes contacts.'
+      : '🎁 Bienvenue ! C’est ' + prenom + ' qui t’a invité sur TimeCool. ' + prenom + ' est déjà dans tes contacts : vos agendas peuvent se parler.';
+    charlyIA.history.push({ role: 'assistant', nature: 'reponse', content: texte, _ami218: { id: c.id, nom: c.name, prenom: prenom } });
+    if (typeof showToast === 'function') showToast(c.ami218.role === 'invitant' ? '🎁 ' + prenom + ' a rejoint TimeCool : Charly t’en dit plus' : '🎁 ' + prenom + ' t’a invité : Charly t’en dit plus');
+    // Sur l'écran verrouillé : ni nom ni rendez-vous (chef, 18/11) ; les heures calmes s'appliquent (mission 217).
+    if (c.ami218.role === 'invitant' && typeof tcNotifierCompteRendu === 'function') tcNotifierCompteRendu('Un ami a rejoint TimeCool grâce à toi : Charly t’en dit plus');
+  });
+  try { localStorage.setItem(TC_AMIS_ANNONCES218, JSON.stringify(deja.slice(-200))); } catch (e) {}
+  if (typeof tcSyncBientot === 'function') tcSyncBientot();
+  if (typeof renderCharlyChat === 'function') renderCharlyChat();
+}
+if (typeof setTimeout === 'function') setTimeout(function () { try { tcAnnoncerAmis218(); } catch (e) {} }, 4000);
+
+/** La bulle de Charly : ce qui s'est passé, comment revenir, puis un seul bouton pour chercher un premier moment. */
+function tcRendreAmi218(m) {
+  const a = m._ami218;
+  const html = escapeHTMLSafe(m.content)
+    + '<div style="margin-top:6px;">Pour l’enlever, ouvre sa fiche dans « Mes contacts ».</div>'
+    + (a._fait ? '' : '<div style="margin-top:6px;">Tu veux que je cherche un premier moment pour vous voir ? Rien n’entre dans ton agenda avant ton oui.</div>'
+      + '<button onclick="tcChercherAmi218(\'' + escapeHTMLSafe(String(a.id)).replace(/'/g, '') + '\')" style="margin-top:8px; padding:11px 12px; width:100%; background:#e8f0fe; color:#1a56b8; border:1.5px solid #c8d7ee; border-radius:10px; font-size:13px; font-weight:600; cursor:pointer; text-align:left;">📅 Chercher un créneau avec ' + escapeHTMLSafe(a.prenom) + '</button>');
+  return tcBulleCharly(html);
+}
+
+/** Le bouton : la phrase part à Charly comme si elle était tapée (elle se voit dans la conversation) ; rien n'entre dans l'agenda avant le oui. */
+async function tcChercherAmi218(id) {
+  const m = charlyIA.history.find(function (x) { return x && x._ami218 && String(x._ami218.id) === String(id); });
+  if (!m || m._ami218._fait) return;
+  m._ami218._fait = true;
+  if (typeof currentPage !== 'undefined' && currentPage !== 'assistant' && typeof navigate === 'function') navigate('assistant');
+  const champ = document.getElementById('charlyInput');
+  if (!champ) return;
+  champ.value = 'Trouve un créneau avec ' + String(m._ami218.nom || m._ami218.prenom);
+  await charlySendMessage();
 }
 
 function toggleContactMenu(e, contactId) {
@@ -47307,6 +47491,7 @@ async function tcSyncTour() {
     if (recus > 0) {
       // Le serveur a apporté du nouveau : les écrans doivent le montrer.
       if (typeof renderMenu === 'function') renderMenu();
+      if (typeof tcAnnoncerAmis218 === 'function') { try { tcAnnoncerAmis218(); } catch (e) {} }   // mission 218
       if (typeof updateBadges === 'function') updateBadges();
       if (typeof render === 'function') render();
       if (typeof currentPage !== 'undefined') {

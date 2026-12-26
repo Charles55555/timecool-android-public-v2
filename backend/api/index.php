@@ -4473,6 +4473,140 @@ function bienvenuesEnAttenteEnvoyer(): int
     return $envoyees;
 }
 
+/* ═══════════════════════════════════════════════════════════════
+   MISSION 218 (Charles, 26/12) : « 🎁 Inviter un ami ». Chaque compte a un code d'invitation (table invitation_codes,
+   créée par l'API) : 10 caractères tirés au sort, qui ne disent ni e-mail ni numéro. Un ami qui s'inscrit avec ce code :
+   les deux deviennent contacts l'un de l'autre (fiche avec nom et référence de compte, rien d'autre, champ ami218),
+   et l'application l'annonce à chacun. Code inconnu, compte de l'invitant fermé, ou soi-même : rien, sans erreur.
+   ═══════════════════════════════════════════════════════════════ */
+
+function invitationCodesTable(): void
+{
+    Db::req(
+        'CREATE TABLE IF NOT EXISTS invitation_codes (
+             compte_id BIGINT UNSIGNED NOT NULL,
+             code      VARCHAR(16)     NOT NULL,
+             cree_le   DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
+             PRIMARY KEY (compte_id),
+             UNIQUE KEY uk_invitation_code (code),
+             CONSTRAINT fk_invitation_compte FOREIGN KEY (compte_id) REFERENCES comptes (id) ON DELETE CASCADE
+         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
+    );
+}
+
+/** Le code d'invitation du compte, créé à la première demande. */
+function invitationCodeDuCompte(int $compteId): string
+{
+    invitationCodesTable();
+    $l = Db::un('SELECT code FROM invitation_codes WHERE compte_id = ?', [$compteId]);
+    if ($l !== null) {
+        return (string) $l['code'];
+    }
+    // Sans lettres ni chiffres qui se confondent (l, 1, o, 0, i).
+    $alphabet = 'abcdefghjkmnpqrstuvwxyz23456789';
+    for ($essai = 0; $essai < 5; $essai++) {
+        $code = '';
+        for ($i = 0; $i < 10; $i++) {
+            $code .= $alphabet[random_int(0, strlen($alphabet) - 1)];
+        }
+        try {
+            Db::req('INSERT INTO invitation_codes (compte_id, code) VALUES (?, ?)', [$compteId, $code]);
+            return $code;
+        } catch (PDOException $e) {
+            $l = Db::un('SELECT code FROM invitation_codes WHERE compte_id = ?', [$compteId]);
+            if ($l !== null) {
+                return (string) $l['code'];   // une autre demande l'a créé en même temps
+            }
+        }
+    }
+    throw new RuntimeException('code d invitation impossible a creer');
+}
+
+/** L'invitant de ce code, ou null (code mal formé, inconnu, compte fermé). */
+function invitationInvitant(?string $code): ?array
+{
+    if ($code === null || !preg_match('/^[a-z0-9]{6,16}$/i', $code)) {
+        return null;
+    }
+    invitationCodesTable();
+    return Db::un(
+        'SELECT c.* FROM invitation_codes i JOIN comptes c ON c.id = i.compte_id
+          WHERE i.code = ? AND c.cloture_le IS NULL LIMIT 1',
+        [strtolower($code)]
+    );
+}
+
+/**
+ * Dans le carnet du titulaire : la fiche de cette personne, marquée ami218 (rôle « invitant » chez celui qui a invité,
+ * « invite » chez l'ami). Une fiche qui existe déjà (même numéro, même e-mail ou même compte) est complétée ; une fiche
+ * bloquée ne change pas.
+ */
+function invitationContact(array $titulaire, array $personne, string $role): void
+{
+    $tel = Empreinte::normaliserTelephone((string) ($personne['telephone'] ?? ''));
+    $email = Empreinte::normaliserEmail((string) ($personne['email'] ?? ''));
+    $ami = ['role' => $role, 'le' => date('c')];
+    $fiches = Db::tous(
+        'SELECT uid, contenu FROM elements
+          WHERE compte_id = ? AND type = "contact" AND supprime = 0',
+        [$titulaire['id']]
+    );
+    foreach ($fiches as $f) {
+        $c = json_decode((string) $f['contenu'], true);
+        if (!is_array($c)) {
+            continue;
+        }
+        $memeTel = $tel !== '' && isset($c['phone']) && $c['phone'] !== ''
+            && Empreinte::normaliserTelephone((string) $c['phone']) === $tel;
+        $memeMail = $email !== '' && isset($c['email']) && $c['email'] !== ''
+            && Empreinte::normaliserEmail((string) $c['email']) === $email;
+        if ($memeTel || $memeMail || memeReference($c, $personne)) {
+            if (!empty($c['blocked'])) {
+                return;
+            }
+            if (empty($c['referenceCompte'])) {
+                $c['referenceCompte'] = (string) $personne['reference'];
+            }
+            $c['isTimeCool'] = true;
+            $c['ami218'] = $ami;
+            elementsPoser([[
+                'compte_id' => (int) $titulaire['id'], 'type' => 'contact',
+                'uid' => (string) $f['uid'], 'contenu' => $c,
+            ]]);
+            return;
+        }
+    }
+    $id = 'contact_' . bin2hex(random_bytes(6));
+    elementsPoser([[
+        'compte_id' => (int) $titulaire['id'], 'type' => 'contact', 'uid' => $id,
+        'contenu'   => [
+            'id'              => $id,
+            'name'            => texteSur(trim(($personne['prenom'] ?? '') . ' ' . ($personne['nom'] ?? ''))),
+            'phone'           => '',
+            'email'           => '',
+            'referenceCompte' => (string) $personne['reference'],
+            'isTimeCool'      => true,
+            'ami218'          => $ami,
+            'createdAt'       => date('c'),
+        ],
+    ]]);
+}
+
+/** Inscription avec un code d'invitation : les deux deviennent contacts. true si c'est fait. */
+function invitationAccepter(array $invite, ?string $code): bool
+{
+    if (empty($invite['id']) || empty($invite['reference'])) {
+        return false;
+    }
+    $invitant = invitationInvitant($code);
+    if ($invitant === null || (int) $invitant['id'] === (int) $invite['id']) {
+        return false;
+    }
+    invitationContact($invitant, $invite, 'invitant');
+    invitationContact($invite, $invitant, 'invite');
+    return true;
+}
+
 /** Envoie la bienvenue une fois la réponse partie. Un échec est noté au journal, jamais remonté à l'inscription. */
 function bienvenueEnvoyerPlusTard(array $compte): void
 {
@@ -4974,6 +5108,11 @@ switch ($route) {
             && Db::un('SELECT id FROM comptes WHERE telephone = ? LIMIT 1', [$telC]) !== null;
         Rep::ok(['email_deja_inscrit' => $emailPris, 'numero_deja_inscrit' => $telPris]);
 
+    // Mission 218 : mon code d'invitation, pour « 🎁 Inviter un ami ».
+    case 'GET /invitation/code':
+        $compte = Auth::compte();
+        Rep::ok(['code' => invitationCodeDuCompte((int) $compte['id'])]);
+
     case 'POST /inscription':
         $email = Entree::requis('email');
         if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
@@ -5137,6 +5276,14 @@ switch ($route) {
             bienvenueEnvoyerPlusTard($ligne ?? []);
         } catch (Throwable $e) {
             error_log('bienvenue : non programmee, compte ' . $id . ' : ' . $e->getMessage());
+        }
+
+        // Mission 218 : inscrit avec le lien d'un ami, les deux deviennent contacts. Un code inconnu : rien, sans erreur.
+        try {
+            $codeInvitation = Entree::corps()['invitation'] ?? null;
+            invitationAccepter($ligne ?? [], is_string($codeInvitation) && strlen($codeInvitation) <= 40 ? $codeInvitation : null);
+        } catch (Throwable $e) {
+            error_log('invitation : non appliquee, compte ' . $id . ' : ' . $e->getMessage());
         }
 
         Rep::ok([

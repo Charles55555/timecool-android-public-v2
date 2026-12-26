@@ -5249,3 +5249,18 @@ d'avant ; l'API est le filet. Suite verif-sync-deux-appareils199 (18) ; verif-sy
   créée par l’API, servie par GET /taches/rappels chaque minute). Le serveur compte à l’heure de Paris.
 - verif-calmes217 (38 vérifications, rouge sur l’ancien code) : Chrome (phrases, Paramètres, notifications à 23h, 6h31, 10h)
   et les fonctions de l’API jouées par PHP.
+
+## 26/12/2026 — Mission 218 : « 🎁 Inviter un ami » (Codeur V2)
+
+- Charles, 26/12 : dans le panneau du compte (rond aux initiales), « 🎁 Inviter un ami », juste sous « Mon profil ».
+- Un geste : le partage du téléphone. Android : nouveau pont TimeCoolNatif.partagerTexte (ACTION_SEND, MainActivity.java) ;
+  navigateur : navigator.share ; sans partage : un écran simple, WhatsApp (wa.me sans numéro), E-mail (mailto sans adresse),
+  « Copier le lien ». Message court signé du prénom, lien https://timecool.fr/app/?installer=1&invitation=CODE.
+- API : GET /invitation/code (code de 10 caractères tirés au sort, table invitation_codes créée par l’API, effacée avec le
+  compte) ; POST /inscription lit « invitation » : les deux deviennent contacts (nom et référence, champ ami218 « invitant » /
+  « invite ») ; code inconnu, mal formé, compte fermé : inscription normale, sans erreur.
+- Page : le code d’un lien est gardé 30 jours sur l’appareil et part avec l’inscription. À la synchronisation, Charly annonce
+  l’ami une fois (« Ton ami Paul a rejoint TimeCool, vos agendas peuvent se parler », ou « C’est Camille qui t’a invité »),
+  dit comment l’enlever, et propose « 📅 Chercher un créneau avec Paul » (la phrase part à Charly ; rien n’entre dans l’agenda avant le oui).
+  Notification de l’invitant sans nom, soumise aux heures calmes (mission 217). Le bouton des fiches ne change pas.
+- verif-inviter218 (Chrome, 21 vérifications) et verif-inviter218-e2e (API locale, 11), rouges sur l’ancien code.

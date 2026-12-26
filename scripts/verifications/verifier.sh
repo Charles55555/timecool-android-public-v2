@@ -417,6 +417,9 @@ lancer verif-photo215 "$PAGE"
 lancer verif-cgu216 "$PAGE"
 # Mission 217 : les heures calmes (Charly, Paramètres, notifications gardées, bienvenue du serveur).
 lancer verif-calmes217 "$PAGE" "$API"
+# Mission 218 : « 🎁 Inviter un ami » (panneau du compte, partage, lien avec code, l’ami annoncé par Charly ; contre l’API : les deux contacts).
+lancer verif-inviter218 "$PAGE"
+lancer verif-inviter218-e2e "$PAGE" "$API"
 # Mission 157 : page administrateur, comptes bloqués en bleu ciel et bouton « Comptes bloqués (N) ».
 lancer verif-comptes-bloques157 "$PAGE"
 # Mission 150 : « Petite IA de TimeCool (à venir) », page administrateur seulement.
