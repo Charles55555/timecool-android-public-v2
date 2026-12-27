@@ -5424,3 +5424,20 @@ d'avant ; l'API est le filet. Suite verif-sync-deux-appareils199 (18) ; verif-sy
   Muse ne sont pas listées : elles sont à eux, nos dossiers d’animations restent vides. Le dossier « Moi » reste vide
   (son contenu chez Muse est inconnu) ; le compte se lit dans « Ce que Charly sait de moi ».
 - Suite verif-fichiers225 (Chrome).
+
+## 27/12/2026 — Mission 226 : « Fichiers de Charly » corrigé d’après l’arbre de Muse montré en entier (Codeur V2)
+
+- Correction écrite par la session TimeCool 2.0. L’arbre suit l’ordre de Muse : 12 dossiers, 2 dossiers techniques,
+  8 fichiers. « L’apparence de Charly » a 4 sous-dossiers vides et « Ce que Charly prépare » en a 7. Noms en français.
+- Un encadré en italique en haut de chaque élément (dossier ouvert, fichier ouvert).
+- « Le carnet de Charly » (AGENTS) et « Mes appareils et mes branchements » (TOOLS) sont vides.
+- « Ce que Charly sait de moi » montre deux lignes vides de plus : « Comment t’appeler » et « Contexte ».
+- « Ce que Charly a retenu » : Faits, Préférences, Engagements, chacun « Rien n’est encore gardé. ».
+- Nouvelle page « 📜 Les règles de Charly » (workspace/system) : 9 règles reprises de sa consigne, en mots simples, puis
+  le niveau de « Ma confiance en Charly » et un bouton vers ce réglage. Un seul accès, le lien en haut de l’écran. Dans
+  l’arbre, le dossier se montre sans être un bouton (règle d’or 3).
+- « Quand Charly me parle » reste le miroir des heures calmes, avec un bouton vers leur écran.
+- Miroirs lus sans rien changer : version et empreintes de synchronisation, premiers pas, nombre de questions de l’aide.
+- « Ce que Charly écoute » reste vide : savoir si Google Agenda est relié demande au serveur une route qui relance aussi la
+  recopie vers Google.
+- Rien n’est écrit, rien de plus ne part à l’IA, aucune image de Muse. Suite verif-fichiers225 mise à jour.

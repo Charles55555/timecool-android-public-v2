@@ -420,7 +420,7 @@ lancer verif-calmes217 "$PAGE" "$API"
 # Mission 218 : « 🎁 Inviter un ami » (panneau du compte, partage, lien avec code, l’ami annoncé par Charly ; contre l’API : les deux contacts).
 lancer verif-inviter218 "$PAGE"
 lancer verif-inviter218-e2e "$PAGE" "$API"
-# Mission 225 : « Fichiers de Charly » (Paramètres, Mon Charly), l’arbre de Muse en lecture seule, miroirs calculés à l’affichage.
+# Missions 225 et 226 : « Fichiers de Charly » (Paramètres, Mon Charly), l’arbre de Muse en lecture seule, encadrés, « Les règles de Charly ».
 lancer verif-fichiers225 "$PAGE"
 # Mission 157 : page administrateur, comptes bloqués en bleu ciel et bouton « Comptes bloqués (N) ».
 lancer verif-comptes-bloques157 "$PAGE"
