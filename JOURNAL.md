@@ -5276,3 +5276,26 @@ d'avant ; l'API est le filet. Suite verif-sync-deux-appareils199 (18) ; verif-sy
 - Les alertes (sentinelle, veille hebdomadaire, contrôle des dates de la nuit) n’ont plus d’adresse en dur : la variable,
   sinon le fichier ~/.timecool-alertes-email (hors dépôt), sinon le courrier local du compte. Même adresse qu’avant, vérifié.
 - Laissé tel quel : « Directeur de la publication » dans les mentions légales (obligatoire). Rien ne change à l’écran.
+
+## 27/12/2026 — Mission 220 : l'appel vocal avec Charly, étape 1, la route du jeton (Codeur)
+
+- Charles veut parler à Charly comme au téléphone (étude du 26/12). Cette étape ne touche que l'API, rien ne change à l'écran.
+- `POST /voix/jeton` : compte connecté obligatoire (bloqué ou clôturé : 403). Le serveur demande à Gemini Live un jeton
+  éphémère (`v1beta/auth_tokens`), valable pour un seul appel. Ce jeton fige le modèle `models/gemini-live-1`, la voix
+  seule, les consignes en français et l'outil unique `demander_a_charly(phrase)`. La clé reste sur le serveur :
+  clé `gemini_live` de l'administrateur (Configuration IA), sinon `gemini_live_cle` dans config.php.
+- Limites : 5 minutes par appel (le jeton s'éteint au bout de la durée accordée) et 30 minutes par mois.
+  - Les secondes sont comptées dès le jeton, puis `POST /voix/fin` rend la part non utilisée. Au moins une minute
+    reste comptée par appel, et la durée dite par l'appli est bornée par l'horloge de la base.
+  - Si Google ne donne pas de jeton, rien n'est compté (502 et une phrase).
+- `GET /voix/etat` : voix activée ou non, minutes restantes, durée maximale de l'appel. M2 n'affichera l'icône combiné
+  que si l'appel peut marcher.
+- Sans clé (le cas d'aujourd'hui) : l'état dit « pas encore activé », le jeton répond 503 `voix_pas_activee`, rien ne
+  part chez Google.
+- Rien n'est enregistré : ni son, ni transcription. Seules les secondes sont gardées, dans `relais_compteurs`
+  (service `voix`, une ligne par mois). Pas de nouvelle table, pas de migration. La ligne part avec le compte.
+- Suite `verif-voix220` (53 vérifications, rouge sur l'ancien code) : deux API locales et un faux Google, l'une sans
+  clé, l'autre avec une clé d'essai (`TC_VOIX_CLE_ESSAI`, prise en compte seulement avec le faux service).
+- Au passage : verif-retard130 avait « 28 décembre » en dur. Le 27/12, c'est « demain », le jour des rendez-vous d'essai,
+  donc la suite était rouge toute la journée, quel que soit le code. Le jour sans rendez-vous est maintenant pris 10 jours
+  plus tard que la date du passage. Rien d'autre ne change dans la suite.

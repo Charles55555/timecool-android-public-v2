@@ -9,6 +9,8 @@ const os = require('os');
 const { spawnSync } = require('child_process');
 const page = fs.readFileSync(process.argv[2] || path.join(__dirname, '../../app/src/main/assets/index.html'), 'utf8');
 let ko = 0, ok = 0;
+// Le jour sans rendez-vous : 10 jours après le passage (jamais aujourd'hui ni demain, jours des rendez-vous d'essai ; jamais un 1er, écrit « 1er »).
+const JOUR_VIDE = (function () { let d = new Date(Date.now() + 10 * 86400000); if (d.getDate() === 1) d = new Date(d.getTime() + 86400000); return d.getDate() + ' ' + ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'][d.getMonth()]; })();
 const verifie = (l, c, d) => { if (c) ok++; else ko++; console.log('  ' + (c ? 'OK ' : 'KO ') + l + (!c && d !== undefined ? ' : ' + String(d).slice(0, 700) : '')); };
 
 console.log('-- Le code --');
@@ -78,7 +80,7 @@ const js = `<script>window.addEventListener('load', function () { setTimeout(asy
     // 4. Une période sans rendez-vous : le dire simplement.
     remettre();
     n0 = charlyIA.history.length;
-    await taper('Préviens mes patients du 28 décembre que j’aurai 10 minutes de retard');
+    await taper('Préviens mes patients du ${JOUR_VIDE} que j’aurai 10 minutes de retard');
     R.c4 = tout(n0);
     // 5. Une seule personne (contact nommé) : le chemin d'avant, inchangé.
     remettre();
@@ -119,7 +121,7 @@ else {
   verifie('« oui » : Paul prévenu par la messagerie TimeCool, le message de Marie prêt (SMS) ; Léo et le Garage ne reçoivent rien', S.o1.envoyes.length === 1 && /^Paul Martin : .*15 minutes de retard/.test(S.o1.envoyes[0]) && /Marie Durand/.test(S.o1.pret) && !/Léo|Garage/.test(S.o1.pret) && /C’est fait/.test(S.o1.dit) && /• Paul Martin : ton message est dans sa messagerie TimeCool\./.test(S.o1.dit), JSON.stringify(S.o1));
   verifie('« J’ai 30 minutes de retard, préviens tout le monde demain matin » : 30 minutes, demain matin ; « non » : rien ne part', /Je préviens 2 personnes de ton retard, demain matin/.test(S.c2) && /30 minutes de retard/.test(S.c2) && /je n’envoie rien/.test(S.o2.dit) && S.o2.envoyes === 0 && SANS(S.c2), JSON.stringify([S.c2, S.o2]));
   verifie('une période où personne n’est joignable : la ligne à part seulement, aucune question d’envoi', /Pour « Garage 2 », je n’ai pas de contact/.test(S.c3) && !/Je leur envoie|Je lui envoie/.test(S.c3) && S.q3 === false, JSON.stringify([S.c3, S.q3]));
-  verifie('une période sans rendez-vous : « Tu n’as aucun rendez-vous … 28 décembre : personne à prévenir. »', /^Tu n’as aucun rendez-vous [a-z]+ 28 décembre : personne à prévenir\.$/.test(S.c4), S.c4);
+  verifie('une période sans rendez-vous : « Tu n’as aucun rendez-vous … ' + JOUR_VIDE + ' : personne à prévenir. »', new RegExp('^Tu n’as aucun rendez-vous [a-z]+ ' + JOUR_VIDE + ' : personne à prévenir\\.$').test(S.c4), S.c4);
   verifie('examen : « Dis à Paul que mes rendez-vous de demain ont du retard », « Préviens Paul que … pour tous mes rendez-vous de demain » : Paul seul, son chemin d’avant (jamais Marie, jamais « Je préviens 2 personnes »)', /Paul/.test(S.c7) && !/Je préviens \d personne|Tu as combien de retard|Marie/.test(S.c7) && /Paul/.test(S.c7b) && !/Je préviens \d personne|Marie/.test(S.c7b), JSON.stringify([S.c7, S.c7b]));
   verifie('une seule personne (« Préviens Hugo… ») : la carte d’une personne (mission 175 : « Ok, tu es en retard de 10 minutes : je préviens Hugo, pour « Café avec Hugo » à … »)', /Ok, tu es en retard de 10 minutes : je préviens Hugo, pour « Café avec Hugo », aujourd’hui \S+ \d+ \S+ à 0?(\d+)h00\. Voici le message :\n« Bonjour Hugo, .* Je serai là vers \1h10\. »/.test(S.c5) && /Je lui envoie \?/.test(S.c5), S.c5);
   verifie('« Ajouter un contact » ouvre la fiche du rendez-vous, sur le choix du contact', S.ajout.modale === true && S.ajout.champ === true && S.ajout.courant === 'garage2', JSON.stringify(S.ajout));

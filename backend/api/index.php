@@ -845,6 +845,215 @@ function smsAlerterPlafond(int $plafond): void
     }
 }
 
+/* ═══════════════════════════════════════════════════════════════
+   MISSION 220 (Charles, 27/12) : l'appel vocal en direct avec Charly, étape 1 (la route du jeton).
+   Le téléphone ne voit jamais la clé de Google : le serveur demande à Gemini Live un jeton éphémère,
+   valable pour UN appel, qui fige le modèle, les consignes et l'outil unique demander_a_charly.
+   Le téléphone parle ensuite directement à Google avec ce jeton. Rien n'est enregistré chez nous :
+   ni son, ni transcription ; seulement les secondes d'appel par compte et par mois.
+   Limites : 5 minutes par appel (le jeton expire au bout de la durée accordée), 30 minutes par mois.
+   Compteur : la table relais_compteurs (pas de nouvelle table), une ligne par compte et par mois :
+     service 'voix', jour = le 1er du mois ;
+     n_jour   = secondes comptées dans le mois (l'appel en cours est compté en entier dès le jeton) ;
+     n_minute = secondes réservées par l'appel en cours, 0 quand il est terminé ;
+     minute   = début de l'appel en cours ; refus = demandes refusées pour le mois épuisé.
+   POST /voix/fin rend la part non utilisée (au moins 60 secondes restent comptées par appel).
+   Sans clé (le cas normal tant que Charles n'a pas activé la voix) : « pas encore activée », rien ne part.
+   ═══════════════════════════════════════════════════════════════ */
+
+const VOIX_MODELE = 'models/gemini-live-1';
+const VOIX_URL_JETON = 'https://generativelanguage.googleapis.com/v1beta/auth_tokens';
+const VOIX_SECONDES_APPEL = 300;
+const VOIX_SECONDES_MOIS = 1800;
+const VOIX_SECONDES_MINIMUM = 60;
+const VOIX_DEMARRAGE_SECONDES = 60;
+
+const VOIX_CONSIGNES = "Tu es Charly, l'assistant de l'agenda TimeCool. Tu es au téléphone avec l'utilisateur et tu le tutoies.\n"
+    . "Au début de l'appel, tu dis seulement : « Bonjour, je t'écoute. »\n"
+    . "Tu es seulement sa voix et ses oreilles. Pour toute demande (rendez-vous, agenda, contact, retard, question sur ses journées), "
+    . "tu appelles l'outil demander_a_charly avec sa phrase mot pour mot. Tu ne calcules jamais une date, tu ne décides rien toi-même, "
+    . "tu n'inventes aucune information sur son agenda.\n"
+    . "S'il parle une autre langue que le français, tu traduis sa phrase en français pour l'outil, puis tu lui réponds dans sa langue.\n"
+    . "Tu lis la réponse de l'outil telle quelle, sans rien ajouter ni retirer. Pendant que tu attends l'outil, tu dis seulement : « Je regarde. »\n"
+    . "Phrases courtes et simples.";
+
+const VOIX_OUTIL = [
+    'name'        => 'demander_a_charly',
+    'description' => "Transmet à Charly, mot pour mot et en français, ce que l'utilisateur vient de dire. "
+        . "Charly agit dans l'agenda avec ses règles habituelles et renvoie sa réponse, à lire telle quelle.",
+    'parameters'  => [
+        'type'       => 'OBJECT',
+        'properties' => [
+            'phrase' => ['type' => 'STRING', 'description' => "La phrase de l'utilisateur, mot pour mot, en français."],
+        ],
+        'required'   => ['phrase'],
+    ],
+];
+
+/**
+ * La clé de Gemini Live, ou null si la voix n'est pas activée. Lue à chaque appel, jamais gardée, jamais renvoyée.
+ * Ordre : la clé « gemini_live » de l'administrateur (Configuration IA, chiffrée en base), sinon config.php
+ * (« gemini_live_cle », sur le serveur seulement). Les vérifications locales seules (faux service TC_RELAIS_FAUX)
+ * peuvent en donner une fausse par TC_VOIX_CLE_ESSAI : elle ne part jamais ailleurs qu'au faux service.
+ */
+function voixCle(): ?string
+{
+    $faux = getenv('TC_RELAIS_FAUX');
+    $essai = getenv('TC_VOIX_CLE_ESSAI');
+    if (is_string($faux) && $faux !== '' && is_string($essai)) {
+        return $essai === '' ? null : $essai;
+    }
+    $chiffree = cleAdministrateur('gemini_live');
+    if ($chiffree !== null) {
+        $clair = Coffre::dechiffrer($chiffree);
+        if (is_string($clair) && trim($clair) !== '') {
+            return trim($clair);
+        }
+        error_log('voix : cle gemini_live illisible');
+    }
+    $conf = trim((string) Conf::get('gemini_live_cle', ''));
+    return $conf === '' ? null : $conf;
+}
+
+/** La ligne du mois de ce compte : [secondes comptées, secondes réservées par l'appel en cours, secondes depuis son début (horloge de la base)]. */
+function voixCompteur(int $compteId): array
+{
+    $l = Db::un(
+        "SELECT n_jour, n_minute, TIMESTAMPDIFF(SECOND, minute, NOW()) AS ecoulees FROM relais_compteurs WHERE compte_id = ? AND service = 'voix' AND jour = ?",
+        [$compteId, date('Y-m-01')]
+    );
+    return $l === null ? [0, 0, 0] : [(int) $l['n_jour'], (int) $l['n_minute'], max(0, (int) $l['ecoulees'])];
+}
+
+/** Ce que l'appli doit savoir : la voix est-elle activée, combien en reste-t-il ce mois-ci, combien dure au plus un appel. */
+function voixEtat(int $compteId, bool $active): array
+{
+    if (!$active) {
+        return [
+            'active'  => false,
+            'raison'  => 'pas_activee',
+            'message' => "L'appel vocal avec Charly n'est pas encore activé.",
+        ];
+    }
+    [$comptees] = voixCompteur($compteId);
+    $reste = max(0, VOIX_SECONDES_MOIS - $comptees);
+    $possible = $reste >= VOIX_SECONDES_MINIMUM;
+    $etat = [
+        'active'                  => true,
+        'appel_possible'          => $possible,
+        'secondes_restantes_mois' => $reste,
+        'minutes_restantes_mois'  => intdiv($reste, 60),
+        'secondes_max_appel'      => $possible ? min(VOIX_SECONDES_APPEL, $reste) : 0,
+        'minutes_par_mois'        => intdiv(VOIX_SECONDES_MOIS, 60),
+        'minutes_par_appel'       => intdiv(VOIX_SECONDES_APPEL, 60),
+    ];
+    if (!$possible) {
+        $etat['raison'] = 'limite_mois';
+        $etat['message'] = voixPhraseMoisEpuise();
+    }
+    return $etat;
+}
+
+function voixPhraseMoisEpuise(): string
+{
+    $mois = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+    $suivant = (int) date('n') % 12;
+    return 'Tu as utilisé tes ' . intdiv(VOIX_SECONDES_MOIS, 60) . " minutes d'appel de ce mois-ci. "
+        . "L'écrit reste illimité. Les minutes reviennent le 1er " . $mois[$suivant] . '.';
+}
+
+/** Un jeton pour un appel : les secondes sont comptées d'abord, rendues si Google ne donne pas de jeton. */
+function voixJeton(array $compte): never
+{
+    $id = (int) $compte['id'];
+    $cle = voixCle();
+    if ($cle === null) {
+        Rep::erreur(503, 'voix_pas_activee', "L'appel vocal avec Charly n'est pas encore activé.");
+    }
+    $mois = date('Y-m-01');
+    Db::req(
+        "INSERT IGNORE INTO relais_compteurs (compte_id, service, jour, minute, n_minute, n_jour) VALUES (?, 'voix', ?, NOW(), 0, 0)",
+        [$id, $mois]
+    );
+    [$comptees] = voixCompteur($id);
+    $duree = min(VOIX_SECONDES_APPEL, VOIX_SECONDES_MOIS - $comptees);
+    // Compté seulement s'il en reste assez, en une seule requête : deux demandes en même temps ne dépassent pas le mois.
+    $pris = $duree >= VOIX_SECONDES_MINIMUM ? Db::req(
+        "UPDATE relais_compteurs SET n_jour = n_jour + ?, n_minute = ?, minute = NOW()
+          WHERE compte_id = ? AND service = 'voix' AND jour = ? AND n_jour + ? <= ?",
+        [$duree, $duree, $id, $mois, $duree, VOIX_SECONDES_MOIS]
+    )->rowCount() : 0;
+    if ($pris !== 1) {
+        Db::req("UPDATE relais_compteurs SET refus = refus + 1 WHERE compte_id = ? AND service = 'voix' AND jour = ?", [$id, $mois]);
+        Rep::erreur(429, 'limite_mois', voixPhraseMoisEpuise());
+    }
+
+    $maintenant = time();
+    $format = static fn (int $t): string => gmdate('Y-m-d\TH:i:s\Z', $t);
+    $demande = [
+        'uses'                     => 1,
+        'expireTime'               => $format($maintenant + VOIX_DEMARRAGE_SECONDES + $duree),
+        'newSessionExpireTime'     => $format($maintenant + VOIX_DEMARRAGE_SECONDES),
+        'bidiGenerateContentSetup' => [
+            'model'                  => VOIX_MODELE,
+            'generationConfig'       => ['responseModalities' => ['AUDIO']],
+            'systemInstruction'      => ['parts' => [['text' => VOIX_CONSIGNES]]],
+            'tools'                  => [['functionDeclarations' => [VOIX_OUTIL]]],
+            'inputAudioTranscription' => new stdClass(),
+        ],
+    ];
+    [$code, $corps] = relaisAppeler(
+        VOIX_URL_JETON,
+        ['Content-Type: application/json', 'x-goog-api-key: ' . $cle],
+        json_encode($demande, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+        15
+    );
+    $r = json_decode($corps, true);
+    $jeton = is_array($r) && is_string($r['name'] ?? null) ? $r['name'] : '';
+    if ($code !== 200 || $jeton === '') {
+        Db::req(
+            "UPDATE relais_compteurs SET n_jour = GREATEST(0, CAST(n_jour AS SIGNED) - ?), n_minute = 0
+              WHERE compte_id = ? AND service = 'voix' AND jour = ?",
+            [$duree, $id, $mois]
+        );
+        // Le code seul : la réponse de Google pourrait citer la demande.
+        error_log('voix : pas de jeton, HTTP ' . $code . ', compte ' . $id);
+        Rep::erreur(502, 'voix_indisponible', "L'appel vocal ne marche pas pour le moment. Réessaie dans un instant, ou écris-moi.");
+    }
+    [$apres] = voixCompteur($id);
+    Rep::ok([
+        'active'                  => true,
+        'jeton'                   => $jeton,
+        'modele'                  => VOIX_MODELE,
+        'demarrer_avant'          => $format($maintenant + VOIX_DEMARRAGE_SECONDES),
+        'fin_au_plus_tard'        => $format($maintenant + VOIX_DEMARRAGE_SECONDES + $duree),
+        'secondes_max_appel'      => $duree,
+        'secondes_restantes_mois' => max(0, VOIX_SECONDES_MOIS - $apres),
+        'minutes_restantes_mois'  => intdiv(max(0, VOIX_SECONDES_MOIS - $apres), 60),
+    ]);
+}
+
+/** Fin d'appel : la part non utilisée revient. La durée dite par l'appli est bornée par l'heure du serveur et par la réserve. */
+function voixFin(array $compte): never
+{
+    $id = (int) $compte['id'];
+    $dites = Entree::corps()['secondes'] ?? null;
+    if (!is_int($dites) || $dites < 0) {
+        Rep::erreur(400, 'requete_invalide', 'Durée invalide.');
+    }
+    [, $reserve, $ecoulees] = voixCompteur($id);
+    if ($reserve > 0) {
+        $utilisees = max(VOIX_SECONDES_MINIMUM, min($dites, $ecoulees, $reserve));
+        $rendues = max(0, $reserve - $utilisees);
+        Db::req(
+            "UPDATE relais_compteurs SET n_jour = GREATEST(0, CAST(n_jour AS SIGNED) - ?), n_minute = 0
+              WHERE compte_id = ? AND service = 'voix' AND jour = ? AND n_minute = ?",
+            [$rendues, $id, date('Y-m-01'), $reserve]
+        );
+    }
+    Rep::ok(voixEtat($id, voixCle() !== null));
+}
+
 /** Le compte du relais. Bloqué ou clôturé : 403. */
 function relaisCompte(): array
 {
@@ -8141,6 +8350,17 @@ switch ($route) {
     case 'POST /relais/google/recherche':
     case 'POST /relais/google/traduction':
         relais(substr($chemin, strlen('/relais/')));
+
+    // Mission 220 : l'appel vocal avec Charly (jeton éphémère de Gemini Live, minutes par compte).
+    case 'GET /voix/etat':
+        $compteVoix = relaisCompte();
+        Rep::ok(voixEtat((int) $compteVoix['id'], voixCle() !== null));
+
+    case 'POST /voix/jeton':
+        voixJeton(relaisCompte());
+
+    case 'POST /voix/fin':
+        voixFin(relaisCompte());
 
     case 'POST /relais/tester':
         relaisTester();
