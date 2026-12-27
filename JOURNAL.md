@@ -5409,3 +5409,18 @@ d'avant ; l'API est le filet. Suite verif-sync-deux-appareils199 (18) ; verif-sy
 - Suite `verif-whatsapp224` (38 vérifications) : deux API locales et un faux Meta, l'une sans configuration, l'autre avec
   une configuration d'essai (prise en compte seulement avec le faux service), et un compte de test. Les phrases de Charles
   des missions 222 et 223 sont envoyées par WhatsApp, et leurs réponses sont celles de l'application.
+
+## 27/12/2026 — Mission 225 : « Fichiers de Charly », l’arbre de Muse en lecture seule (Codeur V2)
+
+- Décision de Charles du 27/12 : la même arborescence que Muse (dossiers, sous-dossiers, fichiers), sauf les agendas et
+  les éléments purement techniques. Cahier de la session TimeCool 2.0, mission 1 seulement.
+- Paramètres : un bloc « 🤖 Mon Charly » entre « Messages d’annulation & retards » et « Message d’absence », une ligne « 📁 Fichiers de Charly ». La fenêtre
+  montre l’arbre dans l’ordre de Muse (12 dossiers, 2 dossiers techniques, 8 fichiers), noms en français, vides compris ;
+  chaque dossier dit son nombre d’éléments, chaque fichier sa taille et sa date, ou « Vide ».
+- Un fichier s’ouvre avec sa note en tête : à quoi il sert, mis à jour quand, où le modifier (ou « tu ne peux pas le
+  modifier »). Cinq miroirs calculés à l’affichage : heures calmes, niveau de confiance, compte (prénom, ville, langue,
+  fuseau), Charly et sa langue, quatre règles de TimeCool.
+- Rien n’est écrit (ni appareil, ni elements), rien de plus ne part à l’IA, ni crayon ni effacer. Les vidéos et images de
+  Muse ne sont pas listées : elles sont à eux, nos dossiers d’animations restent vides. Le dossier « Moi » reste vide
+  (son contenu chez Muse est inconnu) ; le compte se lit dans « Ce que Charly sait de moi ».
+- Suite verif-fichiers225 (Chrome).

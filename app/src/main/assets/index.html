@@ -11412,6 +11412,301 @@ function tcBlocConfiance() {
     + '</div>';
 }
 
+/*
+ * Mission 225 (Charles, 27/12) : « Fichiers de Charly », la même arborescence que Muse (Bibliothèque, Fichiers système),
+ * en lecture seule. Paramètres, « Mon Charly », « Fichiers de Charly ». Les clés sont les chemins de Muse ; à l'écran,
+ * seulement les noms en français. L'arbre est calculé à l'affichage : rien n'est écrit (ni localStorage, ni elements),
+ * rien de plus ne part à l'IA. Cinq fichiers montrent déjà une donnée qui existe ailleurs (miroirs, jamais recopiés) :
+ * heures calmes (217), « Ma confiance en Charly », compte, Charly et sa langue, règles de TimeCool. Tout le reste est vide.
+ * Écartés comme chez le cahier : agendas, .bun, .cache, .local, .pki, .ssh, verrous ; et les vidéos et images de Muse
+ * (elles sont à eux : nos dossiers d'animations restent vides tant que celles de Charly ne sont pas faites).
+ */
+var _tcFichiersOuverts225 = {};
+
+function tcFichiersCompte225() {
+  return (typeof userAccount !== 'undefined' && userAccount) ? userAccount : {};
+}
+
+function tcFichiersLangue225() {
+  const code = (typeof tcLangueCourante === 'function') ? tcLangueCourante() : 'fr';
+  return (typeof tcNomDeLangue === 'function') ? tcNomDeLangue(code, code) : code;
+}
+
+function tcFichiersFuseau225() {
+  try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; }
+}
+
+/** Les lignes d'un fichier miroir : [libellé, valeur]. Une valeur vide se lit « pas encore indiqué ». */
+const TC_FICHIERS_CONTENUS225 = {
+  'AGENTS.md': function () {
+    return [
+      ['1.', 'Charly suit le niveau choisi dans « Ma confiance en Charly ».'],
+      ['2.', 'Pendant tes heures calmes, Charly ne t’envoie aucune notification. Les rappels de tes rendez-vous sonnent quand même.'],
+      ['3.', 'Les créneaux que Charly propose suivent tes préférences.'],
+      ['4.', 'Charly te dit ce qu’il a fait, puis comment revenir en arrière.']
+    ];
+  },
+  'IDENTITY.md': function () {
+    return [['Nom :', 'Charly', true], ['Langue :', tcFichiersLangue225(), true]];
+  },
+  'PROACTIVE_PREFERENCES.md': function () {
+    const hc = (typeof tcHeuresCalmes217 === 'function') ? tcHeuresCalmes217() : null;
+    return [
+      ['Heures calmes :', hc && typeof tcCalmesTexte217 === 'function' ? tcCalmesTexte217(hc) : 'aucune'],
+      ['Parle-moi de :', 'rien pour l’instant'],
+      ['Ne me parle jamais de :', 'rien pour l’instant']
+    ];
+  },
+  'TOOLS.md': function () {
+    const n = (typeof tcConfianceCharly === 'function') ? tcConfianceCharly(true) : 1;
+    const p = (typeof TC_CONFIANCE_PROFILS !== 'undefined') ? TC_CONFIANCE_PROFILS.filter(function (x) { return x.n === n; })[0] : null;
+    return [
+      ['Niveau choisi :', 'Profil ' + n],
+      ['', p ? p.texte : ''],
+      ['Ce que Charly sait faire :', ''],
+      ['-', 'chercher un créneau libre'],
+      ['-', 'noter un rendez-vous dans ton agenda'],
+      ['-', 'décaler ou annuler un rendez-vous'],
+      ['-', 'prévenir un contact de ton retard']
+    ];
+  },
+  'USER.md': function () {
+    const a = tcFichiersCompte225();
+    const ou = function (v) { v = String(v || '').trim(); return v || 'pas encore indiqué'; };
+    return [
+      ['Prénom :', ou(a.firstname || a.firstName || a.prenom), !!String(a.firstname || a.firstName || a.prenom || '').trim()],
+      ['Ville :', ou([a.zip, a.city].filter(Boolean).join(' ')), !![a.zip, a.city].filter(Boolean).length],
+      ['Langue :', ou(tcFichiersLangue225()), true],
+      ['Fuseau horaire :', ou(tcFichiersFuseau225()), !!tcFichiersFuseau225()]
+    ];
+  }
+};
+
+/*
+ * L'arbre, dans l'ordre de Muse : d'abord les dossiers, puis les dossiers techniques gardés, puis les fichiers.
+ * Dossier : { k, n, e: [enfants] }. Fichier : { k, n, s: à quoi il sert, m: mis à jour, g: 'miroir' | 'tech' | 'vide',
+ * ou: où le modifier (miroir) }.
+ */
+function tcFichierTech225(k, n, s) { return { k: k, n: n, s: s, m: 'jamais pour l’instant, il est vide.', g: 'tech' }; }
+function tcFichierVide225(k, n, s) { return { k: k, n: n, s: s, m: 'jamais pour l’instant, il est vide.', g: 'vide' }; }
+
+const TC_FICHIERS_ARBRE225 = [
+  { k: 'agents', n: 'Mes assistants', e: [] },
+  { k: 'assets', n: 'L’apparence de Charly', e: [
+    { k: 'artifacts', n: 'Créations de Charly', e: [
+      { k: 'icons', n: 'Icônes', e: [] }
+    ] },
+    { k: 'avatar', n: 'Le visage de Charly', e: [
+      { k: 'default_dances', n: 'Ses mouvements', e: [
+        { k: 'jb_optimized_v1', n: 'Mouvements, version 1', e: [] },
+        tcFichierTech225('catalog.json', 'Liste des mouvements', 'la liste des petites animations de Charly, avec un nom en français pour chacune.')
+      ] },
+      { k: 'looks', n: 'Ses tenues', e: [
+        { k: 'halloween', n: 'Tenues d’Halloween', e: [
+          tcFichierTech225('catalog.json', 'Liste des tenues', 'la liste des tenues de Charly pour Halloween.')
+        ] }
+      ] },
+      { k: 'reference', n: 'Réglages et animations du visage', e: [
+        { k: 'aod', n: 'Écran en veille', e: [] },
+        { k: 'hatch_green', n: 'Animations sur fond vert', e: [] },
+        { k: 'hatch_rgba', n: 'Animations sur fond transparent', e: [] },
+        { k: 'on_request', n: 'Images à la demande', e: [] },
+        tcFichierTech225('advanced-avatar-motion-specs.json', 'Mouvements détaillés', 'dire comment le visage de Charly bouge.'),
+        tcFichierTech225('avatar-states.json', 'États du visage', 'la liste des états du visage de Charly, par exemple « Charly attend » ou « Charly en appel ».'),
+        tcFichierTech225('call-portrait-defaults.json', 'Portrait d’appel, par défaut', 'le cadrage du visage de Charly pendant un appel.'),
+        tcFichierTech225('call-portrait-specs.json', 'Portrait d’appel, détails', 'les tailles et les marges du visage de Charly pendant un appel.'),
+        tcFichierTech225('coop-avatar-image-variants.json', 'Charly à plusieurs, images', 'les images de Charly quand il parle avec d’autres assistants.'),
+        tcFichierTech225('coop-avatar-states.json', 'Charly à plusieurs, états', 'les états du visage de Charly quand il parle avec d’autres assistants.'),
+        tcFichierTech225('custom-wakeword-avatar-states.json', 'Réveil à la voix', 'le visage de Charly quand on l’appelle par son nom.'),
+        tcFichierTech225('mango-loop-status-briefs.json', 'Petites phrases d’état', 'le court texte montré avec chaque animation, par exemple « Je prépare ta réservation… ».'),
+        tcFichierTech225('on-request-images.json', 'Images à la demande, liste', 'la liste des images de Charly faites seulement quand on en a besoin.'),
+        tcFichierTech225('status-video-specs.json', 'Règles des animations', 'la durée, la taille et la boucle de chaque animation de Charly.')
+      ] }
+    ] },
+    { k: 'ideas', n: 'Idées', e: [] },
+    { k: 'onboarding_tour', n: 'Visite de départ', e: [] }
+  ] },
+  { k: 'channels', n: 'Où Charly me parle', e: [] },
+  { k: 'config', n: 'Réglages', e: [
+    tcFichierTech225('feed-cold-start-subjects.json', 'Sujets proposés au départ', 'les sujets proposés à un nouveau compte.'),
+    tcFichierTech225('filesystem_watch_hashes.initialized', 'Synchronisation prête', 'dire que la synchronisation entre tes appareils est prête.'),
+    tcFichierTech225('filesystem_watch_hashes.json', 'Empreintes de synchronisation', 'reconnaître ce qui a changé entre tes appareils.'),
+    tcFichierVide225('home.yaml', 'Mon écran d’accueil', 'l’ordre des tuiles de ton écran d’accueil.'),
+    tcFichierTech225('ideas-research-capabilities.json', 'Ce que Charly sait chercher', 'la liste de ce que Charly sait chercher pour toi.'),
+    tcFichierTech225('onboarding-starter-cards.json', 'Mes premiers pas', 'les cartes montrées au premier lancement de TimeCool.'),
+    tcFichierVide225('skills.yaml', 'Mes services branchés', 'la liste des services que tu branches à Charly. Aucun n’est branché.'),
+    tcFichierTech225('workspace-state.json', 'État de ce que Charly prépare', 'le résumé de ce qui attend ton oui.')
+  ] },
+  { k: 'data', n: 'Mes données', e: [] },
+  { k: 'docs', n: 'Aide de Charly', e: [] },
+  { k: 'dreams', n: 'Ce que Charly a appris cette nuit', e: [
+    { k: 'alignment', n: 'Ce que Charly a compris de moi', e: [
+      { k: 'derived', n: 'La synthèse', e: [
+        tcFichierVide225('ALIGNMENT_SYNTHESIS.md', 'Ce que Charly a appris cette nuit', 'Charly y écrira ce qu’il a compris de toi pour mieux t’aider. Cette fonction n’est pas allumée.')
+      ] },
+      { k: 'topics', n: 'Par sujet', e: [] }
+    ] }
+  ] },
+  { k: 'hooks', n: 'Quand ceci arrive, Charly fait cela', e: [] },
+  { k: 'memory', n: 'Mes notes du jour', e: [] },
+  { k: 'subscriptions', n: 'Les sujets que je suis', e: [] },
+  { k: 'user', n: 'Moi', e: [] },
+  { k: 'workspace', n: 'Ce que Charly prépare', e: [] },
+  { k: '.hatch-db-change-signals', n: 'Signaux de synchronisation', e: [] },
+  { k: '.stagged-uploads', n: 'Fichiers en cours d’envoi', e: [] },
+  { k: 'AGENTS.md', n: 'Règles de travail de Charly', s: 'les règles que Charly suit dans TimeCool.', m: 'quand TimeCool change ses règles.', g: 'tech' },
+  tcFichierVide225('HEARTBEAT.md', 'Ce que Charly surveille pour moi', 'une surveillance par ligne.'),
+  { k: 'IDENTITY.md', n: 'Qui est Charly', s: 'le nom de Charly et la langue dans laquelle il te parle.', m: 'dès que tu changes la langue.', g: 'miroir', ou: '« Paramètres », puis « Langue de l’application »' },
+  tcFichierVide225('MEMORY.md', 'Ce que Charly a retenu', 'un souvenir par ligne, avec sa date.'),
+  { k: 'PROACTIVE_PREFERENCES.md', n: 'Quand Charly me parle', s: 'les heures où Charly ne t’envoie aucune notification.', m: 'dès que tu changes tes heures calmes.', g: 'miroir', ou: '« Paramètres », puis « Heures calmes »' },
+  tcFichierVide225('SOUL.md', 'Comment Charly se comporte', 'les règles de caractère de Charly.'),
+  { k: 'TOOLS.md', n: 'Ce que Charly a le droit de faire', s: 'jusqu’où Charly peut agir sans toi, et ce qu’il sait faire.', m: 'dès que tu changes ton niveau de confiance.', g: 'miroir', ou: '« Paramètres », puis « Ma confiance en Charly »' },
+  { k: 'USER.md', n: 'Ce que Charly sait de moi', s: 'ton prénom, ta ville, ta langue et ton fuseau horaire.', m: 'dès que tu changes ton profil ou ta langue.', g: 'miroir', ou: '« Mon profil »' }
+];
+
+/** Le nœud d'un chemin (« assets/avatar/looks »), ou null. */
+function tcFichierParChemin225(chemin) {
+  let liste = TC_FICHIERS_ARBRE225, trouve = null;
+  String(chemin).split('/').forEach(function (k) {
+    trouve = liste ? (liste.filter(function (x) { return x.k === k; })[0] || null) : null;
+    liste = trouve && trouve.e ? trouve.e : null;
+  });
+  return trouve;
+}
+
+/** Les lignes d'un fichier : celles du miroir, ou aucune. */
+function tcFichierLignes225(chemin) {
+  const f = TC_FICHIERS_CONTENUS225[chemin];
+  if (!f) return [];
+  try { return f(); } catch (e) { return []; }
+}
+
+/** Le texte du fichier, comme il serait enregistré : sert à sa taille. */
+function tcFichierTexte225(chemin) {
+  return tcFichierLignes225(chemin).map(function (l) { return (l[0] ? l[0] + ' ' : '') + (l[1] || ''); }).join('\n');
+}
+
+function tcFichierTaille225(chemin) {
+  const t = tcFichierTexte225(chemin);
+  if (!t) return 0;
+  try { return new TextEncoder().encode(t).length; } catch (e) { return t.length; }
+}
+
+function tcElements225(n) { return n + (n > 1 ? ' éléments' : ' élément'); }
+
+function tcFichierInfo225(chemin) {
+  const o = tcFichierTaille225(chemin);
+  if (!o) return 'Vide';
+  const taille = o < 1024 ? o + ' octets' : String(Math.round(o / 102.4) / 10).replace('.', ',') + ' Ko';
+  return taille + ' · à jour le ' + new Date().toLocaleDateString('fr-FR');
+}
+
+function tcEchapper225(s) {
+  return (typeof escapeHTMLSafe === 'function') ? escapeHTMLSafe(String(s)) : String(s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; });
+}
+
+/** Les lignes de l'arbre, dossiers ouverts compris. */
+function tcFichiersLignesHTML225(liste, base, prof) {
+  return liste.map(function (x) {
+    const chemin = base ? base + '/' + x.k : x.k;
+    const retrait = 'padding:10px 16px 10px ' + (16 + prof * 18) + 'px;';
+    const attr = ' data-chemin="' + tcEchapper225(chemin) + '"';
+    if (x.e) {
+      const ouvert = !!_tcFichiersOuverts225[chemin];
+      return '<div class="tc-fichier225" role="button" aria-expanded="' + ouvert + '"' + attr + ' onclick="tcBasculerDossier225(this.getAttribute(\'data-chemin\'))" style="' + retrait + ' border-top:1px solid var(--border); cursor:pointer; display:flex; gap:10px; align-items:center;">'
+        + '<span style="font-size:18px;">' + (ouvert ? '📂' : '📁') + '</span>'
+        + '<span style="flex:1;"><span style="display:block; font-size:14px; color:var(--text);">' + tcEchapper225(x.n) + '</span>'
+        + '<span style="display:block; font-size:11px; color:var(--text-sec);">' + tcElements225(x.e.length) + '</span></span>'
+        + '<span style="font-size:13px; color:var(--text-sec);">' + (ouvert ? '▾' : '›') + '</span></div>'
+        + (ouvert ? tcFichiersLignesHTML225(x.e, chemin, prof + 1) : '');
+    }
+    return '<div class="tc-fichier225" role="button"' + attr + ' onclick="tcOuvrirFichier225(this.getAttribute(\'data-chemin\'))" style="' + retrait + ' border-top:1px solid var(--border); cursor:pointer; display:flex; gap:10px; align-items:center;">'
+      + '<span style="font-size:18px;">📄</span>'
+      + '<span style="flex:1;"><span style="display:block; font-size:14px; color:var(--text);">' + tcEchapper225(x.n) + '</span>'
+      + '<span style="display:block; font-size:11px; color:var(--text-sec);">' + tcFichierInfo225(chemin) + '</span></span></div>';
+  }).join('');
+}
+
+function tcFichiersTraduire225() {
+  if (typeof currentLanguage !== 'undefined' && currentLanguage && currentLanguage !== 'fr' && typeof translatePageWithGoogle === 'function') {
+    setTimeout(function () { translatePageWithGoogle(currentLanguage, true); }, 60);
+  }
+}
+
+/** La fenêtre : l'arbre (sans chemin) ou un fichier ouvert. Le début est toujours en haut. */
+function tcFichiersRendre225(chemin) {
+  let ov = document.getElementById('tcFichiers225');
+  if (!ov) {
+    ov = document.createElement('div');
+    ov.className = 'msg-sheet-ov';
+    ov.id = 'tcFichiers225';
+    ov.style.zIndex = '10050';
+    ov.onclick = function (e) { if (e.target === ov) ov.remove(); };
+    document.body.appendChild(ov);
+  }
+  const bouton = 'width:100%; padding:12px; border:1.5px solid var(--border); border-radius:12px; font-size:14px; font-weight:600; cursor:pointer; background:var(--bg); color:var(--text);';
+  let html;
+  const f = chemin ? tcFichierParChemin225(chemin) : null;
+  if (f && !f.e) {
+    const lignes = tcFichierLignes225(chemin);
+    const peut = f.g === 'miroir' ? 'Tu peux le modifier dans ' + f.ou + '.'
+      : (f.g === 'tech' ? 'Ce fichier sert à TimeCool, tu ne peux pas le modifier.'
+        : 'Il est vide pour l’instant. Tu pourras le modifier ou l’effacer quand Charly s’en servira.');
+    html = '<div class="msg-sheet-h" id="tcFichierTitre225">📄 ' + tcEchapper225(f.n) + '</div>'
+      + '<div id="tcFichierNote225" style="padding:0 20px 12px; font-size:12.5px; font-style:italic; color:var(--text-sec); line-height:1.5;">'
+      + '<div>À quoi sert ce fichier : ' + tcEchapper225(f.s) + '</div>'
+      + '<div>Mis à jour : ' + tcEchapper225(f.m) + '</div>'
+      + '<div>' + tcEchapper225(peut) + '</div></div>'
+      + '<div id="tcFichierContenu225" style="margin:0 20px 14px; padding:12px 14px; border:1px solid var(--border); border-radius:10px; background:var(--bg-soft); font-size:13.5px; line-height:1.6; color:var(--text);">'
+      + (lignes.length ? lignes.map(function (l) {
+          return '<div>' + (l[0] ? '<span>' + tcEchapper225(l[0]) + '</span> ' : '')
+            + (l[1] ? '<span' + (l[2] ? ' data-notranslate' : '') + '>' + tcEchapper225(l[1]) + '</span>' : '') + '</div>';
+        }).join('') : '<div style="color:var(--text-sec);">Ce fichier est vide.</div>')
+      + '</div>'
+      + '<div style="padding:0 20px 8px;"><button id="tcFichierRetour225" onclick="tcFichiersRendre225()" style="' + bouton + '">‹ Retour aux dossiers</button></div>';
+  } else {
+    html = '<div class="msg-sheet-h">📁 Fichiers de Charly</div>'
+      + '<div style="padding:0 20px 12px; font-size:13px; color:var(--text-sec); line-height:1.5;">Les dossiers et les fichiers de Charly, en lecture. Touche un dossier pour l’ouvrir, un fichier pour le lire.</div>'
+      + '<div id="tcFichiersArbre225" style="border-bottom:1px solid var(--border); margin-bottom:14px;">' + tcFichiersLignesHTML225(TC_FICHIERS_ARBRE225, '', 0) + '</div>'
+      + '<div style="padding:0 20px 8px;"><button id="tcFichiersFermer225" onclick="var o=document.getElementById(\'tcFichiers225\'); if (o) o.remove();" style="' + bouton + '">Fermer</button></div>';
+  }
+  ov.innerHTML = '<div class="msg-sheet">' + html + '</div>';
+  const feuille = ov.querySelector('.msg-sheet');
+  if (feuille) feuille.scrollTop = 0;
+  tcFichiersTraduire225();
+  return ov;
+}
+
+function tcOuvrirFichiers225() {
+  _tcFichiersOuverts225 = {};
+  tcFichiersRendre225();
+}
+
+function tcOuvrirFichier225(chemin) {
+  tcFichiersRendre225(chemin);
+}
+
+/** Ouvre ou referme un dossier ; l'arbre seul est redessiné, la ligne touchée reste en vue. */
+function tcBasculerDossier225(chemin) {
+  _tcFichiersOuverts225[chemin] = !_tcFichiersOuverts225[chemin];
+  const arbre = document.getElementById('tcFichiersArbre225');
+  if (!arbre) { tcFichiersRendre225(); return; }
+  arbre.innerHTML = tcFichiersLignesHTML225(TC_FICHIERS_ARBRE225, '', 0);
+  const ligne = Array.from(arbre.querySelectorAll('.tc-fichier225')).filter(function (x) { return x.getAttribute('data-chemin') === chemin; })[0];
+  if (ligne && ligne.scrollIntoView) { try { ligne.scrollIntoView({ block: 'nearest' }); } catch (e) {} }
+  tcFichiersTraduire225();
+}
+
+/** L'entrée dans Paramètres : « Mon Charly », une ligne « Fichiers de Charly ». */
+function tcBlocMonCharly225() {
+  return '<div id="tcMonCharly225" style="background:var(--bg); border:1px solid var(--border); border-radius:12px; overflow:hidden; margin-bottom:16px;">'
+    + '<div style="padding:14px 16px; background:var(--bg-soft); font-size:12px; font-weight:600; text-transform:uppercase; color:var(--text-sec);">🤖 Mon Charly</div>'
+    + '<div onclick="tcOuvrirFichiers225()" id="tcFichiersLigne225" style="padding:12px 16px; border-top:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; cursor:pointer;">'
+    + '<div style="flex:1;"><div style="font-size:14px;">📁 Fichiers de Charly</div><div style="font-size:11px; color:var(--text-sec);">Ses dossiers et ses fichiers, en lecture.</div></div>'
+    + '<div style="font-size:13px; color:var(--g-blue);">Ouvrir ›</div></div>'
+    + '</div>';
+}
+
 function renderSettingsInterne() {
   document.getElementById('settingsContent').innerHTML = `
     ${TC_CONFIANCE_VISIBLE ? tcBlocConfiance() : ''}
@@ -11427,6 +11722,8 @@ function renderSettingsInterne() {
       </div>
       <div id="tcMsgModeles"></div>
     </div>
+
+    ${typeof tcBlocMonCharly225 === 'function' ? tcBlocMonCharly225() : ''}
 
     <div style="background:var(--bg); border:1px solid var(--border); border-radius:12px; overflow:hidden; margin-bottom:16px;">
       <div style="padding:14px 16px; background:var(--bg-soft); font-size:12px; font-weight:600; text-transform:uppercase; color:var(--text-sec);">🏖️ Message d'absence</div>
