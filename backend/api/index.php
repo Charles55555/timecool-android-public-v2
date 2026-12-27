@@ -1054,6 +1054,338 @@ function voixFin(array $compte): never
     Rep::ok(voixEtat($id, voixCle() !== null));
 }
 
+// ═══════════════════════════════════════════════════════════
+//  MISSION 224 (Charles, 27/12) : CHARLY DANS WHATSAPP, ÉTAPE 1
+// ═══════════════════════════════════════════════════════════
+// La Cloud API de Meta envoie chaque message reçu à POST /whatsapp/webhook (signé avec le secret de l'application Meta).
+// - Sans configuration complète (jeton, secret, jeton de vérification, identifiant du numéro) : la route n'existe pas (404),
+//   rien ne répond, rien ne part chez Meta, rien ne se voit dans l'application.
+// - Numéro reconnu par comptes.telephone (confirmé par SMS à l'inscription) : Charly répond avec le moteur de l'application
+//   (backend/whatsapp/charly-whatsapp.js charge index.html : une seule source de vérité), texte seul, dans la fenêtre de 24 h
+//   (on ne répond qu'à un message qui vient d'arriver). Ce qu'il note est écrit dans `elements` : le téléphone le reçoit à la
+//   synchro suivante.
+// - Numéro inconnu : rien n'est montré, une phrase d'accueil et le lien d'installation.
+// - « STOP » : on n'écrit plus à ce numéro (noté dans le dossier privé) ; « REPRENDRE » rouvre.
+// - Les secrets restent dans la configuration du serveur ; aucun contenu de message ni numéro dans le journal du serveur.
+const WHATSAPP_GRAPH = 'https://graph.facebook.com/';
+const WHATSAPP_VERSION = 'v23.0';
+const WHATSAPP_INSTALLER = 'https://timecool.fr/installer/';
+const WHATSAPP_ACCUEIL = 'Bonjour, je suis Charly, l’assistant de TimeCool. Je ne trouve pas de compte TimeCool avec ce numéro. '
+    . 'Pour que je gère ton agenda ici, installe TimeCool avec ce numéro de portable : ' . WHATSAPP_INSTALLER;
+const WHATSAPP_STOP = 'C’est noté : je ne t’écris plus ici. Pour reprendre, écris « REPRENDRE ».';
+const WHATSAPP_REPRISE = 'C’est reparti : je te réponds de nouveau ici. Pour arrêter, écris « STOP ».';
+const WHATSAPP_TEXTE_SEUL = 'Pour l’instant, je ne lis que les messages écrits. Écris-moi ta demande, par exemple « note dentiste demain à 10h ».';
+const WHATSAPP_PANNE = 'Je n’arrive pas à répondre pour le moment. Réessaie dans une minute, ou ouvre l’application : https://timecool.fr/app';
+const WHATSAPP_TYPES = ['rdv', 'contact', 'anniversaire', 'tache', 'groupe'];   // pas les réglages : rien de privé (configuration pro…) ne quitte la base
+const WHATSAPP_ECRITS = ['rdv', 'contact', 'anniversaire', 'tache', 'groupe'];
+
+/** La configuration WhatsApp, ou null si elle n'est pas complète (alors la route n'existe pas). */
+function whatsappConf(): ?array
+{
+    $c = Conf::get('whatsapp', []);
+    $c = is_array($c) ? $c : [];
+    // Le faux Meta des suites : une configuration d'essai, prise en compte seulement avec le faux service.
+    $faux = getenv('TC_RELAIS_FAUX');
+    $essai = getenv('TC_WHATSAPP_ESSAI');
+    if (is_string($faux) && $faux !== '' && is_string($essai) && $essai !== '') {
+        $e = json_decode($essai, true);
+        if (is_array($e)) {
+            $c = $e + $c;
+        }
+    }
+    foreach (['jeton', 'secret_app', 'jeton_verification', 'numero_id'] as $k) {
+        if (!isset($c[$k]) || !is_string($c[$k]) || $c[$k] === '') {
+            return null;
+        }
+    }
+    $c['node'] = is_string($c['node'] ?? null) && $c['node'] !== '' ? $c['node'] : 'node';
+    $c['moteur'] = is_string($c['moteur'] ?? null) && $c['moteur'] !== '' ? $c['moteur'] : __DIR__ . '/../whatsapp/charly-whatsapp.js';
+    $c['page'] = is_string($c['page'] ?? null) && $c['page'] !== '' ? $c['page'] : __DIR__ . '/../../app/src/main/assets/index.html';
+    $c['dossier'] = is_string($c['dossier'] ?? null) && $c['dossier'] !== '' ? $c['dossier'] : __DIR__ . '/../private/whatsapp';
+    return $c;
+}
+
+/** Un petit fichier JSON du dossier privé, lu et réécrit sous verrou ; $f reçoit le contenu et rend le nouveau. */
+function whatsappFichier(array $conf, string $nom, callable $f): mixed
+{
+    if (!is_dir($conf['dossier'])) {
+        @mkdir($conf['dossier'], 0700, true);
+    }
+    $chemin = rtrim($conf['dossier'], '/') . '/' . $nom;
+    $h = @fopen($chemin, 'c+');
+    if ($h === false) {
+        error_log('whatsapp : dossier prive non inscriptible');
+        return $f([])[1] ?? null;
+    }
+    flock($h, LOCK_EX);
+    $brut = stream_get_contents($h);
+    $donnees = json_decode((string) $brut, true);
+    [$nouveau, $rendu] = $f(is_array($donnees) ? $donnees : []);
+    if ($nouveau !== null) {
+        ftruncate($h, 0);
+        rewind($h);
+        fwrite($h, json_encode($nouveau, JSON_UNESCAPED_UNICODE));
+        fflush($h);
+    }
+    flock($h, LOCK_UN);
+    fclose($h);
+    return $rendu;
+}
+
+/** Envoie un texte à ce numéro (dans la fenêtre de 24 h : une réponse à son message). Rend vrai si Meta l'a pris. */
+function whatsappEnvoyer(array $conf, string $waId, string $texte): bool
+{
+    $corps = json_encode([
+        'messaging_product' => 'whatsapp',
+        'recipient_type'    => 'individual',
+        'to'                => $waId,
+        'type'              => 'text',
+        'text'              => ['preview_url' => true, 'body' => mb_substr($texte, 0, 4000)],
+    ], JSON_UNESCAPED_UNICODE);
+    $ch = curl_init(relaisAdresse(WHATSAPP_GRAPH . WHATSAPP_VERSION . '/' . rawurlencode($conf['numero_id']) . '/messages'));
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_POST           => true,
+        CURLOPT_POSTFIELDS     => $corps,
+        CURLOPT_HTTPHEADER     => ['Content-Type: application/json', 'Authorization: Bearer ' . $conf['jeton']],
+        CURLOPT_TIMEOUT        => 15,
+        CURLOPT_CONNECTTIMEOUT => 5,
+    ]);
+    curl_exec($ch);
+    $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+    curl_close($ch);
+    if ($code < 200 || $code >= 300) {
+        error_log('whatsapp : envoi refuse, code ' . $code);   // le code seul : jamais le numéro ni le texte
+        return false;
+    }
+    return true;
+}
+
+/** « STOP », « arrêt »… : le numéro ne reçoit plus rien ; « REPRENDRE », « START » : il reçoit de nouveau. */
+function whatsappMotCle(string $texte): string
+{
+    $t = trim(preg_replace('/[^a-z ]+/', ' ', strtolower(iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $texte) ?: '')));
+    $t = trim(preg_replace('/\s+/', ' ', $t));
+    if (in_array($t, ['stop', 'arret', 'arrete', 'arreter', 'stop stop', 'desabonner', 'desinscription', 'unsubscribe'], true)) {
+        return 'stop';
+    }
+    if (in_array($t, ['reprendre', 'start', 'reprise', 'recommencer'], true)) {
+        return 'reprendre';
+    }
+    return '';
+}
+
+/** Le moteur de Charly (Node) pour ce compte et cette phrase : [réponses, changements, état] ou null s'il ne répond pas. */
+function whatsappMoteur(array $conf, array $compte, string $texte, array $etat): ?array
+{
+    $elements = [];
+    foreach (WHATSAPP_TYPES as $type) {
+        foreach (Db::tous('SELECT uid, contenu FROM elements WHERE compte_id = ? AND type = ? AND supprime = 0', [(int) $compte['id'], $type]) as $l) {
+            $c = json_decode((string) $l['contenu'], true);
+            if (is_array($c)) {
+                $elements[] = ['type' => $type, 'uid' => $l['uid'], 'contenu' => $c];
+            }
+        }
+    }
+    $entree = json_encode([
+        'page' => $conf['page'], 'texte' => $texte, 'prenom' => (string) ($compte['prenom'] ?? ''), 'nom' => (string) ($compte['nom'] ?? ''),
+        'elements' => $elements, 'etat' => $etat,
+    ], JSON_UNESCAPED_UNICODE);
+    $env = ['TZ' => (string) (($compte['fuseau'] ?? '') ?: 'Europe/Paris'), 'PATH' => (string) (getenv('PATH') ?: '/usr/bin:/bin'), 'HOME' => sys_get_temp_dir()];
+    $p = proc_open([$conf['node'], $conf['moteur']], [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $tuyaux, null, $env);
+    if (!is_resource($p)) {
+        error_log('whatsapp : moteur introuvable');
+        return null;
+    }
+    fwrite($tuyaux[0], (string) $entree);
+    fclose($tuyaux[0]);
+    stream_set_blocking($tuyaux[1], false);
+    stream_set_blocking($tuyaux[2], false);
+    $sortie = '';
+    $fin = microtime(true) + 25;
+    while (microtime(true) < $fin) {
+        $lire = [$tuyaux[1]];
+        $rien = null;
+        if (@stream_select($lire, $rien, $rien, 0, 200000) > 0) {
+            $morceau = fread($tuyaux[1], 65536);
+            if ($morceau !== false && $morceau !== '') {
+                $sortie .= $morceau;
+            }
+        }
+        if (feof($tuyaux[1])) {
+            break;
+        }
+        stream_get_contents($tuyaux[2]);
+    }
+    $enCours = !feof($tuyaux[1]);
+    fclose($tuyaux[1]);
+    fclose($tuyaux[2]);
+    if ($enCours) {
+        proc_terminate($p);
+        error_log('whatsapp : moteur trop lent');
+        proc_close($p);
+        return null;
+    }
+    proc_close($p);
+    $d = json_decode($sortie, true);
+    if (!is_array($d) || empty($d['ok'])) {
+        error_log('whatsapp : moteur en erreur');
+        return null;
+    }
+    return [
+        is_array($d['reponses'] ?? null) ? $d['reponses'] : [],
+        is_array($d['changements'] ?? null) ? $d['changements'] : [],
+        is_array($d['etat'] ?? null) ? $d['etat'] : [],
+    ];
+}
+
+/** Écrit dans `elements` ce que Charly a noté, avec l'écriture commune (elementsPoser : un numéro de version par changement). */
+function whatsappEcrire(int $compteId, array $changements): void
+{
+    $ecritures = [];
+    foreach ($changements as $c) {
+        if (is_array($c) && in_array($c['type'] ?? '', WHATSAPP_ECRITS, true) && is_string($c['uid'] ?? null) && $c['uid'] !== '' && strlen($c['uid']) <= 64
+            && (($c['contenu'] ?? null) === null || is_array($c['contenu']))) {
+            $ecritures[] = ['compte_id' => $compteId, 'type' => $c['type'], 'uid' => $c['uid'], 'contenu' => $c['contenu'] ?? null];
+        }
+    }
+    if (!$ecritures) {
+        return;
+    }
+    elementsPoser($ecritures);
+    if (in_array('rdv', array_column($ecritures, 'type'), true)) {
+        googleAgendaRecopierPlusTard($compteId);
+    }
+}
+
+/** Un message reçu : STOP, numéro inconnu, ou Charly. */
+function whatsappTraiterMessage(array $conf, array $m): void
+{
+    $waId = preg_replace('/\D/', '', (string) ($m['from'] ?? ''));
+    $id = (string) ($m['id'] ?? '');
+    if ($waId === '' || strlen($waId) > 20 || $id === '') {
+        return;
+    }
+    // Meta renvoie un message tant qu'il n'a pas eu sa réponse : chaque message n'est traité qu'une fois.
+    $deja = whatsappFichier($conf, 'vus.json', static function (array $vus) use ($id): array {
+        if (in_array($id, $vus, true)) {
+            return [null, true];
+        }
+        $vus[] = $id;
+        return [array_slice($vus, -500), false];
+    });
+    if ($deja) {
+        return;
+    }
+    $texte = ($m['type'] ?? '') === 'text' ? trim((string) ($m['text']['body'] ?? '')) : '';
+    $cle = hash('sha256', 'whatsapp|' . $waId);   // le numéro n'est jamais écrit en clair dans le dossier
+    $motCle = $texte !== '' ? whatsappMotCle($texte) : '';
+    $arrete = whatsappFichier($conf, 'stop.json', static function (array $stop) use ($cle, $motCle): array {
+        if ($motCle === 'stop') {
+            $stop[$cle] = date('c');
+            return [$stop, 'stop'];
+        }
+        if ($motCle === 'reprendre' && isset($stop[$cle])) {
+            unset($stop[$cle]);
+            return [$stop, 'reprise'];
+        }
+        return [null, isset($stop[$cle]) ? 'arrete' : ''];
+    });
+    if ($arrete === 'stop') {
+        whatsappEnvoyer($conf, $waId, WHATSAPP_STOP);   // la seule réponse, puis plus rien
+        return;
+    }
+    if ($arrete === 'arrete') {
+        return;   // STOP : on n'écrit plus à ce numéro
+    }
+    if ($arrete === 'reprise') {
+        whatsappEnvoyer($conf, $waId, WHATSAPP_REPRISE);
+        return;
+    }
+
+    $compte = Db::un('SELECT id, prenom, nom, fuseau, bloque_le FROM comptes WHERE telephone = ? AND cloture_le IS NULL', ['+' . $waId]);
+    if ($compte === null) {
+        // Numéro inconnu : rien n'est montré ; l'accueil au plus une fois par heure.
+        $envoyer = whatsappFichier($conf, 'accueils.json', static function (array $a) use ($cle): array {
+            $maintenant = time();
+            $a = array_filter($a, static fn ($t) => $maintenant - (int) $t < 3600);
+            if (isset($a[$cle])) {
+                return [$a, false];
+            }
+            $a[$cle] = $maintenant;
+            return [$a, true];
+        });
+        if ($envoyer) {
+            whatsappEnvoyer($conf, $waId, WHATSAPP_ACCUEIL);
+        }
+        return;
+    }
+    if (($compte['bloque_le'] ?? null) !== null) {
+        return;   // compte suspendu : comme dans l'application, Charly ne répond pas
+    }
+    if ($texte === '') {
+        whatsappEnvoyer($conf, $waId, WHATSAPP_TEXTE_SEUL);
+        return;
+    }
+    $nomEtat = 'compte-' . (int) $compte['id'] . '.json';
+    $etat = whatsappFichier($conf, $nomEtat, static fn (array $e): array => [null, $e]);
+    $r = whatsappMoteur($conf, $compte, mb_substr($texte, 0, 2000), is_array($etat) ? $etat : []);
+    if ($r === null) {
+        whatsappEnvoyer($conf, $waId, WHATSAPP_PANNE);
+        return;
+    }
+    [$reponses, $changements, $nouvelEtat] = $r;
+    whatsappEcrire((int) $compte['id'], $changements);
+    whatsappFichier($conf, $nomEtat, static fn (array $e): array => [$nouvelEtat ?: new stdClass(), true]);
+    foreach (array_slice($reponses, 0, 5) as $t) {
+        if (is_string($t) && trim($t) !== '') {
+            whatsappEnvoyer($conf, $waId, $t);
+        }
+    }
+}
+
+/** POST /whatsapp/webhook : la signature, puis chaque message reçu (les accusés de lecture sont ignorés). */
+function whatsappWebhook(array $conf): never
+{
+    $brut = file_get_contents('php://input') ?: '';
+    $signature = (string) ($_SERVER['HTTP_X_HUB_SIGNATURE_256'] ?? '');
+    if (!hash_equals('sha256=' . hash_hmac('sha256', $brut, $conf['secret_app']), $signature)) {
+        error_log('whatsapp : signature refusee');
+        Rep::erreur(401, 'signature_invalide', 'Signature invalide.');
+    }
+    $d = json_decode($brut, true);
+    $messages = [];
+    foreach ((array) ($d['entry'] ?? []) as $entree) {
+        foreach ((array) ($entree['changes'] ?? []) as $ch) {
+            $v = $ch['value'] ?? [];
+            if (($ch['field'] ?? '') !== 'messages' || (string) ($v['metadata']['phone_number_id'] ?? '') !== $conf['numero_id']) {
+                continue;
+            }
+            foreach ((array) ($v['messages'] ?? []) as $m) {
+                if (is_array($m)) {
+                    $messages[] = $m;
+                }
+            }
+        }
+    }
+    // Meta attend un 200 rapide : sur le serveur (PHP-FPM), la réponse part d'abord, Charly travaille ensuite.
+    if (function_exists('fastcgi_finish_request')) {
+        http_response_code(200);
+        echo json_encode(['ok' => true]);
+        fastcgi_finish_request();
+        ignore_user_abort(true);
+        @set_time_limit(120);
+        foreach ($messages as $m) {
+            try { whatsappTraiterMessage($conf, $m); } catch (Throwable $e) { error_log('whatsapp : message non traite'); }
+        }
+        exit;
+    }
+    foreach ($messages as $m) {
+        try { whatsappTraiterMessage($conf, $m); } catch (Throwable $e) { error_log('whatsapp : message non traite'); }
+    }
+    Rep::ok();
+}
+
 /** Le compte du relais. Bloqué ou clôturé : 403. */
 function relaisCompte(): array
 {
@@ -8361,6 +8693,27 @@ switch ($route) {
 
     case 'POST /voix/fin':
         voixFin(relaisCompte());
+
+    // Mission 224 : Charly dans WhatsApp (étape 1). Sans configuration complète, ces routes n'existent pas.
+    case 'GET /whatsapp/webhook':
+        $confWa = whatsappConf();
+        if ($confWa === null) {
+            Rep::erreur(404, 'route_inconnue', 'Endpoint inexistant.');
+        }
+        // La vérification de Meta à l'abonnement : hub.mode, hub.verify_token, hub.challenge (PHP change les points en « _ »).
+        if (($_GET['hub_mode'] ?? '') === 'subscribe' && hash_equals($confWa['jeton_verification'], (string) ($_GET['hub_verify_token'] ?? ''))) {
+            header('Content-Type: text/plain; charset=utf-8');
+            echo preg_replace('/[^A-Za-z0-9_-]/', '', (string) ($_GET['hub_challenge'] ?? ''));
+            exit;
+        }
+        Rep::erreur(403, 'verification_refusee', 'Vérification refusée.');
+
+    case 'POST /whatsapp/webhook':
+        $confWa = whatsappConf();
+        if ($confWa === null) {
+            Rep::erreur(404, 'route_inconnue', 'Endpoint inexistant.');
+        }
+        whatsappWebhook($confWa);
 
     case 'POST /relais/tester':
         relaisTester();

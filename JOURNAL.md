@@ -5373,3 +5373,39 @@ d'avant ; l'API est le filet. Suite verif-sync-deux-appareils199 (18) ; verif-sy
   le dit aussi.
 - Les phrases de Charles sont dans phrases-charles.txt et rejouées avec leurs variantes. Nouvelle suite `verif-correction223`
   (19 vérifications, rouge sur la page d'avant).
+
+## 27/12/2026 — Mission 224 : Charly dans WhatsApp, étape 1, côté serveur, avec un faux Meta (Codeur)
+
+- Rien n'est branché chez Meta : aucun compte, aucune clé. Sans configuration complète, les routes `GET` et
+  `POST /whatsapp/webhook` répondent 404, comme une route inconnue. Rien ne part chez Meta, et rien ne se voit dans
+  l'application. La configuration complète demande `jeton`, `secret_app`, `jeton_verification` et `numero_id` dans
+  `whatsapp` de config.php.
+- La route suit le format de la Cloud API de Meta. `GET` répond à la vérification d'abonnement (`hub.challenge`). `POST`
+  vérifie la signature (`X-Hub-Signature-256`, HMAC SHA-256 du corps avec le secret de l'application Meta). Chaque message
+  n'est traité qu'une fois, même si Meta le renvoie. Sur le serveur (PHP-FPM), la réponse 200 part d'abord, et Charly
+  travaille ensuite.
+- Le moteur : `backend/whatsapp/charly-whatsapp.js`. Il ne contient aucune règle de Charly. Il charge `index.html` dans un
+  bac à sable Node, avec un faux navigateur minimal. Il pose l'agenda du compte, lu dans `elements`, avec la synchro de la
+  page (`TC_SYNC_TYPES`). Puis il tape la phrase dans `charlyInput` et lance la vraie `charlySendMessage()`. Les réponses
+  sont donc celles de l'application, mises en texte. Une carte proposée devient des lignes « 📅 … » suivies de « Réponds
+  « oui » pour l'ajouter ». Le « oui » est celui de l'application.
+  - Ce que Charly note est écrit dans `elements`, comme `POST /sync`. Le téléphone le reçoit à la synchro suivante. Les
+    réglages ne sont ni lus ni réécrits : rien de privé ne quitte la base, et la conversation WhatsApp ne se mêle pas à celle
+    de l'application.
+  - La conversation (les 40 derniers messages) et l'état des questions en attente passent d'un message à l'autre dans un
+    fichier du dossier privé. Un processus Node par message, environ 0,6 s.
+  - Étape 1 sans modèle : une demande que seul le modèle saurait traiter reçoit « Ici, sur WhatsApp, je sais pour
+    l'instant noter et lire ton agenda… » et le lien de l'application.
+- Numéro reconnu par `comptes.telephone` (confirmé par SMS à l'inscription) : Charly lit l'agenda et note, ce qui couvre
+  les rendez-vous, les journées entières, les périodes (règle de la 222) et la correction de la dernière note (règle de la
+  223). Numéro inconnu : rien n'est montré, seulement l'accueil avec https://timecool.fr/installer/, au plus une fois par
+  heure. Un compte suspendu ne reçoit pas de réponse. Un vocal ou une photo reçoit « je ne lis que les messages écrits »
+  (étape 3).
+- « STOP » : une seule confirmation, puis plus rien n'est envoyé à ce numéro. « REPRENDRE » rouvre. Le numéro est noté
+  haché, jamais en clair. Le journal du serveur ne reçoit que des codes : ni numéro, ni texte.
+- Pas de migration : les états (STOP, messages déjà vus, accueils, conversations) sont des fichiers du dossier privé
+  (`whatsapp.dossier`, par défaut `private/whatsapp`).
+- La page n'a pas bougé.
+- Suite `verif-whatsapp224` (38 vérifications) : deux API locales et un faux Meta, l'une sans configuration, l'autre avec
+  une configuration d'essai (prise en compte seulement avec le faux service), et un compte de test. Les phrases de Charles
+  des missions 222 et 223 sont envoyées par WhatsApp, et leurs réponses sont celles de l'application.
