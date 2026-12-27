@@ -5299,3 +5299,24 @@ d'avant ; l'API est le filet. Suite verif-sync-deux-appareils199 (18) ; verif-sy
 - Au passage : verif-retard130 avait « 28 décembre » en dur. Le 27/12, c'est « demain », le jour des rendez-vous d'essai,
   donc la suite était rouge toute la journée, quel que soit le code. Le jour sans rendez-vous est maintenant pris 10 jours
   plus tard que la date du passage. Rien d'autre ne change dans la suite.
+
+## 27/12/2026 — Mission 221 : l'appel vocal avec Charly, étape 2, l'icône combiné et l'appel (Codeur)
+
+- Une icône combiné en haut à droite de Charly, juste avant « Nouvelle conversation ». Elle n'apparaît que si
+  GET /voix/etat dit que la voix est activée et qu'un appel est possible. L'état est relu au plus toutes les
+  10 minutes, et juste après un appel. Aujourd'hui, sans clé, l'icône ne s'affiche pour personne.
+- Un toucher : la bulle « 📞 Je t'appelle… Pour raccrocher, touche le bouton rouge en haut. ».
+  - Ensuite, dans l'ordre : le micro (avec suppression d'écho), le jeton (POST /voix/jeton), puis Gemini Live en
+    WebSocket avec le jeton seul.
+  - Charly dit bonjour dès que la session est prête. Sa voix est coupée dès qu'on lui coupe la parole.
+  - Le même bouton, rouge, raccroche.
+- Chaque phrase dite arrive par l'outil demander_a_charly. Elle remplit charlyInput et lance charlySendMessage(),
+  comme une phrase tapée. Le texte des nouvelles bulles de Charly, sans balises, revient à Gemini pour être lu à voix
+  haute. Aucune règle n'est en double, et la conversation écrite garde tout.
+- La fin d'appel :
+  - POST /voix/fin envoie la durée ;
+  - la bulle « 📞 Appel terminé (durée). Il te reste N minutes d'appel ce mois-ci. » ;
+  - 15 secondes avant la fin (5 minutes, ou ce qu'il reste du mois), Charly annonce qu'il raccroche, puis il raccroche.
+- Arrière-plan, réseau coupé, micro refusé, minutes du mois finies : on raccroche, et une phrase dit quoi faire ensuite.
+- Rien n'est enregistré, ni son ni transcription. Le micro est coupé au raccroché.
+- Suite `verif-voix221` (45 vérifications, Chrome) : l'API et Gemini Live sont joués par la suite.

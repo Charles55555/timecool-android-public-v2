@@ -2052,6 +2052,10 @@ if (window.pdfjsLib) {
     <div class="conv-info"><div class="conv-name">Charly IA</div><div class="conv-sub" id="charlyStatus">🔒 Votre Assistant Intelligent</div></div>
     <!-- Mission 173 : la démonstration en haut de Charly IA (tcMajDemoEntete173 pose le texte : trois états). -->
     <button id="tcDemoEntete173" onclick="tcDemoEnteteClic173()" style="display:none; flex-shrink:0; padding:7px 14px; border-radius:18px; font-size:13px; font-weight:700; cursor:pointer; white-space:nowrap;"></button>
+    <!-- Mission 221 : l'appel vocal avec Charly. Visible seulement si la voix est activée (tcVoixMajIcone221) ; rouge pendant l'appel. -->
+    <button id="tcVoixBtn221" onclick="tcVoixToucher221()" title="Appeler Charly" aria-label="Appeler Charly" aria-pressed="false" style="display:none; flex-shrink:0; width:36px; height:36px; border-radius:50%; background:var(--g-blue); color:white; border:none; cursor:pointer; align-items:center; justify-content:center; margin-right:2px;">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg>
+    </button>
     <button onclick="resetCharlyChat()" id="charlyResetBtn" title="Nouvelle conversation" style="background:transparent; border:none; cursor:pointer; padding:8px; color:var(--text-sec);">
       <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46C19.54 15.03 20 13.57 20 12c0-4.42-3.58-8-8-8zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74C4.46 8.97 4 10.43 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3z"/></svg>
     </button>
@@ -18394,6 +18398,312 @@ function tcCaler186(body) {
   body.scrollTop = body.scrollHeight;
 }
 
+/* ══════════════════════════════════════════════════════════════
+   MISSION 221 (Charles, 27/12) : l'appel vocal en direct avec Charly (étape 2 de l'étude du 26/12).
+   - Une icône combiné en haut à droite de Charly, seulement si GET /voix/etat dit que la voix est activée et qu'un
+     appel est possible. Un toucher appelle ; le même bouton, rouge, raccroche (une action, un seul bouton).
+   - Le serveur donne un jeton pour un seul appel (mission 220) ; le téléphone parle ensuite directement à Gemini Live.
+   - Gemini n'est que la voix et les oreilles de Charly : chaque phrase dite passe par l'outil unique demander_a_charly,
+     qui remplit charlyInput et lance charlySendMessage(), comme une phrase tapée. Aucune règle en double. Charly lit à
+     voix haute le texte des nouvelles bulles ; la conversation écrite garde tout, comme d'habitude.
+   - Fin d'appel : POST /voix/fin, une bulle dit la durée et ce qu'il reste. Arrière-plan, réseau coupé, micro refusé :
+     on raccroche et une phrase dit quoi faire ensuite. Rien n'est enregistré : ni son, ni transcription.
+   ══════════════════════════════════════════════════════════════ */
+const TC_VOIX_WS_221 = 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained';
+const TC_VOIX_RELU_MS_221 = 600000;
+const TC_VOIX_AVANT_FIN_S_221 = 15;
+let _tcVoixEtat221 = { lu: 0, etat: null, enCours: false };
+let _tcVoix221 = null;
+
+/** L'icône suit l'état du serveur, relu au plus toutes les 10 minutes (ou tout de suite après un appel). */
+async function tcVoixMajIcone221(forcer) {
+  if (!document.getElementById('tcVoixBtn221')) return;
+  if (_tcVoix221) { tcVoixDessinerBouton221(); return; }
+  const maintenant = Date.now();
+  if (_tcVoixEtat221.enCours || (!forcer && _tcVoixEtat221.lu && maintenant - _tcVoixEtat221.lu < TC_VOIX_RELU_MS_221)) { tcVoixDessinerBouton221(); return; }
+  if (typeof tcJeton !== 'function' || !tcJeton()) { _tcVoixEtat221.etat = null; tcVoixDessinerBouton221(); return; }
+  _tcVoixEtat221.enCours = true;
+  _tcVoixEtat221.lu = maintenant;
+  try { _tcVoixEtat221.etat = await tcAppel('GET', '/voix/etat'); }
+  catch (e) { _tcVoixEtat221.etat = null; }
+  finally { _tcVoixEtat221.enCours = false; }
+  tcVoixDessinerBouton221();
+}
+
+function tcVoixDessinerBouton221() {
+  const btn = document.getElementById('tcVoixBtn221');
+  if (!btn) return;
+  const e = _tcVoixEtat221.etat;
+  const enAppel = !!_tcVoix221;
+  btn.style.display = (enAppel || (e && e.active === true && e.appel_possible === true)) ? 'flex' : 'none';
+  btn.style.background = enAppel ? 'var(--g-red)' : 'var(--g-blue)';
+  const mot = enAppel ? 'Raccrocher' : 'Appeler Charly';
+  btn.title = mot;
+  btn.setAttribute('aria-label', mot);
+  btn.setAttribute('aria-pressed', enAppel ? 'true' : 'false');
+}
+
+/** Une bulle de Charly écrite par l'appli (pas envoyée au modèle). */
+function tcVoixDire221(texte) {
+  charlyIA.history.push({ role: 'assistant', content: texte, appText: true, _app: true });
+  try { tcSauverHistoriqueCharly(); } catch (e) {}
+  try { renderCharlyChat(); } catch (e) {}
+}
+
+function tcVoixMinutes221(n) { return n + (n > 1 ? ' minutes' : ' minute'); }
+function tcVoixDuree221(s) {
+  const m = Math.floor(s / 60), r = s % 60;
+  return m ? m + ' min' + (r ? ' ' + r + ' s' : '') : r + ' s';
+}
+
+/** Le bouton : appeler, ou raccrocher pendant l'appel. */
+async function tcVoixToucher221() {
+  if (_tcVoix221) { tcVoixRaccrocher221('toi'); return; }
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof WebSocket === 'undefined') {
+    tcVoixDire221('Ce téléphone ne sait pas faire d’appel avec moi. Tu peux m’écrire ici, en bas.');
+    return;
+  }
+  // Le son de Charly : ouvert pendant le toucher, sinon le navigateur le garde muet.
+  const appel = { debut: 0, ws: null, flux: null, ctxEntree: null, ctxSortie: null, sources: [], suite: 0, file: Promise.resolve(), minuteurs: [], fin: false, duree: 0, jeton: false, erreur: null };
+  try { appel.ctxSortie = new AC(); } catch (e) { appel.ctxSortie = null; }
+  _tcVoix221 = appel;
+  tcVoixDessinerBouton221();
+  tcVoixDire221('📞 Je t’appelle… Pour raccrocher, touche le bouton rouge en haut.');
+  try {
+    appel.flux = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+  } catch (e) {
+    tcVoixRaccrocher221('micro');
+    return;
+  }
+  if (appel.fin) { try { appel.flux.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {} return; }
+  let j;
+  try { j = await tcAppel('POST', '/voix/jeton', {}); }
+  catch (e) {
+    appel.erreur = e;
+    tcVoixRaccrocher221(e.code === 'limite_mois' ? 'mois' : e.code === 'voix_pas_activee' ? 'pas_activee' : (e.code === 'reseau' || e.code === 'delai_depasse') ? 'reseau' : 'service');
+    return;
+  }
+  appel.jeton = true;
+  appel.duree = Number(j.secondes_max_appel) || 0;
+  if (appel.fin) { tcVoixFinServeur221(appel, 0, null); return; }
+  let ws;
+  try { ws = new WebSocket(TC_VOIX_WS_221 + '?access_token=' + encodeURIComponent(j.jeton)); }
+  catch (e) { tcVoixRaccrocher221('service'); return; }
+  appel.ws = ws;
+  ws.onopen = function () { try { ws.send(JSON.stringify({ setup: { model: j.modele } })); } catch (e) {} };
+  ws.onmessage = function (ev) { tcVoixRecevoir221(appel, ev.data); };
+  ws.onclose = function () { if (!appel.fin) tcVoixRaccrocher221(appel.debut ? 'reseau' : 'service'); };
+}
+
+async function tcVoixRecevoir221(appel, donnees) {
+  if (appel.fin) return;
+  let texte = donnees;
+  if (typeof donnees !== 'string') {
+    try { texte = (donnees && typeof donnees.text === 'function') ? await donnees.text() : new TextDecoder().decode(donnees); }
+    catch (e) { return; }
+  }
+  let m;
+  try { m = JSON.parse(texte); } catch (e) { return; }
+  if (!m || appel.fin) return;
+  if (m.setupComplete) { tcVoixDemarrer221(appel); return; }
+  if (m.serverContent) {
+    const sc = m.serverContent;
+    if (sc.interrupted) tcVoixCouper221(appel);
+    const parts = (sc.modelTurn && sc.modelTurn.parts) || [];
+    parts.forEach(function (p) { if (p && p.inlineData && typeof p.inlineData.data === 'string') tcVoixJouer221(appel, p.inlineData.data); });
+  }
+  if (m.toolCall && Array.isArray(m.toolCall.functionCalls)) {
+    m.toolCall.functionCalls.forEach(function (fc) { tcVoixOutil221(appel, fc); });
+  }
+}
+
+function tcVoixEnvoyer221(appel, objet) {
+  if (appel.fin || !appel.ws || appel.ws.readyState !== 1) return false;
+  try { appel.ws.send(JSON.stringify(objet)); return true; } catch (e) { return false; }
+}
+
+/** La session est prête : le micro part, Charly dit bonjour, les minuteurs de fin sont posés. */
+function tcVoixDemarrer221(appel) {
+  appel.debut = Date.now();
+  const AC = window.AudioContext || window.webkitAudioContext;
+  try {
+    let ctx;
+    try { ctx = new AC({ sampleRate: 16000 }); } catch (e) { ctx = new AC(); }
+    appel.ctxEntree = ctx;
+    const source = ctx.createMediaStreamSource(appel.flux);
+    const traitement = ctx.createScriptProcessor(4096, 1, 1);
+    traitement.onaudioprocess = function (ev) {
+      tcVoixEnvoyer221(appel, { realtimeInput: { audio: { data: tcVoixPcm16221(ev.inputBuffer.getChannelData(0), ctx.sampleRate), mimeType: 'audio/pcm;rate=16000' } } });
+    };
+    const muet = ctx.createGain();
+    muet.gain.value = 0;
+    source.connect(traitement);
+    traitement.connect(muet);
+    muet.connect(ctx.destination);
+  } catch (e) {
+    tcVoixRaccrocher221('micro');
+    return;
+  }
+  tcVoixEnvoyer221(appel, { clientContent: { turns: [{ role: 'user', parts: [{ text: 'L’appel commence : dis bonjour.' }] }], turnComplete: true } });
+  const duree = appel.duree;
+  const mois = duree < 300;
+  if (duree > TC_VOIX_AVANT_FIN_S_221 + 5) {
+    appel.minuteurs.push(setTimeout(function () {
+      tcVoixEnvoyer221(appel, { clientContent: { turns: [{ role: 'user', parts: [{ text: mois
+        ? 'Dis exactement : « Tes minutes d’appel du mois sont presque finies, je raccroche dans 15 secondes. Tu peux continuer à m’écrire. »'
+        : 'Dis exactement : « On arrive à 5 minutes, je raccroche dans 15 secondes. Tu peux me rappeler. »' }] }], turnComplete: true } });
+    }, (duree - TC_VOIX_AVANT_FIN_S_221) * 1000));
+  }
+  appel.minuteurs.push(setTimeout(function () { tcVoixRaccrocher221(mois ? 'fin_mois' : 'limite'); }, Math.max(1, duree - 1) * 1000));
+}
+
+/** Micro → PCM 16 bits, 16 kHz, mono, en base64 (le format demandé par Gemini Live). */
+function tcVoixPcm16221(f32, taux) {
+  let ech = f32;
+  if (taux && taux !== 16000) {
+    const n = Math.floor(f32.length * 16000 / taux);
+    ech = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const x = i * taux / 16000, a = Math.floor(x), b = Math.min(a + 1, f32.length - 1), t = x - a;
+      ech[i] = f32[a] * (1 - t) + f32[b] * t;
+    }
+  }
+  const octets = new Uint8Array(ech.length * 2);
+  for (let i = 0; i < ech.length; i++) {
+    let v = Math.max(-1, Math.min(1, ech[i]));
+    v = v < 0 ? Math.round(v * 32768) : Math.round(v * 32767);
+    octets[2 * i] = v & 255;
+    octets[2 * i + 1] = (v >> 8) & 255;
+  }
+  let bin = '';
+  for (let i = 0; i < octets.length; i += 8192) bin += String.fromCharCode.apply(null, octets.subarray(i, i + 8192));
+  return btoa(bin);
+}
+
+/** La voix de Charly : PCM 16 bits, 24 kHz, joué à la suite. */
+function tcVoixJouer221(appel, b64) {
+  const ctx = appel.ctxSortie;
+  if (!ctx) return;
+  let bin;
+  try { bin = atob(b64); } catch (e) { return; }
+  const n = bin.length >> 1;
+  if (!n) return;
+  const tampon = ctx.createBuffer(1, n, 24000);
+  const canal = tampon.getChannelData(0);
+  for (let i = 0; i < n; i++) {
+    let v = bin.charCodeAt(2 * i) | (bin.charCodeAt(2 * i + 1) << 8);
+    if (v >= 32768) v -= 65536;
+    canal[i] = v / 32768;
+  }
+  const s = ctx.createBufferSource();
+  s.buffer = tampon;
+  s.connect(ctx.destination);
+  const t = Math.max(ctx.currentTime, appel.suite);
+  s.start(t);
+  appel.suite = t + tampon.duration;
+  appel.sources.push(s);
+  s.onended = function () { const k = appel.sources.indexOf(s); if (k > -1) appel.sources.splice(k, 1); };
+}
+
+/** On coupe la parole à Charly : sa voix s'arrête tout de suite. */
+function tcVoixCouper221(appel) {
+  appel.sources.forEach(function (s) { try { s.stop(); } catch (e) {} });
+  appel.sources = [];
+  appel.suite = 0;
+}
+
+/** L'outil unique : la phrase dite part à Charly comme une phrase tapée ; sa réponse revient pour être lue. */
+function tcVoixOutil221(appel, fc) {
+  appel.file = appel.file.then(async function () {
+    if (appel.fin || !fc) return;
+    const phrase = fc.args && typeof fc.args.phrase === 'string' ? fc.args.phrase.trim() : '';
+    const reponse = (fc.name === 'demander_a_charly' && phrase) ? await tcVoixDemander221(phrase) : 'Je n’ai pas compris. Tu peux répéter ?';
+    tcVoixEnvoyer221(appel, { toolResponse: { functionResponses: [{ id: fc.id, name: fc.name, response: { reponse: reponse }, scheduling: 'INTERRUPT' }] } });
+  }).catch(function () {});
+}
+
+async function tcVoixDemander221(phrase) {
+  const n0 = charlyIA.history.length;
+  const inp = document.getElementById('charlyInput');
+  if (!inp) return 'Je n’ai pas pu lire ta demande. Écris-la-moi ici, en bas.';
+  inp.value = phrase;
+  try { await charlySendMessage(); } catch (e) {}
+  // Charly a fini quand il ne cherche plus et que la conversation ne bouge plus (au plus 30 s).
+  const t0 = Date.now();
+  let n = -1, calme = 0;
+  while (Date.now() - t0 < 30000) {
+    await new Promise(function (r) { setTimeout(r, 250); });
+    if (charlyIA.isLoading) { calme = 0; continue; }
+    if (charlyIA.history.length === n) { calme += 250; if (calme >= 750) break; }
+    else { n = charlyIA.history.length; calme = 0; }
+  }
+  const textes = charlyIA.history.slice(n0).filter(function (m) { return m && m.role === 'assistant'; }).map(tcVoixTexteLu221).filter(Boolean);
+  return textes.length ? textes.join('\n') : 'Je t’ai répondu à l’écran.';
+}
+
+/** Le texte d'une bulle, sans balises ni mise en forme, pour être lu. */
+function tcVoixTexteLu221(m) {
+  if (!m || typeof m.content !== 'string') return '';
+  const d = document.createElement('div');
+  d.innerHTML = m.content.replace(/<br\s*\/?>/gi, '\n');
+  return (d.textContent || '').replace(/\*\*|__|`/g, '').replace(/[ \t]+/g, ' ').replace(/\n{2,}/g, '\n').trim();
+}
+
+/** Raccrocher : tout s'arrête, le serveur rend les minutes non utilisées, une bulle dit ce qu'il s'est passé. */
+function tcVoixRaccrocher221(raison) {
+  const appel = _tcVoix221;
+  if (!appel || appel.fin) return;
+  appel.fin = true;
+  _tcVoix221 = null;
+  appel.minuteurs.forEach(function (t) { clearTimeout(t); });
+  try { if (appel.flux) appel.flux.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+  tcVoixCouper221(appel);
+  try { if (appel.ctxEntree) appel.ctxEntree.close(); } catch (e) {}
+  try { if (appel.ctxSortie) appel.ctxSortie.close(); } catch (e) {}
+  try { if (appel.ws && appel.ws.readyState <= 1) appel.ws.close(); } catch (e) {}
+  tcVoixDessinerBouton221();
+  const phrases = {
+    micro: 'Je n’ai pas accès au micro, donc je ne peux pas t’appeler. Autorise le micro pour TimeCool dans les réglages de ton téléphone, puis touche 📞 en haut. Tu peux aussi m’écrire ici, en bas.',
+    mois: (appel.erreur && appel.erreur.message) || 'Tes minutes d’appel du mois sont finies. L’écrit reste illimité.',
+    pas_activee: 'L’appel vocal n’est pas encore activé. Tu peux m’écrire ici, en bas.',
+    service: 'L’appel ne marche pas pour le moment. Réessaie dans une minute, ou écris-moi ici, en bas.',
+    reseau: 'La connexion est coupée, j’ai raccroché. Vérifie ton réseau, puis touche 📞 en haut pour me rappeler, ou écris-moi.',
+    arriere_plan: 'J’ai raccroché parce que l’application est passée en arrière-plan. Pour me rappeler, touche 📞 en haut.',
+    limite: 'On est arrivés à 5 minutes, j’ai raccroché. Pour continuer, touche 📞 en haut, ou écris-moi.',
+    fin_mois: 'Tes minutes d’appel du mois sont finies, j’ai raccroché. Tu peux continuer à m’écrire ici, en bas.',
+    toi: ''
+  };
+  const secondes = appel.debut ? Math.max(0, Math.round((Date.now() - appel.debut) / 1000)) : 0;
+  if (!appel.jeton) {
+    if (raison === 'pas_activee') _tcVoixEtat221.etat = null;
+    if (raison === 'mois') { _tcVoixEtat221.lu = 0; tcVoixMajIcone221(true); }
+    tcVoixDessinerBouton221();
+    tcVoixDire221(raison === 'toi' ? '📞 Appel annulé.' : (phrases[raison] || phrases.service));
+    return;
+  }
+  tcVoixFinServeur221(appel, secondes, phrases[raison] || '');
+}
+
+async function tcVoixFinServeur221(appel, secondes, phrase) {
+  let etat = null;
+  try { etat = await tcAppel('POST', '/voix/fin', { secondes: secondes }); } catch (e) { etat = null; }
+  if (etat) { _tcVoixEtat221.etat = etat; _tcVoixEtat221.lu = Date.now(); }
+  tcVoixDessinerBouton221();
+  if (phrase === null) return;
+  let texte = '📞 Appel terminé (' + tcVoixDuree221(secondes) + ').';
+  if (phrase) texte += ' ' + phrase;
+  if (etat && etat.active) {
+    texte += etat.appel_possible ? ' Il te reste ' + tcVoixMinutes221(etat.minutes_restantes_mois) + ' d’appel ce mois-ci.' : ' ' + (etat.message || '');
+  }
+  tcVoixDire221(texte);
+}
+
+if (typeof document !== 'undefined' && document.addEventListener) {
+  document.addEventListener('visibilitychange', function () { if (document.hidden && _tcVoix221) tcVoixRaccrocher221('arriere_plan'); });
+  window.addEventListener('offline', function () { if (_tcVoix221) tcVoixRaccrocher221('reseau'); });
+}
+
 function renderCharlyChat() {
   // A chaque affichage, les cent derniers messages sont enregistres :
   // tout ce qui change la conversation finit par un affichage.
@@ -18417,6 +18727,7 @@ function renderCharlyChat() {
   if (typeof tcReplacerAbandon163 === 'function') tcReplacerAbandon163();   // règle d'or 2 (07/12)
   if (typeof tcAttacherVoir111 === 'function') { try { tcSuivreRdvBouges(); tcAttacherVoir111(); } catch (e) {} }   // mission 111
   if (typeof tcMajColonneConversation === 'function') tcMajColonneConversation();   // mission 114
+  if (typeof tcVoixMajIcone221 === 'function') tcVoixMajIcone221();   // mission 221 : l'icône de l'appel vocal
   const body = document.getElementById('charlyChatBody');
   // Mission 106 : conversation vide, ou rien que l'accueil : l'accueil au milieu de la page.
   const _premier186 = !_tcCale186.vu; _tcCale186.vu = true;   // mission 186
