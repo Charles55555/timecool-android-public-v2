@@ -25073,6 +25073,14 @@ async function charlySendMessage() {
     if (_recue) { tcGererDemandeRecue(text, _recue); return; }
   }
 
+  // Mission 222 : « C'est fait ou pas encore ? », « Je vois toujours rien ? » : l'agenda regardé, jamais un nouveau rendez-vous ;
+  // « saisis mon voyage à Agadir du 10 au 15 janvier » : noté sur chaque jour, avant le classement (qui demanderait l'heure).
+  {
+    const _etat222 = tcDetecterQuestionEtat222(text);
+    if (_etat222) { await tcGererQuestionEtat222(text, _etat222); return; }
+    const _periode222 = tcPeriodeDemandee222(text);
+    if (_periode222) { await tcGererJourneeEntiere(text, _periode222); return; }
+  }
   {
     const _classe = tcClasserMessage(text, charlyIA.history);
     if (_classe.compose) { text = _classe.compose; _tcTexteTape = { tape: texteTape, corrige: text }; }
@@ -25432,6 +25440,8 @@ async function charlySendMessage() {
       const lastCharly = charlyIA.history.filter(m => m.role === 'assistant').slice(-1)[0]?.content || '';
       reply = reply + tcBlocAgendaDepuisAnnonce(lastUserText, lastCharly, new Date(), isAllDaysUser ? 7 : 1);
     }
+    // Mission 222 : ce que le modèle a écrit lui-même (le filet du « C'est fait » ne touche que ses phrases à lui).
+    const _brut222 = (!_creationLocale && !(charlyIA.config.demoMode && !(typeof tcDemoActive === 'function' && tcDemoActive()))) ? String(reply || '') : '';
     // Mission 155 : une création dont la page connaît le jour : sa proposition, si le modèle n’en fait pas (puis tous les contrôles
     // qui suivent). Seulement après un vrai appel au modèle (pas une création locale, pas la démonstration simulée).
     if (!_creationLocale && !(charlyIA.config.demoMode && !(typeof tcDemoActive === 'function' && tcDemoActive())) && typeof tcPropositionPage155 === 'function') reply = tcPropositionPage155(reply, text, new Date()) || reply;
@@ -25472,6 +25482,8 @@ async function charlySendMessage() {
       if (invente && /(annul|supprim|effac|d[ée]plac|d[ée]cal|report|repouss|avanc|reprogramm)/i.test(reply)) reply = invente;
     }
 
+    // Mission 222 : jamais « C'est fait », « J'ajoute », « Voici ton événement ajouté » sans carte lisible : la vérité à la place.
+    if (_brut222 && !tcEstDeplacement(text) && typeof tcSansFauxFait222 === 'function') reply = tcSansFauxFait222(reply, _brut222);
     // L'aide figée (« Pour le supprimer, écris-moi par exemple… ») ne sort jamais : « Lequel ? » avec les prochains rendez-vous (mission 52).
     reply = tcRemplacerAideFigee(reply, text);
     // Mission 99 : une carte à 0h alors que la phrase ne dit ni heure ni « minuit » : « À quelle heure ? », jamais un rendez-vous à 0h.
@@ -29728,7 +29740,9 @@ validateAgendaProposalFromMsg = function(msg) {
   if (meme198) { msg._deja198 = true; tcDireDoublon198(meme198, proposals[0]); return; }
 
   // Détection de conflits avant ajout (cas normal)
+  // Mission 222 : une note de journée entière (fête, anniversaire) ne gêne aucun rendez-vous, et une journée entière déjà notée non plus.
   const conflicts = detectConflicts(proposals);
+  for (let i = conflicts.length - 1; i >= 0; i--) if (tcSansConflitJournee222(conflicts[i])) conflicts.splice(i, 1);
   if (conflicts.length > 0) {
     if (proposals.some(tcEstUnePeriode)) showPeriodeConflits(conflicts, msg);
     else showConflictWarning(conflicts, msg);
@@ -29738,6 +29752,16 @@ validateAgendaProposalFromMsg = function(msg) {
   // Pas de conflit → on appelle l'ancienne fonction
   _origValidateAgendaProposalFromMsg(msg);
 };
+
+/** Mission 222 : ce conflit n'en est pas un : le rendez-vous existant est une journée entière ou une période (en bandeau), ou la
+ * proposition est une note de journée entière (de 0h à 23h59) qui ne dit ni voyage, ni vacances, ni absence. */
+function tcSansConflitJournee222(c) {
+  if (!c || !c.existingEvent || !c.newProposal) return false;
+  if (typeof tcEstBandeau === 'function' && tcEstBandeau(c.existingEvent)) return true;
+  const n = c.newProposal;
+  const entiere = n.allDay === true || ((Number(n.startH) * 60 + Number(n.startM || 0)) === 0 && (Number(n.endH) * 60 + Number(n.endM || 0)) >= 23 * 60 + 59);
+  return entiere && !/\b(voyage|vacances|conges?|deplacement|absent|absence|sejour)\b/.test(tcSansAccents(n.title || ''));
+}
 
 /** Une periode : plus de 20 h de long, ou un titre qui dit voyage, vacances... */
 function tcEstUnePeriode(p) {
@@ -31375,6 +31399,9 @@ async function tcAjouterQuandMeme(text) {
 const TC_JOURNEE_ENTIERE = /\b(anniversaire|anniv|fete|ferie|vacances|conge|conges|pont|journee entiere|toute la journee|mariage|bapteme|communion|indisponible|indispo|absent|absente)\b/;
 function tcDetecterJourneeEntiere(text) {
   const sans = tcSansAccents(String(text || '')).replace(/[’']/g, ' ');
+  // Mission 222 (Charles, 27/12) : une période « du ... au ... » avec un verbe qui note est notée sur chaque jour, quel que soit le mot.
+  const _periode222 = tcPeriodeDemandee222(text);
+  if (_periode222) return _periode222;
   if (/\b(rdv|rendez vous|rendez-vous)\b/.test(sans)) return null;
   if (!/\b(ajoute|ajouter|note|noter|mets|met|mettre|cree|creer|planifie|bloque|inscris|enregistre|rappelle moi)\b/.test(sans) && !/^(l |le |la |les |mes |mon |ma )?(anniversaire|anniv|fete|vacances|conges?|pont|indisponible|indispo|absente?)\b/.test(sans)) return null;
   if (!TC_JOURNEE_ENTIERE.test(sans)) return null;
@@ -31386,15 +31413,7 @@ function tcDetecterJourneeEntiere(text) {
     const titreBrut = tcTitreJourneeEntiere(text.replace(/\s+du\s+.*$/i, '')) || tcTitreDepuisDemande(text.replace(/\s+du\s+.*$/i, ''));
     if (!titreBrut) return null;
     const titre = titreBrut.charAt(0).toUpperCase() + titreBrut.slice(1);
-    if (periode.erreur) {
-      // Une période à l'envers, déjà commencée ou de plus d'un mois : rien ne se crée seul, Charly demande (chef).
-      const s = periode.suggestion ? { date: tcISO(periode.suggestion.debut), dateFin: tcISO(periode.suggestion.fin), titre: titre, libelle: periode.suggestion.libelle } : null;
-      let question;
-      if (periode.erreur === 'inverse') question = '« ' + periode.libelle + ' », c’est à l’envers' + (s ? ' : tu veux dire ' + s.libelle + ' ?' : '. Tu veux dire quoi ?');
-      else if (periode.erreur === 'passe') question = '« ' + periode.libelle + ' » a déjà commencé' + (s ? ' : je note « ' + titre + ' » ' + s.libelle + ' ?' : '. Tu veux dire quoi ?');
-      else question = '« ' + periode.libelle + ' », c’est plus d’un mois : je note « ' + titre + ' » sur toute cette période ?';
-      return { question: question, suggestion: s, titre: titre };
-    }
+    if (periode.erreur) return tcPeriodeEnNote222(periode, titre);   // à l'envers, commencée, plus d'un mois, mauvais jour (mission 222)
     return { date: tcISO(periode.debut), dateFin: tcISO(periode.fin), titre: titre, libelle: periode.libelle };
   }
   if (/\bdu\s+\S+\s+au\b/.test(sans)) return null;   // une période que la page ne sait pas lire : le modèle
@@ -31412,24 +31431,31 @@ function tcPeriodeDuAu(text, now) {
   const jour0 = new Date(ref.getFullYear(), ref.getMonth(), ref.getDate());
   const MOIS = { janvier: 0, janv: 0, fevrier: 1, fevr: 1, fev: 1, mars: 2, avril: 3, avr: 3, mai: 4, juin: 5, juillet: 6, juil: 6, aout: 7, septembre: 8, sept: 8, octobre: 9, oct: 9, novembre: 10, nov: 10, decembre: 11, dec: 11 };
   const MOIS_FR = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
-  let m = sans.match(/\bdu (\d{1,2})(?:er)?(?: (janvier|janv|fevrier|fevr|fev|mars|avril|avr|mai|juin|juillet|juil|aout|septembre|sept|octobre|oct|novembre|nov|decembre|dec))? au (\d{1,2})(?:er)? (janvier|janv|fevrier|fevr|fev|mars|avril|avr|mai|juin|juillet|juil|aout|septembre|sept|octobre|oct|novembre|nov|decembre|dec)\b/);
+  // Mission 222 : « du dimanche 7 février au 7 mars 2027 » : le jour de la semaine et l'année peuvent être dits ; le jour dit doit être le bon.
+  let m = sans.match(/\bdu (?:(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche) )?(\d{1,2})(?:er)?(?: (janvier|janv|fevrier|fevr|fev|mars|avril|avr|mai|juin|juillet|juil|aout|septembre|sept|octobre|oct|novembre|nov|decembre|dec))?(?: (20\d\d))? au (?:(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche) )?(\d{1,2})(?:er)? (janvier|janv|fevrier|fevr|fev|mars|avril|avr|mai|juin|juillet|juil|aout|septembre|sept|octobre|oct|novembre|nov|decembre|dec)\b(?: (20\d\d))?/);
   if (m) {
-    const moisFin = MOIS[m[4]], moisDebut = m[2] ? MOIS[m[2]] : moisFin;
-    let annee = ref.getFullYear();
-    let fin = new Date(annee, moisFin, Number(m[3]));
-    if (fin < jour0) { annee++; fin = new Date(annee, moisFin, Number(m[3])); }
-    let debut = new Date(annee, moisDebut, Number(m[1]));
-    const libelleDe = function (a, b, mA, mB) { return 'du ' + a.getDate() + (mA !== mB ? ' ' + MOIS_FR[mA] : '') + ' au ' + b.getDate() + ' ' + MOIS_FR[mB]; };
+    const jourDebut = Number(m[2]), jourFin = Number(m[6]);
+    const moisFin = MOIS[m[7]], moisDebut = m[3] ? MOIS[m[3]] : moisFin;
+    const anneeFin = m[8] ? Number(m[8]) : null, anneeDebut = m[4] ? Number(m[4]) : null;
+    let annee = anneeFin || ref.getFullYear();
+    let fin = new Date(annee, moisFin, jourFin);
+    if (!anneeFin && fin < jour0) { annee++; fin = new Date(annee, moisFin, jourFin); }
+    let debut = new Date(anneeDebut || annee, moisDebut, jourDebut);
+    const libelleDe = function (a, b, mA, mB) { return 'du ' + a.getDate() + (mA !== mB ? ' ' + MOIS_FR[mA] : '') + (a.getFullYear() !== b.getFullYear() ? ' ' + a.getFullYear() : '') + ' au ' + b.getDate() + ' ' + MOIS_FR[mB] + (b.getFullYear() !== ref.getFullYear() ? ' ' + b.getFullYear() : ''); };
     // « du 30 au 20 octobre » (même mois, fin avant début) : à l'envers, Charly demande ; « du 28 décembre au 3 janvier » : le début est l'année d'avant.
     if (debut > fin) {
-      if (moisDebut === moisFin) {
-        const d2 = new Date(annee, moisFin, Number(m[3])), f2 = new Date(annee, moisFin, Number(m[1]));
-        return { erreur: 'inverse', libelle: libelleDe(debut, fin, moisDebut, moisFin), suggestion: (d2 >= jour0 && !isNaN(d2) && !isNaN(f2)) ? { debut: d2, fin: f2, libelle: libelleDe(d2, f2, moisFin, moisFin) } : null };
+      if (moisDebut === moisFin || anneeDebut) {
+        const d2 = new Date(annee, moisFin, jourFin), f2 = new Date(anneeDebut || annee, moisDebut, jourDebut);
+        return { erreur: 'inverse', libelle: libelleDe(debut, fin, moisDebut, moisFin), suggestion: (moisDebut === moisFin && d2 >= jour0 && !isNaN(d2) && !isNaN(f2)) ? { debut: d2, fin: f2, libelle: libelleDe(d2, f2, moisFin, moisFin) } : null };
       }
-      debut = new Date(annee - 1, moisDebut, Number(m[1]));
+      debut = new Date(annee - 1, moisDebut, jourDebut);
     }
-    if (isNaN(debut) || isNaN(fin) || debut.getDate() !== Number(m[1]) || fin.getDate() !== Number(m[3])) return null;
+    if (isNaN(debut) || isNaN(fin) || debut.getDate() !== jourDebut || fin.getDate() !== jourFin) return null;
     const libelle = libelleDe(debut, fin, moisDebut, moisFin);
+    // Mission 222 : « lundi 7 mars 2027 » alors que c'est un dimanche : rien ne se crée seul, Charly dit le bon jour et demande.
+    const NOMS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+    const faux = (m[1] && NOMS[debut.getDay()] !== m[1]) ? [m[1], debut] : ((m[5] && NOMS[fin.getDay()] !== m[5]) ? [m[5], fin] : null);
+    if (faux) return { erreur: 'jour', libelle: libelle, question: 'Le ' + (faux[1].getDate() === 1 ? '1er' : faux[1].getDate()) + ' ' + MOIS_FR[faux[1].getMonth()] + ' ' + faux[1].getFullYear() + ' est un ' + NOMS[faux[1].getDay()] + ', pas un ' + faux[0] + ' :', suggestion: { debut: debut, fin: fin, libelle: libelle } };
     // Une période qui a déjà commencé : d'aujourd'hui à la fin, si l'utilisateur le confirme.
     if (debut < jour0) return { erreur: 'passe', libelle: libelle, suggestion: fin >= jour0 ? { debut: jour0, fin: fin, libelle: 'd’aujourd’hui au ' + fin.getDate() + ' ' + MOIS_FR[moisFin] } : null };
     // Plus d'un mois (31 jours) : jamais seul, il faut un « oui » (chef, mission 53).
@@ -31486,8 +31512,208 @@ async function tcGererJourneeEntiere(text, o) {
   saveEventsToStorage();
   if (typeof currentPage !== 'undefined' && currentPage === 'calendar' && typeof render === 'function') render();
   if (typeof addDemarche === 'function') addDemarche({ icon: '📅', title: 'Nouveau rendez-vous : ' + o.titre, summary: quand + ', toute la journée', status: 'ajoutee', categorie: 'rdv', detail: 'Charly IA a noté « ' + o.titre + ' » ' + quand + ', toute la journée.' });
-  charlyIA.history.push({ role: 'assistant', content: 'C’est noté : « ' + o.titre + ' », ' + quand + ', toute la journée.', nature: 'action' });
+  // Mission 222 : une période dit ses jours de la semaine (le bon), où elle se voit, et comment l'enlever (règle d'or 5).
+  charlyIA.history.push({ role: 'assistant', content: ev.dateFin
+    ? 'C’est noté : « ' + o.titre + ' », ' + tcPeriodeAvecAnnee222(ev) + ', toute la journée. C’est écrit en haut de chaque jour de ton agenda, comme les jours fériés. Pour l’enlever : touche-le dans ton agenda, puis 🗑️ Supprimer.'
+    : 'C’est noté : « ' + o.titre + ' », ' + quand + ', toute la journée.', nature: 'action' });
   renderCharlyChat();
+}
+
+/* ─── Mission 222 (Charles, 27/12) : une période de plus de 24 h est notée sur chaque jour, en haut, comme les jours fériés ───
+   « Dès que l'utilisateur donne un intervalle de temps de plus de 24 h, Charly le note au même endroit que les jours fériés, sur tous
+   les jours définis par l'utilisateur » : « saisis mon voyage à Agadir du 10 au 15 janvier 2027 » est un seul événement, journée
+   entière, du 10 au 15 (dateFin), que les vues Jour, Semaine et Mois montrent en bandeau en haut de chaque jour. Un verbe qui note
+   (saisis, note, mets, ajoute, inscris, enregistre...), une période « du ... au ... », pas d'heure : peu importe le mot (voyage,
+   ramadan, salon). « chaque jour du ... au ... » donne la même chose. Le jour de la semaine dit doit être le bon, sinon Charly demande. */
+function tcPeriodeDemandee222(text) {
+  const sans = tcSansAccents(String(text || '')).replace(/[’']/g, ' ');
+  if (!/\b(ajoute|ajouter|ajoutes|note|notes|noter|mets|met|mettre|cree|creer|planifie|planifier|bloque|bloquer|inscris|inscrire|enregistre|enregistrer|saisis|saisir|saisi|marque|marquer|rappelle moi)\b/.test(sans)) return null;
+  // Annuler, décaler, chercher du temps libre sur une période : d'autres chemins.
+  if (/\b(annule|annuler|decale|decaler|deplace|deplacer|reporte|reporter|repousse|repousser|libre|libres|dispo|disponible|disponibilites)\b/.test(sans)) return null;
+  if (/\b(mes|les) (rdv|rendez vous|rendez-vous)\b/.test(sans)) return null;
+  if (tcHeureDansTexte(sans)) return null;
+  if (/\b(matin|midi|apres midi|aprem|soir|soiree)\b/.test(sans)) return null;
+  const periode = tcPeriodeDuAu(text, new Date());
+  if (!periode) return null;
+  const titre = tcTitrePeriode222(text);
+  if (!titre) return null;
+  return tcPeriodeEnNote222(periode, titre);
+}
+
+/** La période lue, en note ou en question (à l'envers, déjà commencée, plus d'un mois, mauvais jour de la semaine). */
+function tcPeriodeEnNote222(periode, titre) {
+  if (periode.erreur) {
+    // Rien ne se crée seul : Charly demande, la suggestion est gardée pour le « oui » (chef).
+    const s = periode.suggestion ? { date: tcISO(periode.suggestion.debut), dateFin: tcISO(periode.suggestion.fin), titre: titre, libelle: periode.suggestion.libelle } : null;
+    let question;
+    if (periode.erreur === 'inverse') question = '« ' + periode.libelle + ' », c’est à l’envers' + (s ? ' : tu veux dire ' + s.libelle + ' ?' : '. Tu veux dire quoi ?');
+    else if (periode.erreur === 'passe') question = '« ' + periode.libelle + ' » a déjà commencé' + (s ? ' : je note « ' + titre + ' » ' + s.libelle + ' ?' : '. Tu veux dire quoi ?');
+    else if (periode.erreur === 'jour') question = periode.question + ' je note « ' + titre + ' » ' + s.libelle + ' ?';
+    else question = '« ' + periode.libelle + ' », c’est plus d’un mois : je note « ' + titre + ' » sur toute cette période ?';
+    return { question: question, suggestion: s, titre: titre };
+  }
+  return { date: tcISO(periode.debut), dateFin: tcISO(periode.fin), titre: titre, libelle: periode.libelle };
+}
+
+/** « tu peux me saisir le ramadan 2027 du dimanche 7 février au 7 mars 2027 » → « Ramadan 2027 » : sans la période, la politesse ni le verbe. */
+function tcTitreBrut222(text) {
+  let t = String(text || '').replace(/[’']/g, ' ').replace(/\s+/g, ' ').trim();
+  // La période commence au « du » suivi d'un numéro (« fête du ramadan » garde son « du »).
+  let coupe = t.search(/\sdu\s+(?:(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\s+)?\d/i);
+  if (coupe < 0) coupe = t.search(/\sdu\s+(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\s+au\s/i);
+  if (coupe > -1) t = t.slice(0, coupe);
+  t = t.replace(/^(?:(?:et|stp|svp|s il te pla[iî]t|alors|ok|oui|bon)[\s,]+)+/i, '');
+  t = t.replace(/^(?:est[ -]ce que\s+)?(?:tu peux|tu pourrais|tu veux bien|peux[ -]tu|pourrais[ -]tu|je veux que tu|je voudrais que tu|j aimerais que tu|il faut que tu|merci de)\s+/i, '');
+  t = t.replace(/^(?:me|m|moi)\s+/i, '');
+  t = t.replace(/^(?:(?:le|la|les|l)\s+)?(?:ajoute|ajouter|ajoutes|note|notes|noter|mets|met|mettre|cree|crée|creer|créer|planifie|planifier|bloque|bloquer|inscris|inscrire|enregistre|enregistrer|saisis|saisir|saisi|marque|marquer)(?:[ -]moi)?(?:\s+|$)/i, '');
+  t = t.replace(/^(?:dans|sur) (?:mon|l) ?agenda\s*:?\s*/i, '');
+  t = t.replace(/\s*\b(?:chaque jour|tous les jours|toute la journ[ée]e|journ[ée]e enti[èe]re)\s*$/i, '');
+  t = t.replace(/\s+(?:dans|sur|à|a) (?:mon|l) ?agenda$/i, '');
+  t = t.replace(/^(?:mes|mon|ma|les|le|la|l|un|une|des)\s+/i, '').replace(/[\s,:;.!?]+$/, '').trim();
+  if (/^(?:le|la|les|l|ca|ça|cela|ceci|tout ca|tout ça|y)?$/i.test(t)) return '';
+  return t;
+}
+
+/** Le titre de la période ; « je veux que tu le notes chaque jour du ... » : le titre de la demande d'avant (« le » = ce qu'il vient de dire). */
+function tcTitrePeriode222(text) {
+  let t = tcTitreBrut222(text);
+  if (!t) {
+    const h = (typeof charlyIA !== 'undefined' && charlyIA && Array.isArray(charlyIA.history)) ? charlyIA.history : [];
+    for (let i = h.length - 1, vus = 0; i >= 0 && vus < 6 && !t; i--) {
+      const m = h[i];
+      if (!m || m.role !== 'user' || typeof m.content !== 'string' || m.content === text) continue;
+      vus++;
+      const s = tcSansAccents(m.content).replace(/[’']/g, ' ');
+      if (!/\b(ajoute|ajouter|note|notes|noter|mets|mettre|inscris|enregistre|saisis|saisir|marque)\b/.test(s)) continue;
+      t = tcTitreBrut222(m.content);
+    }
+  }
+  if (!t || t.length < 3) return '';
+  t = t.replace(/\bfete\b/g, 'fête').replace(/\bFete\b/g, 'Fête');
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
+/** « du dimanche 7 février au dimanche 7 mars 2027 » : les jours de la semaine, l'année si ce n'est pas celle d'aujourd'hui. */
+function tcPeriodeAvecAnnee222(e) {
+  const J = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+  const M = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+  const lire = function (iso) { const p = String(iso).split('-').map(Number); return new Date(p[0], p[1] - 1, p[2]); };
+  const d = lire(e.date), f = lire(e.dateFin || e.date);
+  const an = new Date().getFullYear();
+  const jour = function (x) { return J[x.getDay()] + ' ' + (x.getDate() === 1 ? '1er' : x.getDate()); };
+  const memeMois = d.getFullYear() === f.getFullYear() && d.getMonth() === f.getMonth();
+  const memeAn = d.getFullYear() === f.getFullYear();
+  return 'du ' + jour(d) + (memeMois ? '' : ' ' + M[d.getMonth()]) + (memeAn ? '' : ' ' + d.getFullYear())
+    + ' au ' + jour(f) + ' ' + M[f.getMonth()] + (f.getFullYear() !== an || !memeAn ? ' ' + f.getFullYear() : '');
+}
+
+/* ─── Mission 222 : une question sur ce qui a été fait n'est jamais un nouveau rendez-vous ───
+   « C'est fait ou pas encore ? », « Tu as mis où le ramadan ? », « Je vois toujours rien ? » : Charly regarde vraiment l'agenda et dit
+   ce qui y est, ou que rien n'y est (et propose de le noter). Le sujet : les mots de la question, sinon la dernière demande de noter. */
+function tcDetecterQuestionEtat222(text) {
+  const brut = String(text || '');
+  const s = tcSansAccents(brut).replace(/[’']/g, ' ').replace(/[?!.,;:«»"]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!s || s.length > 80) return null;
+  if (tcPeriodeDuAu(brut, new Date())) return null;
+  const debut = '^(?:(?:et|alors|mais|du coup|bon|donc|charly|stp|svp)\\s+)*';
+  if (new RegExp(debut + '(?:c est|cest|c etait) (?:fait|note|ajoute|enregistre|fini)(?: ou (?:pas|non)(?: encore)?)?(?: maintenant)?$').test(s) && (/\?/.test(brut) || / ou (?:pas|non)/.test(s))) return { sujet: '' };
+  let m = s.match(new RegExp(debut + 'tu (?:l |le |la |les )?as (?:bien )?(?:mis|note|ajoute|enregistre|saisi|inscrit|cree)\\b(.*)$'));
+  if (m) return { sujet: tcSujetEtat222(m[1]) };
+  m = s.match(new RegExp(debut + '(?:moi )?je (?:ne )?(?:le |la |les |l )?vois (?:toujours |encore |plus |pas |rien |nulle part |toujours pas |toujours rien )*(?:rien|pas|plus|nulle part)\\b(.*)$'));
+  if (m) return { sujet: tcSujetEtat222(m[1]) };
+  if (new RegExp(debut + '(?:(?:il n y a|y a|il y a) )?(?:toujours|encore) rien$').test(s)) return { sujet: '' };
+  return null;
+}
+
+/** « ou le ramadan » → « ramadan » ; « dans mon agenda » → rien. */
+function tcSujetEtat222(reste) {
+  let t = ' ' + String(reste || '') + ' ';
+  t = t.replace(/\s(?:ou|dans|sur|a|en|de|du|des|d|mon|ma|mes|ton|ta|tes|le|la|les|l|un|une|agenda|encore|toujours|bien|pas|rien|plus|nulle part|maintenant|alors|stp|svp|ca|ce|cela|il|elle)(?=\s)/g, ' ');
+  t = t.replace(/\s+/g, ' ').trim();
+  return t.length >= 3 ? t : '';
+}
+
+/** La dernière demande de noter, avant cette question (jusqu'à 8 messages). */
+function tcDerniereDemande222(text) {
+  const h = (typeof charlyIA !== 'undefined' && charlyIA && Array.isArray(charlyIA.history)) ? charlyIA.history : [];
+  for (let i = h.length - 1, vus = 0; i >= 0 && vus < 8; i--) {
+    const m = h[i];
+    if (!m || m.role !== 'user' || typeof m.content !== 'string' || m.content === text) continue;
+    vus++;
+    const s = tcSansAccents(m.content).replace(/[’']/g, ' ');
+    if (tcDetecterQuestionEtat222(m.content)) continue;
+    if (/\b(ajoute|ajouter|note|notes|noter|mets|mettre|inscris|enregistre|saisis|saisir|marque|cree|creer|planifie)\b/.test(s)) return m.content;
+  }
+  return '';
+}
+
+const TC_EXEMPLES_NOTER222 = 'Dis-moi quoi noter et quand, par exemple « note dentiste demain à 10h », ou sur plusieurs jours « note vacances du 10 au 15 janvier ».';
+
+/** La réponse à une question sur l'état : ce que l'agenda contient vraiment. */
+function tcReponseEtat222(q, text) {
+  const evMode = (typeof mode !== 'undefined' && mode === 'pro') ? 'pro' : 'user';
+  const demande = tcDerniereDemande222(text);
+  const periode = demande ? tcPeriodeDemandee222(demande) : null;
+  let sujet = q.sujet || (periode && periode.titre) || (demande ? (tcTitreJourneeEntiere(tcTitreBrut222(demande)) || tcTitreBrut222(demande)) : '');
+  if (!sujet) return { role: 'assistant', nature: 'question', content: 'Sauf erreur de ma part, je n\'ai pas bien compris : de quoi parles-tu ? ' + TC_EXEMPLES_NOTER222 };
+  const mots = tcSansAccents(sujet).replace(/[^a-z0-9 ]+/g, ' ').split(' ').filter(function (w) { return w.length >= 4 && !/^\d+$/.test(w) && ['avec', 'pour', 'chez', 'dans', 'mon', 'note', 'noter'].indexOf(w) < 0; });
+  const trouves = mots.length ? (Array.isArray(events) ? events : []).filter(function (e) {
+    if (!e || e.mode !== evMode || !e.title) return false;
+    const t = ' ' + tcSansAccents(e.title).replace(/[^a-z0-9 ]+/g, ' ') + ' ';
+    return mots.some(function (w) { return t.indexOf(' ' + w) > -1; });
+  }).sort(function (a, b) { return a.date < b.date ? -1 : (a.date > b.date ? 1 : 0); }).slice(0, 3) : [];
+  if (trouves.length) {
+    const lignes = trouves.map(function (e) {
+      const quand = tcEvenementSurPlusieursJours(e) ? tcPeriodeAvecAnnee222(e) + ', en haut de chaque jour'
+        : 'le ' + tcPeriodeAvecAnnee222({ date: e.date, dateFin: e.date }).replace(/^du .* au /, '') + (e.allDay ? ', toute la journée' : ', ' + tcFormaterHeure(e));
+      return '« ' + e.title + ' », ' + quand;
+    });
+    return { role: 'assistant', nature: 'reponse', content: 'Oui, c’est dans ton agenda : ' + lignes.join(' ; ') + '. Pour le voir : ouvre ton agenda à cette date.' };
+  }
+  const nom = sujet.charAt(0).toUpperCase() + sujet.slice(1);
+  if (periode && periode.date && periode.dateFin) {
+    // La demande d'avant est une période que la page sait lire : Charly propose de la noter, le « oui » la note (rien avant).
+    const s = { date: periode.date, dateFin: periode.dateFin, titre: periode.titre, libelle: periode.libelle };
+    return { role: 'assistant', nature: 'question', _classement: 'piece_manquante', _texte: text,
+      _proposition: { moment: null, contact: null, metier: null, titre: periode.titre, texte: '', etape: 'suite', composable: false, journee: s },
+      content: 'Non : « ' + periode.titre + ' » n’est pas dans ton agenda, rien n’a été noté. Je le note ' + tcPeriodeAvecAnnee222(s) + ', toute la journée, en haut de chaque jour ?' };
+  }
+  return { role: 'assistant', nature: 'question', content: 'Non : rien n’est noté pour « ' + nom + ' » dans ton agenda. ' + TC_EXEMPLES_NOTER222 };
+}
+
+async function tcGererQuestionEtat222(text, q) {
+  const r = tcReponseEtat222(q, text);
+  tcPousserMessageUtilisateur(text);
+  charlyIA.history.push(r);
+  renderCharlyChat();
+}
+
+/* ─── Mission 222 : jamais « C'est fait » si rien n'est écrit ───
+   Le modèle répondait « C'est fait ! Voici ton événement ajouté : » sans carte valide (bloc absent ou illisible) : rien n'était noté.
+   Toute phrase du MODÈLE qui dit avoir noté (« c'est fait / noté / ajouté », « j'ajoute », « je vais le faire », « je l'ai ajouté »,
+   « événement ajouté ») sans ligne de carte lisible est remplacée par la vérité : rien n'est noté, et comment le demander. Une phrase
+   écrite par la page (un réglage vraiment changé) n'est jamais touchée : seules comptent celles qui étaient déjà dans la réponse brute. */
+const TC_RIEN_NOTE222 = 'Sauf erreur de ma part, je n\'ai pas bien compris : je n’ai rien noté dans ton agenda. ' + TC_EXEMPLES_NOTER222;
+function tcBlocValide222(r) {
+  const bloc = String(r || '').match(/\[AGENDA\]([\s\S]*?)\[\/AGENDA\]/);
+  if (bloc && bloc[1].split('\n').some(function (l) { return /\d{4}-\d{2}-\d{2}(?:\s*>\s*\d{4}-\d{2}-\d{2})?\s*\|\s*\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2}\s*\|\s*[^|\s]/.test(l) || /^\s*\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2}\s*\|\s*[^|\s]/.test(l); })) return true;
+  return /\[EVENT\][\s\S]*?title\s*:[\s\S]*?start[_\s]?time\s*:\s*\d{1,2}:\d{2}[\s\S]*?\[\/EVENT\]/i.test(String(r || ''));
+}
+function tcSansFauxFait222(reply, brut) {
+  const r = String(reply || '');
+  if (!r.trim() || !brut || tcBlocValide222(r)) return reply;
+  const norme = function (x) { return ' ' + tcSansAccents(x).replace(/[’']/g, ' ').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim() + ' '; };
+  const source = norme(brut);
+  const prose = r.replace(/\[AGENDA\][\s\S]*?\[\/AGENDA\]/g, ' ').replace(/\[EVENT\][\s\S]*?\[\/EVENT\]/g, ' ');
+  const phrases = prose.replace(/([.!?])\s+/g, '$1\n').split(/\n+/).filter(function (p) { return p.trim(); });
+  const dit = /(c[’']est (?:fait|not[ée]|ajout[ée]|enregistr[ée]|inscrit|cal[ée])|j[’']ajoute|\bje (?:l[’']|les |le |la |te |t[’'])?(?:ajoute|note|inscris|enregistre)\b|\bje vais (?:le |la |les |l[’'])?(?:faire|ajouter|noter|mettre|inscrire|enregistrer)\b|j[’']ai (?:bien )?(?:ajout[ée]|not[ée]|mis|inscrit|enregistr[ée]|cr[ée]{2})|\bje (?:l[’']|les |t[’'])ai (?:bien )?(?:ajout[ée]|not[ée]|mis|inscrit|enregistr[ée]|cr[ée]{2})|(?:[ée]v[ée]nement|rendez-vous|rdv)s? (?:bien )?(?:ajout[ée]|not[ée]|cr[ée]{2}|enregistr[ée])|ajout[ée]e?s? (?:à|a|dans) ton agenda)/i;
+  const condition = /\b(si tu|si c|d[èe]s que|quand tu|une fois que|tu veux que|veux-tu|tu confirmes|tu valides|lorsque)\b/i;
+  const faux = phrases.some(function (p) {
+    if (!dit.test(p) || /\?/.test(p) || condition.test(p)) return false;
+    const n = norme(p);
+    return n.trim() && source.indexOf(n) > -1;
+  });
+  return faux ? TC_RIEN_NOTE222 : reply;
 }
 
 /* ─── « non c'était pour Hugo » sur une proposition pas encore créée : la carte est refaite avec Hugo ─── */

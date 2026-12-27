@@ -5320,3 +5320,34 @@ d'avant ; l'API est le filet. Suite verif-sync-deux-appareils199 (18) ; verif-sy
 - Arrière-plan, réseau coupé, micro refusé, minutes du mois finies : on raccroche, et une phrase dit quoi faire ensuite.
 - Rien n'est enregistré, ni son ni transcription. Le micro est coupé au raccroché.
 - Suite `verif-voix221` (45 vérifications, Chrome) : l'API et Gemini Live sont joués par la suite.
+
+## 27/12/2026 — Mission 222 : une période de plusieurs jours, notée sur chaque jour ; plus de « C'est fait » inventé (Codeur)
+
+- La règle de Charles (27/12) : dès qu'on donne à Charly un intervalle de plus de 24 h, il le note sur chaque jour, au même endroit
+  que les jours fériés. « saisis mon voyage à Agadir du 10 au 15 janvier 2027 » : un seul événement, journée entière, du 10 au 15
+  (`dateFin`). Les vues Jour et Semaine le montrent en bandeau en haut de chaque jour, et la vue Mois dans chaque case.
+  - Il faut un verbe qui note (saisis, note, mets, ajoute, inscris, enregistre…), une période « du … au … » et pas d'heure.
+    Le mot ne compte plus (voyage, ramadan, salon). « chaque jour du … au … » donne la même chose.
+  - Le jour de la semaine et l'année peuvent être dits (« du dimanche 7 février au 7 mars 2027 »). Un jour faux : Charly dit le
+    bon et demande, rien n'est noté seul.
+  - Le titre est propre : « Ramadan 2027 », « Fête du ramadan 2027 », « Voyage à Agadir ». « Je veux que tu le notes chaque jour
+    du … » reprend le titre de la demande d'avant.
+  - La réponse donne les bons jours de la semaine et l'année, dit où voir l'événement et comment l'enlever : « C'est noté :
+    « Ramadan 2027 », du dimanche 7 février au dimanche 7 mars 2027, toute la journée. C'est écrit en haut de chaque jour de
+    ton agenda, comme les jours fériés. Pour l'enlever : touche-le dans ton agenda, puis 🗑️ Supprimer. »
+  - Comme avant, une période à l'envers, déjà commencée ou de plus de 31 jours se demande d'abord.
+- Les questions sur l'état (« C'est fait ou pas encore ? », « Tu as mis où le ramadan ? », « Je vois toujours rien ? ») ne sont
+  plus prises pour un nouveau rendez-vous. Charly regarde vraiment l'agenda.
+  - S'il trouve l'événement : « Oui, c'est dans ton agenda : … ».
+  - S'il ne trouve rien : « Non : … ». Si la demande d'avant était une période qu'il sait lire, il propose de la noter ; le
+    « oui » la note.
+- Le « C'est fait » inventé venait du modèle, qui l'écrivait sans carte valide (bloc absent ou sans heures) : rien n'était
+  noté. Désormais, toute phrase du modèle qui dit avoir noté (« c'est fait », « j'ajoute », « je vais le faire », « événement
+  ajouté »…) sans carte lisible est remplacée par la vérité : « Sauf erreur de ma part, je n'ai pas bien compris : je n'ai rien
+  noté dans ton agenda. », suivi de deux exemples qui marchent. Cela vaut pour tous les cas, pas seulement le ramadan. Les
+  phrases écrites par la page elle-même (un réglage vraiment changé) ne sont jamais touchées.
+- L'écran « Je ne touche à rien / Je les annule / Je les déplace » ne sort plus pour une simple note de journée entière (fête,
+  anniversaire), ni contre une journée entière déjà notée. Il reste pour un voyage ou des vacances qui touchent des rendez-vous.
+- Les phrases de Charles sont dans phrases-charles.txt et rejouées, mot pour mot, avec leurs variantes. Nouvelle suite :
+  `verif-periode222` (24 vérifications, rouge sur la page d'avant). verif-classement-charly suit la nouvelle règle : « note
+  voyage à Lyon du 3 au 5 novembre » est maintenant une période, et le message des vacances donne ses jours de la semaine.

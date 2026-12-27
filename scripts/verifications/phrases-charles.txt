@@ -323,3 +323,22 @@ Préviens Paul que j’aurai trois heures de retard |  | texte:Ok, tu es en reta
 Préviens Paul que j’aurai une heure et demie de retard |  | texte:Ok, tu es en retard de 1 heure et demie : je préviens Paul, pour « Café avec Paul Virtuel » à \d+h00\. Voici le message : && texte:1 heure et demie de retard && sans:\d{3} minutes
 Préviens Paul que j’aurai 2 heures et quart de retard |  | texte:Ok, tu es en retard de 2 heures et quart : je préviens Paul, pour « Café avec Paul Virtuel » à \d+h00\. Voici le message : && texte:2 heures et quart de retard && sans:\d{3} minutes
 Préviens Paul que j’aurai 90 minutes de retard |  | texte:Ok, tu es en retard de 1 heure et demie : je préviens Paul, pour « Café avec Paul Virtuel » à \d+h00\. Voici le message : && texte:1 heure et demie de retard && sans:\d{3} minutes
+
+# --- Mission 222 (Charles, 27/12) : une période de plus de 24 h est notée sur chaque jour (en haut, comme les jours fériés) ; jamais « C'est fait »
+#     sans rien d'écrit ; une question sur l'état n'est jamais un nouveau rendez-vous. Les phrases de Charles, mot pour mot, dans l'ordre. ---
+tu peux me saisir le ramadan 2027 du dimanche 7 février au 7 mars 2027 |  | texte:^C’est noté : « Ramadan 2027 », du dimanche 7 février au dimanche 7 mars 2027, toute la journée\. && texte:en haut de chaque jour && texte:Pour l’enlever && sans:lundi 7 mars
+C est fait ou pas encore ? | tu peux me saisir le ramadan 2027 du dimanche 7 février au 7 mars 2027 | texte:^Oui, c’est dans ton agenda : « Ramadan 2027 », du dimanche 7 février au dimanche 7 mars 2027 && sans:Quel jour
+C est fait ou pas encore ? |  | texte:pas bien compris && sans:Quel jour && sans:C’est fait
+Tu as mis ou le ramadan ? | tu peux me saisir le ramadan 2027 du dimanche 7 février au 7 mars 2027 | texte:^Oui, c’est dans ton agenda : « Ramadan 2027 » && sans:Quel jour
+Tu as mis ou le ramadan ? |  | texte:^Non : rien n’est noté pour « Ramadan » dans ton agenda\. && sans:Quel jour && sans:C’est fait
+Je vois toujours rien ? |  | texte:pas bien compris && sans:Quel jour && sans:vois toujours
+Je vois toujours rien ? | tu peux me saisir le ramadan 2027 du dimanche 7 février au 7 mars 2027 | texte:^Oui, c’est dans ton agenda : « Ramadan 2027 » && sans:Quel jour
+tu peux me noter la fete du ramadan 2027 du dimanche 7 février au 7 mars 2027 |  | texte:^C’est noté : « Fête du ramadan 2027 », du dimanche 7 février au dimanche 7 mars 2027, toute la journée\. && sans:Tu peux me noter
+Je veux que tu le notes chaque jour du 7 février 2027 au 7 mars 2027 | tu peux me noter la fete du ramadan 2027 du dimanche 7 février au 7 mars 2027 | texte:« Fête du ramadan 2027 » est déjà noté && sans:Je les annule && sans:rendez-vous pendant
+# (La règle de Charles, son exemple : « saisis mon voyage à Agadir du 10 au 15 janvier 2027 » : noté le 10, 11, 12, 13, 14 et 15.)
+saisis mon voyage à Agadir du 10 au 15 janvier 2027 |  | texte:^C’est noté : « Voyage [àa] Agadir », du dimanche 10 au vendredi 15 janvier 2027, toute la journée\.
+# (Un jour de la semaine faux : Charly dit le bon et demande, rien n'est noté seul.)
+note le ramadan du lundi 7 février au 7 mars 2027 |  | texte:^Le 7 février 2027 est un dimanche, pas un lundi : je note « Ramadan » du 7 février au 7 mars 2027 \?$
+# (Règle d'or 6 : les exemples que Charly montre quand il n'a rien noté marchent tels quels.)
+note dentiste demain à 10h |  | texte:Dentiste && jour:+1
+note vacances du 10 au 15 janvier |  | texte:^C’est noté : « Vacances », du dimanche 10 au vendredi 15 janvier 2027, toute la journée\.
