@@ -26,7 +26,7 @@ const ctx = { console, String, Number, Array, Object, RegExp, Math, JSON, isNaN,
   isCategoryVisible: () => true, isCalendarVisible: () => true };
 vm.createContext(ctx);
 const noms = ['tcSansAccents', 'tcISO', 'tcHeureDansTexte', 'tcEvenementFin', 'tcEvenementCouvre', 'tcEvenementSurPlusieursJours', 'tcEstBandeau', 'tcEvenementsDuJour',
-  'tcPeriodeDuAu', 'tcPeriodeDemandee222', 'tcPeriodeEnNote222', 'tcTitreBrut222', 'tcTitrePeriode222', 'tcPeriodeAvecAnnee222', 'tcDetecterQuestionEtat222', 'tcSujetEtat222',
+  'tcPeriodeDuAu', 'tcPeriodeDemandee222', 'tcPeriodeEnNote222', 'tcTitreBrut222', 'tcNettoyerTitre223', 'tcTitrePeriode222', 'tcPeriodeAvecAnnee222', 'tcDetecterQuestionEtat222', 'tcSujetEtat222',
   'tcBlocValide222', 'tcSansFauxFait222', 'tcSansConflitJournee222'];
 let manque = [];
 noms.forEach((n) => { const s = extraire(n); if (s) vm.runInContext(s, ctx); else manque.push(n); });

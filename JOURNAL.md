@@ -5351,3 +5351,25 @@ d'avant ; l'API est le filet. Suite verif-sync-deux-appareils199 (18) ; verif-sy
 - Les phrases de Charles sont dans phrases-charles.txt et rejouées, mot pour mot, avec leurs variantes. Nouvelle suite :
   `verif-periode222` (24 vérifications, rouge sur la page d'avant). verif-classement-charly suit la nouvelle règle : « note
   voyage à Lyon du 3 au 5 novembre » est maintenant une période, et le message des vacances donne ses jours de la semaine.
+
+## 27/12/2026 — Mission 223 : une phrase dictée garde son sujet ; une correction corrige la dernière note (Codeur)
+
+- Au micro, Charles a dit « Tu peux me noter en fait que là je vais partir en voyage donc mon voyage Agadir on peut du 20 janvier
+  au 27 janvier 2027 ». Le titre noté était toute la phrase. Désormais, le titre garde le sujet : « Voyage Agadir ». On prend la
+  dernière partie après un mot de liaison de l'oral (donc, en fait, du coup, alors…), sans « que là je vais partir en », sans
+  « on peut », « on fait », « là » à la fin. « Fête du Ramadan on fait » devient « Fête du Ramadan ».
+- Juste après une note faite par Charly (moins de 3 heures), une correction corrige cette note et n'en crée jamais une autre.
+  - « tu m'as noté l'ensemble de la phrase, fallait juste retenir mon voyage Agadir… », « le titre c'est … » : la dernière note
+    est renommée, ses dates ne bougent pas. Charly dit l'ancien titre, « Je n'ai rien ajouté », et comment changer encore le
+    titre (✏️ Modifier).
+  - « tu l'as noté en double, il fallait supprimer l'ancien » : Charly cherche la note précédente sur les mêmes jours, avec un mot
+    en commun. Il dit ce qu'il enlève (l'ancienne) et ce qu'il garde (une seule note, sur toute la période des deux, avec le titre
+    de la plus récente). Il demande « oui » ou « non » une seule fois, puis le fait. « remets l'ancienne note » remet tout comme
+    avant. S'il n'y a pas de doublon, il le dit, sans liste au hasard.
+- Une journée entière ou une période validée depuis une carte n'est plus un « rendez-vous ajouté ». Charly dit : « ✅ C'est noté :
+  « Voyage Agadir », le mercredi 20 janvier 2027, toute la journée, dans ton agenda. » Il n'y a pas de double ajout : sous la
+  carte, « Valider mon agenda » est la bulle du bouton touché (règle d'or 1).
+- Lecture d'une photo d'agenda : « tâches récurrentes » devient « une période notée sur plusieurs jours ». La consigne de lecture
+  le dit aussi.
+- Les phrases de Charles sont dans phrases-charles.txt et rejouées avec leurs variantes. Nouvelle suite `verif-correction223`
+  (19 vérifications, rouge sur la page d'avant).

@@ -21692,7 +21692,10 @@ function validateAgendaProposalFromMsg(msg) {
     detail:`Charly IA a créé ${added} créneaux dans ton agenda — ${datesList}.`
   });
   msg._ajoute176 = true;   // mission 176 : la carte validée perd ses boutons (« ✓ Ajouté à ton agenda »)
-  charlyIA.history.push({_app: true, role:'assistant', content:`✅ C'est noté : ${added > 1 ? added + ' créneaux ajoutés' : 'rendez-vous ajouté'} à ton agenda. Tu peux aller vérifier.${doublons ? ' (' + doublons + ' déjà présent' + (doublons > 1 ? 's' : '') + ', non dupliqué' + (doublons > 1 ? 's' : '') + ')' : ''}`});
+  // Mission 223 : une seule journée entière ou une période validée n'est pas un « rendez-vous » : son titre et ses jours.
+  const _note223 = (added === 1 && proposals.length === 1 && typeof tcQuandNote223 === 'function' && ((Number(proposals[0].startH) * 60 + Number(proposals[0].startM || 0)) === 0 && (Number(proposals[0].endH) * 60 + Number(proposals[0].endM || 0)) >= 23 * 60 + 59 || (proposals[0].dateFin && proposals[0].dateFin > proposals[0].date))) ? events[events.length - 1] : null;
+  if (_note223) charlyIA.history.push({_app: true, role:'assistant', content: '✅ C’est noté : « ' + _note223.title + ' », ' + tcQuandNote223(_note223) + ', dans ton agenda. Tu peux aller vérifier.'});
+  else charlyIA.history.push({_app: true, role:'assistant', content:`✅ C'est noté : ${added > 1 ? added + ' créneaux ajoutés' : 'rendez-vous ajouté'} à ton agenda. Tu peux aller vérifier.${doublons ? ' (' + doublons + ' déjà présent' + (doublons > 1 ? 's' : '') + ', non dupliqué' + (doublons > 1 ? 's' : '') + ')' : ''}`});
   // Injecter le follow-up si Charly avait posé une question après le bloc [AGENDA]
   const followUpMsg = charlyIA.history.slice().reverse().find(m => m._followUp);
   if (followUpMsg && followUpMsg._followUp && tcSuiteSurNotification(followUpMsg._followUp)) followUpMsg._followUp = null;
@@ -24828,6 +24831,9 @@ async function charlySendMessage() {
     if (await tcRepondreDeplacementPeriode(text)) return;
   }
 
+  // Mission 223 : « remets l'ancienne note » juste après un doublon enlevé par Charly : les deux notes reviennent comme avant.
+  if (typeof _tcDefaireOk223 === 'function' && _tcDefaireOk223(tcSansAccents(text).replace(/[’']/g, ' '))) { await tcReponseDoublon223(text); return; }
+
   // === MARCHE ARRIÈRE : « remets-les », « je me suis trompé », « annule la suppression » ===
   // Jamais laissé au modèle : il répondait « rien n'a été modifié » après avoir tout supprimé.
   if (tcDetecterMarcheArriere(text)) {
@@ -25076,6 +25082,10 @@ async function charlySendMessage() {
   // Mission 222 : « C'est fait ou pas encore ? », « Je vois toujours rien ? » : l'agenda regardé, jamais un nouveau rendez-vous ;
   // « saisis mon voyage à Agadir du 10 au 15 janvier » : noté sur chaque jour, avant le classement (qui demanderait l'heure).
   {
+    // Mission 223 : « oui » au doublon, « remets l'ancienne note », puis « tu m'as noté toute la phrase… », « c'est en double » : la dernière note.
+    if (await tcReponseDoublon223(text)) return;
+    const _correction223 = tcDetecterCorrectionNote223(text);
+    if (_correction223) { await tcGererCorrectionNote223(text, _correction223); return; }
     const _etat222 = tcDetecterQuestionEtat222(text);
     if (_etat222) { await tcGererQuestionEtat222(text, _etat222); return; }
     const _periode222 = tcPeriodeDemandee222(text);
@@ -28936,7 +28946,7 @@ const TC_MODELE163 = 'claude-haiku-4-5';
 const TC_CONSIGNE163 = 'Lis ce document (carte de visite, convocation, carton de rendez-vous, ordonnance, ou autre chose). Réponds UNIQUEMENT par un objet JSON, '
   + 'sans habillage ni texte autour : {"type":"carte"|"rendez-vous"|"autre","prenom":"","nom":"le nom de famille","fonction":"","societe":"","telephone":"","email":"","adresse":"",'
   + '"designation":"le mot courant pour cette personne, au singulier et sans article : banquier, dentiste, médecin, avocat, notaire, kiné, coiffeur… ou vide",'
-  + '"titre":"pour un rendez-vous : son objet et le nom du professionnel, tels qu\'ils sont écrits (ex. Détartrage — Dr Martin) ; vide si on ne les lit pas ; jamais un mot vague comme Rendez-vous","resume":"en une phrase, ce que montre le document",'
+  + '"titre":"pour un rendez-vous : son objet et le nom du professionnel, tels qu\'ils sont écrits (ex. Détartrage — Dr Martin) ; vide si on ne les lit pas ; jamais un mot vague comme Rendez-vous","resume":"en une phrase, ce que montre le document ; dans une capture d\'agenda, un même nom écrit en haut de plusieurs jours qui se suivent est une période (un voyage, des vacances) notée sur plusieurs jours, jamais des tâches récurrentes",'
   + '"rdv":{"date":"AAAA-MM-JJ ou vide","jour_ecrit":"le jour de la semaine tel qu\'il est écrit, ou vide","annee_ecrite":true,"heure":"HH:MM ou vide","lieu":"l\'adresse recopiée lettre par lettre, sans rien corriger ni compléter","lieu_doute":false}}. '
   + 'Recopie exactement ce qui est écrit ; laisse vide ce qui n\'y est pas ; n\'invente rien. lieu_doute vaut true si une partie de l\'adresse est difficile à lire.';
 let _tcLecture163 = null;    // la question en attente (contact à créer, fiche à compléter, rendez-vous à caler, date à confirmer)
@@ -28997,7 +29007,7 @@ async function tcLireFichier163(file, texte) {
   if (lu.type === 'rendez-vous' && lu.rdv && lu.rdv.date) { tcProposerRdv163(lu); return true; }
   if (!texte && lu.resume) {
     tcDefinirStatutCharly('🔒 Votre Assistant Intelligent', false);
-    charlyIA.history.push({ role: 'assistant', nature: 'question', content: 'J’ai lu la photo : ' + lu.resume.replace(/\.$/, '') + '. Qu’est-ce que tu veux que j’en fasse ?' });
+    charlyIA.history.push({ role: 'assistant', nature: 'question', content: 'J’ai lu la photo : ' + (typeof tcResumePhoto223 === 'function' ? tcResumePhoto223(lu.resume) : lu.resume).replace(/\.$/, '') + '. Qu’est-ce que tu veux que j’en fasse ?' });
     renderCharlyChat();
     return true;
   }
@@ -31221,7 +31231,7 @@ function tcVientDeCreer() {
     const m = h[i];
     if (!m || m.role === 'user') continue;
     const c = String(m.content || '');
-    return /\[AGENDA\]|C(’|')est noté : rendez-vous ajouté|C(’|')est noté\.|je te propose ceci/.test(c);
+    return /\[AGENDA\]|C(’|')est noté : rendez-vous ajouté|C(’|')est noté\.|je te propose ceci|dans ton agenda\. Tu peux aller vérifier/.test(c);   // (mission 223 : la journée entière validée)
   }
   return false;
 }
@@ -31571,7 +31581,7 @@ function tcTitreBrut222(text) {
   t = t.replace(/\s+(?:dans|sur|à|a) (?:mon|l) ?agenda$/i, '');
   t = t.replace(/^(?:mes|mon|ma|les|le|la|l|un|une|des)\s+/i, '').replace(/[\s,:;.!?]+$/, '').trim();
   if (/^(?:le|la|les|l|ca|ça|cela|ceci|tout ca|tout ça|y)?$/i.test(t)) return '';
-  return t;
+  return tcNettoyerTitre223(t);   // mission 223 : « en fait que là je vais partir en voyage donc mon voyage Agadir on peut » → « voyage Agadir »
 }
 
 /** Le titre de la période ; « je veux que tu le notes chaque jour du ... » : le titre de la demande d'avant (« le » = ce qu'il vient de dire). */
@@ -31714,6 +31724,172 @@ function tcSansFauxFait222(reply, brut) {
     return n.trim() && source.indexOf(n) > -1;
   });
   return faux ? TC_RIEN_NOTE222 : reply;
+}
+
+/* ─── Mission 223 (Charles, 27/12 soir) : une phrase dictée garde son sujet, et une correction corrige la dernière note ───
+   Au micro, Charles dit « Tu peux me noter en fait que là je vais partir en voyage donc mon voyage Agadir on peut du 20 janvier au
+   27 janvier 2027 » : le titre est « Voyage Agadir », pas la phrase. Juste après une note, « tu m'as noté l'ensemble de la phrase,
+   fallait juste retenir mon voyage Agadir », « le titre c'est … » renomment la DERNIÈRE note (rien de créé) ; « tu l'as noté en double,
+   il fallait supprimer l'ancien » : Charly dit ce qu'il enlève et ce qu'il garde, un seul « oui », puis il le fait. */
+
+/** « en fait que là je vais partir en voyage donc mon voyage Agadir on peut » → « voyage Agadir » : le sujet, sans les mots de l'oral. */
+function tcNettoyerTitre223(titre) {
+  const depart = String(titre || '').replace(/[’']/g, ' ').replace(/\s+/g, ' ').trim();
+  // La dernière partie après un mot de liaison de l'oral (« donc », « en fait », « du coup »...) porte le sujet.
+  const parts = (' ' + depart + ' ').split(/\s(?:donc|du coup|en fait|alors|bref|enfin|c est a dire|c est-a-dire|c est-à-dire|parce que|vu que|puisque)(?=\s)/i);
+  let s = (parts.filter(function (p) { return p.replace(/\s+/g, '').length >= 3; }).pop() || depart).trim();
+  s = s.replace(/^(?:que\s+)?(?:l[àa]\s+)?(?:je (?:vais )?(?:partir|pars|serai|suis|vais) (?:en |à |a |au )?)?/i, '').trim();
+  let avant;
+  do {
+    avant = s;
+    s = s.replace(/\s+(?:on peut|on fait|on va dire|en fait|l[àa]|voil[àa]|quoi|stp|svp|s il te pla[iî]t|merci|euh|hein|bon|ok)\s*$/i, '').trim();
+    s = s.replace(/^(?:euh|bon|ben|bah|ok|alors|l[àa]|que)\s+/i, '').trim();
+  } while (s !== avant);
+  s = s.replace(/^(?:mon|ma|mes|le|la|les|l|un|une|des)\s+/i, '').replace(/[\s,:;.!?]+$/, '').trim();
+  return s.replace(/\s+/g, '').length >= 3 ? s : depart;
+}
+
+/** Les notes que Charly vient de faire (moins de 3 heures), la plus récente d'abord. */
+function tcNotesRecentes223() {
+  const evMode = (typeof mode !== 'undefined' && mode === 'pro') ? 'pro' : 'user';
+  const maintenant = Date.now();
+  return (Array.isArray(events) ? events : []).map(function (e, i) {
+    const m = e && typeof e.id === 'string' ? e.id.match(/^charly_ai_(\d{12,})/) : null;
+    return m && e.mode === evMode && e.title ? { e: e, t: Number(m[1]), i: i } : null;
+  }).filter(function (x) { return x && maintenant - x.t >= 0 && maintenant - x.t < 3 * 3600000; })
+    .sort(function (a, b) { return b.t - a.t || b.i - a.i; }).map(function (x) { return x.e; });
+}
+
+/** « le mercredi 20 janvier 2027, toute la journée », « du mercredi 20 au mercredi 27 janvier 2027, toute la journée », « le …, 10h-11h ». */
+function tcQuandNote223(e) {
+  if (tcEvenementSurPlusieursJours(e)) return tcPeriodeAvecAnnee222(e) + ', toute la journée';
+  const jour = 'le ' + tcPeriodeAvecAnnee222({ date: e.date, dateFin: e.date }).replace(/^du .* au /, '');
+  const entiere = e.allDay || ((Number(e.startH) * 60 + Number(e.startM || 0)) === 0 && (Number(e.endH) * 60 + Number(e.endM || 0)) >= 23 * 60 + 59);
+  return jour + (entiere ? ', toute la journée' : ', ' + tcFormaterHeure(e));
+}
+
+/** Une correction de ce que Charly vient de noter : { type: 'titre', titre } ou { type: 'doublon' } ; null sinon. */
+function tcDetecterCorrectionNote223(text) {
+  const brut = String(text || '').replace(/[’']/g, ' ').replace(/\s+/g, ' ').trim();
+  const s = tcSansAccents(brut);
+  const doublon = /\b(en double|deux fois|supprimer (?:en fait )?l ancien(?:ne)?|enlever (?:en fait )?l ancien(?:ne)?|enleve l ancien(?:ne)?|supprime l ancien(?:ne)?)\b/.test(s);
+  const titre = /\b(tu m as (?:note|mis|ecrit|marque)|l ensemble de la phrase|toute la phrase|(?:il )?fallait (?:juste |seulement )?(?:retenir|garder|noter|mettre|ecrire)|(?:il )?faut (?:juste |seulement )?(?:retenir|garder|noter|mettre|ecrire)|le titre (?:c est|est|doit etre)|appelle[ -]le|renomme[ -]le)\b/.test(s);
+  if (!doublon && !titre) return null;
+  if (!tcNotesRecentes223().length) return null;
+  if (doublon) return { type: 'doublon' };
+  // Le nouveau titre : ce qui suit « retenir », « le titre c'est »..., sans les dates (« de telle date à telle date »).
+  const m = brut.match(/\b(?:retenir|garder|noter|mettre|[ée]crire|titre c est|titre est|titre doit [êe]tre|appelle[- ]le|renomme[- ]le(?: en)?)\s+(.*)$/i);
+  let nouveau = m ? m[1] : '';
+  const coupe = nouveau.search(/\s+(?:de telle date|du \d|de \d|du (?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)|[àa] telle date|pour le \d|le \d)/i);
+  if (coupe > -1) nouveau = nouveau.slice(0, coupe);
+  nouveau = nouveau.replace(/^(?:uniquement|seulement|juste)\s+/i, '');
+  nouveau = nouveau ? tcNettoyerTitre223(nouveau) : '';
+  if (nouveau.replace(/\s+/g, '').length < 3) nouveau = '';
+  // « tu m'as noté le dentiste ? » sans nouveau titre ni « toute la phrase » : une question sur l'état, pas une correction.
+  if (!nouveau && /\?\s*$/.test(brut) && !/\b(l ensemble de la phrase|toute la phrase)\b/.test(s)) return null;
+  return { type: 'titre', titre: nouveau ? nouveau.charAt(0).toUpperCase() + nouveau.slice(1) : '' };
+}
+
+let _tcDoublon223 = null, _tcDoublonDefait223 = null;
+
+async function tcGererCorrectionNote223(text, c) {
+  tcPousserMessageUtilisateur(text);
+  const notes = tcNotesRecentes223();
+  const dire = function (contenu, nature) { charlyIA.history.push({ role: 'assistant', content: contenu, nature: nature || 'reponse' }); renderCharlyChat(); };
+  if (c.type === 'titre') {
+    const ev = notes[0];
+    let titre = c.titre || tcNettoyerTitre223(ev.title);
+    titre = titre.charAt(0).toUpperCase() + titre.slice(1);
+    if (tcSansAccents(titre) === tcSansAccents(ev.title)) {
+      dire('« ' + ev.title + ' » a déjà ce titre, ' + tcQuandNote223(ev) + '. Dis-moi le titre que tu veux, par exemple « le titre c’est Voyage à Agadir ».', 'question');
+      return;
+    }
+    const ancien = ev.title;
+    ev.title = titre;
+    saveEventsToStorage();
+    if (typeof currentPage !== 'undefined' && currentPage === 'calendar' && typeof render === 'function') render();
+    if (typeof addDemarche === 'function') addDemarche({ icon: '✏️', title: 'Titre corrigé : ' + titre, summary: tcQuandNote223(ev), status: 'modifiee', categorie: 'rdv', detail: 'Charly IA a renommé « ' + ancien + ' » en « ' + titre + ' ».' });
+    dire('C’est corrigé : « ' + titre + ' », ' + tcQuandNote223(ev) + '. Avant, le titre était « ' + ancien + ' ». Je n’ai rien ajouté. Pour changer encore le titre : touche-le dans ton agenda, puis ✏️ Modifier.', 'action');
+    return;
+  }
+  // En double : la note la plus récente et une plus ancienne qui touche les mêmes jours, avec un mot en commun.
+  const b = notes[0];
+  const mots = function (e) { return tcSansAccents(tcNettoyerTitre223(e.title)).replace(/[^a-z0-9 ]+/g, ' ').split(' ').filter(function (w) { return w.length >= 4; }); };
+  const motsB = mots(b);
+  const a = notes.slice(1).find(function (e) {
+    const chevauche = e.date <= tcEvenementFin(b) && b.date <= tcEvenementFin(e);
+    return chevauche && mots(e).some(function (w) { return motsB.indexOf(w) > -1; });
+  });
+  if (!a) {
+    dire('Je ne trouve pas de note en double dans ce que je viens de noter. Pour enlever une note : touche-la dans ton agenda, puis 🗑️ Supprimer.', 'reponse');
+    return;
+  }
+  // On enlève l'ancienne ; la récente garde son titre, nettoyé, et prend toute la période des deux.
+  const titre = (function (t) { return t.charAt(0).toUpperCase() + t.slice(1); })(tcNettoyerTitre223(b.title));
+  const debut = a.date < b.date ? a.date : b.date;
+  const finA = tcEvenementFin(a), finB = tcEvenementFin(b);
+  const fin = finA > finB ? finA : finB;
+  const entiere = function (e) { return e.allDay || tcEvenementSurPlusieursJours(e) || ((Number(e.startH) * 60 + Number(e.startM || 0)) === 0 && (Number(e.endH) * 60 + Number(e.endM || 0)) >= 23 * 60 + 59); };
+  const fusion = entiere(a) && entiere(b);
+  const garde = fusion ? { date: debut, dateFin: fin > debut ? fin : null, allDay: true } : { date: b.date, dateFin: b.dateFin || null, allDay: !!b.allDay };
+  const apres = Object.assign({}, b, { title: titre, date: garde.date }, garde.allDay ? { allDay: true, startH: 0, startM: 0, endH: 23, endM: 59 } : {});
+  if (garde.dateFin) apres.dateFin = garde.dateFin; else delete apres.dateFin;
+  _tcDoublon223 = { enlever: a, garder: b, apres: apres };   // les objets eux-mêmes : deux notes de la même milliseconde ont le même id
+  charlyIA.history.push({ role: 'assistant', nature: 'question', content: 'J’enlève l’ancienne note « ' + a.title + ' » (' + tcQuandNote223(a) + ') et je garde une seule note : « ' + titre + ' », ' + tcQuandNote223(apres) + '. Je le fais ? Réponds « oui » ou « non ».' });
+  renderCharlyChat();
+}
+
+/** La réponse au « Je le fais ? » d'un doublon, et « remets l'ancienne note » juste après. true si le message est traité. */
+async function tcReponseDoublon223(text) {
+  const s = tcSansAccents(String(text || '')).replace(/[’']/g, ' ');
+  if (_tcDefaireOk223(s)) {
+    const d = _tcDoublonDefait223;
+    _tcDoublonDefait223 = null;
+    tcPousserMessageUtilisateur(text);
+    const i = events.indexOf(d.nouveau);
+    if (i > -1) events[i] = d.garde; else events.push(d.garde);
+    if (events.indexOf(d.enleve) < 0) events.push(d.enleve);
+    saveEventsToStorage();
+    if (typeof currentPage !== 'undefined' && currentPage === 'calendar' && typeof render === 'function') render();
+    charlyIA.history.push({ role: 'assistant', nature: 'action', content: 'C’est remis comme avant : « ' + d.enleve.title + ' » (' + tcQuandNote223(d.enleve) + ') et « ' + d.garde.title + ' » (' + tcQuandNote223(d.garde) + ').' });
+    renderCharlyChat();
+    return true;
+  }
+  if (!_tcDoublon223) return false;
+  const r = tcReponseOuiNon(String(text || '').replace(/^\s*(?:et|stp|svp)\s+/i, ''));
+  const p = _tcDoublon223;
+  _tcDoublon223 = null;
+  if (r === null) return false;
+  tcPousserMessageUtilisateur(text);
+  if (r === false) {
+    charlyIA.history.push({ role: 'assistant', nature: 'reponse', content: 'D’accord, je ne touche à rien.' });
+    renderCharlyChat();
+    return true;
+  }
+  const enleve = events.indexOf(p.enlever) > -1 ? p.enlever : null;
+  const i = events.indexOf(p.garder);
+  if (!enleve || i < 0) {
+    charlyIA.history.push({ role: 'assistant', nature: 'reponse', content: 'Ces notes ont changé entre-temps : je n’ai rien touché. Regarde ton agenda, puis redis-moi ce qu’il faut enlever.' });
+    renderCharlyChat();
+    return true;
+  }
+  _tcDoublonDefait223 = { enleve: enleve, garde: events[i], nouveau: p.apres };
+  events[i] = p.apres;
+  events.splice(events.indexOf(enleve), 1);
+  saveEventsToStorage();
+  if (typeof currentPage !== 'undefined' && currentPage === 'calendar' && typeof render === 'function') render();
+  if (typeof addDemarche === 'function') addDemarche({ icon: '🗑️', title: 'Doublon enlevé : ' + enleve.title, summary: 'Gardé : ' + p.apres.title, status: 'supprimee', categorie: 'rdv', detail: 'Charly IA a enlevé « ' + enleve.title + ' » et gardé « ' + p.apres.title + ' », ' + tcQuandNote223(p.apres) + '.' });
+  charlyIA.history.push({ role: 'assistant', nature: 'action', content: 'C’est fait : j’ai enlevé « ' + enleve.title + ' ». Il reste une seule note : « ' + p.apres.title + ' », ' + tcQuandNote223(p.apres) + '. Pour revenir en arrière : dis-moi « remets l’ancienne note ».' });
+  renderCharlyChat();
+  return true;
+}
+function _tcDefaireOk223(s) {
+  return !!_tcDoublonDefait223 && /\b(remets|remet|remettre|rends|annule) (?:moi )?(?:l ancienne note|l ancienne|l ancien|comme avant|ca)\b/.test(s);
+}
+
+/** « J'ai lu la photo » : un nom en haut de plusieurs jours qui se suivent est une période, jamais des « tâches récurrentes ». */
+function tcResumePhoto223(resume) {
+  return String(resume || '').replace(/\b(?:des |de |les )?(?:t[âa]ches|[ée]v[ée]nements) r[ée]currentes?s?\b/gi, 'une période notée sur plusieurs jours');
 }
 
 /* ─── « non c'était pour Hugo » sur une proposition pas encore créée : la carte est refaite avec Hugo ─── */
