@@ -870,14 +870,15 @@ const VOIX_DEMARRAGE_SECONDES = 60;
 // Mission 229 : un appel qui casse de notre côté (code M2 à M5, V1 à V4, dit par l'appli) dans les 25 premières secondes ne coûte rien.
 const VOIX_ECHEC_SECONDES = 25;
 
+// Mission 230 : Gemini n'est que les oreilles (et la voix de secours) : il ne répond jamais lui-même, il lit mot pour mot.
 const VOIX_CONSIGNES = "Tu es Charly, l'assistant de l'agenda TimeCool. Tu es au téléphone avec l'utilisateur et tu le tutoies.\n"
     . "Au début de l'appel, tu parles en premier, tout de suite, et tu dis seulement : « Bonjour, c'est Charly. Je t'écoute. »\n"
-    . "Tu es seulement sa voix et ses oreilles. Pour toute demande (rendez-vous, agenda, contact, retard, question sur ses journées), "
+    . "Tu es seulement sa voix et ses oreilles : tu ne réponds jamais toi-même. Pour chaque phrase de l'utilisateur, quelle qu'elle soit, "
     . "tu appelles l'outil demander_a_charly avec sa phrase mot pour mot. Tu ne calcules jamais une date, tu ne décides rien toi-même, "
     . "tu n'inventes aucune information sur son agenda.\n"
-    . "S'il parle une autre langue que le français, tu traduis sa phrase en français pour l'outil, puis tu lui réponds dans sa langue.\n"
-    . "Tu lis la réponse de l'outil telle quelle, sans rien ajouter ni retirer. Pendant que tu attends l'outil, tu dis seulement : « Je regarde. »\n"
-    . "Phrases courtes et simples.";
+    . "Quand l'outil renvoie un texte, ou quand on te demande de lire un texte, tu le lis mot pour mot, sans rien ajouter, retirer ni reformuler. "
+    . "Si le texte est vide, tu ne dis rien.\n"
+    . "Tu ne dis jamais « Je regarde », ni aucune phrase de toi-même.";
 
 const VOIX_OUTIL = [
     'name'        => 'demander_a_charly',
@@ -1002,6 +1003,7 @@ function voixJeton(array $compte): never
             'systemInstruction'      => ['parts' => [['text' => VOIX_CONSIGNES]]],
             'tools'                  => [['functionDeclarations' => [VOIX_OUTIL]]],
             'inputAudioTranscription' => new stdClass(),
+            'outputAudioTranscription' => new stdClass(),   // mission 230 : ce que la voix de secours a dit, pour vérifier
         ],
     ];
     [$code, $corps] = relaisAppeler(
@@ -1052,6 +1054,11 @@ function voixFin(array $compte): never
         $utilisees = $gratuit ? 0 : max(VOIX_SECONDES_MINIMUM, min($dites, $ecoulees, $reserve));
         if ($echec !== null) {
             error_log('voix : panne ' . $echec . ($gratuit ? ', rien compte' : ', comptee') . ', compte ' . $id);
+        }
+        // Mission 230 : le chemin du son de cet appel (synthèse du téléphone, contexte de son, lecteur de secours).
+        $sortie = Entree::corps()['sortie'] ?? null;
+        if (is_string($sortie) && in_array($sortie, ['synthese', 'contexte', 'lecteur'], true)) {
+            error_log('voix : fin, son ' . $sortie . ', ' . min($dites, $ecoulees) . ' s, compte ' . $id);
         }
         $rendues = max(0, $reserve - $utilisees);
         Db::req(

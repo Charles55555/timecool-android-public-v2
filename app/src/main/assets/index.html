@@ -18842,8 +18842,10 @@ async function tcVoixToucher221() {
   // plus rien jouer une fois le micro ouvert. Le contexte est donc ouvert APRÈS le micro, et son horloge doit avancer. Un lecteur
   // <audio> est débloqué pendant le toucher : si aucun contexte ne tourne, la voix de Charly passe par lui (le bonjour s'entend).
   const appel = { debut: 0, ws: null, flux: null, ctxEntree: null, ctxSortie: null, sources: [], suite: 0, file: Promise.resolve(), minuteurs: [], fin: false, duree: 0, jeton: false, erreur: null, recus: 0, micPaquets: 0, micSon: false,
-    sortie: 'contexte', micCode: '', echec: '', voixJusqua: 0, tourFini: false, lecteur: null, lecteurMorceaux: [], lecteurOctets: 0, lecteurFile: [], lecteurJoue: false };
+    sortie: 'contexte', micCode: '', echec: '', voixJusqua: 0, tourFini: false, lecteur: null, lecteurMorceaux: [], lecteurOctets: 0, lecteurFile: [], lecteurJoue: false,
+    voixMode: 'gemini', entendu: '', tourDemande: false, attenteFinOutil: false, lectureAttendue: false, parle: false, syntheseOk: false, syntheseEssayee: false, dernierTour: null };
   appel.lecteur = tcVoixDebloquerLecteur229();
+  appel.voixMode = tcVoixSyntheseDispo230() ? 'synthese' : 'gemini';   // mission 230
   _tcVoix221 = appel;
   tcVoixDessinerBouton221();
   tcVoixDire221('📞 Je t’appelle… Pour raccrocher, touche le bouton rouge en haut.');
@@ -18880,7 +18882,12 @@ async function tcVoixToucher221() {
   appel.minuteurs.push(setTimeout(function () { if (!appel.fin && !appel.debut) tcVoixRaccrocher221('service_lent'); }, TC_VOIX_PRET_MS_228));
   ws.onopen = function () { try { ws.send(JSON.stringify({ setup: { model: j.modele } })); } catch (e) {} };
   ws.onmessage = function (ev) { tcVoixRecevoir221(appel, ev.data); };
-  ws.onclose = function () { if (!appel.fin) tcVoixRaccrocher221(appel.debut ? 'reseau' : 'service_coupe'); };
+  ws.onclose = function (ev) {
+    if (appel.fin) return;
+    // Mission 230 : Google ferme parce que le quota de la clé est épuisé : code V5 (pas une panne du téléphone).
+    if (ev && /quota/i.test(String(ev.reason || ''))) { tcVoixRaccrocher221('quota'); return; }
+    tcVoixRaccrocher221(appel.debut ? 'reseau' : 'service_coupe');
+  };
 }
 
 async function tcVoixRecevoir221(appel, donnees) {
@@ -18896,10 +18903,24 @@ async function tcVoixRecevoir221(appel, donnees) {
   if (m.setupComplete) { tcVoixDemarrer221(appel); return; }
   if (m.serverContent) {
     const sc = m.serverContent;
+    // Mission 230 : ce que l'utilisateur dit, mot pour mot (transcription) : c'est cette phrase qui part à Charly et s'écrit.
+    if (sc.inputTranscription && typeof sc.inputTranscription.text === 'string') appel.entendu += sc.inputTranscription.text;
     if (sc.interrupted) tcVoixCouper221(appel);
     const parts = (sc.modelTurn && sc.modelTurn.parts) || [];
-    parts.forEach(function (p) { if (p && p.inlineData && typeof p.inlineData.data === 'string') { appel.recus++; tcVoixJouer221(appel, p.inlineData.data); } });
-    if (sc.turnComplete && appel.recus) { appel.tourFini = true; if (appel.sortie === 'lecteur') tcVoixLecteurVider229(appel); }
+    // La voix de Gemini ne lit que les textes de Charly qu'on lui donne ; ses propres réponses ne sont jamais jouées.
+    const jouer = appel.voixMode === 'gemini' && appel.lectureAttendue;
+    parts.forEach(function (p) { if (jouer && p && p.inlineData && typeof p.inlineData.data === 'string') { appel.recus++; tcVoixJouer221(appel, p.inlineData.data); } });
+    if (sc.turnComplete) {
+      if (appel.lectureAttendue && appel.recus) { appel.tourFini = true; if (appel.sortie === 'lecteur') tcVoixLecteurVider229(appel); }
+      appel.lectureAttendue = false;
+      // La fin d'une lecture demandée par nous, ou du tour de l'outil : la phrase en cours de l'utilisateur continue (rien ne part).
+      const notre = appel.tourDemande || appel.attenteFinOutil;
+      appel.tourDemande = false;
+      appel.attenteFinOutil = false;
+      // Sinon, Gemini a répondu lui-même, sans passer par Charly : la phrase entendue part quand même à Charly.
+      const reste = notre ? '' : appel.entendu.trim();
+      if (reste) { appel.entendu = ''; tcVoixTour230(appel, reste); }
+    }
   }
   if (m.toolCall && Array.isArray(m.toolCall.functionCalls)) {
     m.toolCall.functionCalls.forEach(function (fc) { tcVoixOutil221(appel, fc); });
@@ -18915,15 +18936,16 @@ function tcVoixEnvoyer221(appel, objet) {
 function tcVoixDemarrer221(appel) {
   appel.debut = Date.now();
   tcVoixReveiller228(appel);   // mission 229 : le micro est branché avant le jeton (tcVoixBrancherMicro229)
-  tcVoixEnvoyer221(appel, { clientContent: { turns: [{ role: 'user', parts: [{ text: 'L’appel commence : dis bonjour.' }] }], turnComplete: true } });
+  // Mission 230 : le bonjour s'écrit dans la conversation et se dit mot pour mot.
+  tcVoixAnnoncer230(appel, TC_VOIX_ACCUEIL_230, 'L’appel commence : dis bonjour avec exactement ces mots : « ' + TC_VOIX_ACCUEIL_230 + ' »');
   tcVoixSurveiller228(appel);
   const duree = appel.duree;
   const mois = duree < 300;
   if (duree > TC_VOIX_AVANT_FIN_S_221 + 5) {
     appel.minuteurs.push(setTimeout(function () {
-      tcVoixEnvoyer221(appel, { clientContent: { turns: [{ role: 'user', parts: [{ text: mois
-        ? 'Dis exactement : « Tes minutes d’appel du mois sont presque finies, je raccroche dans 15 secondes. Tu peux continuer à m’écrire. »'
-        : 'Dis exactement : « On arrive à 5 minutes, je raccroche dans 15 secondes. Tu peux me rappeler. »' }] }], turnComplete: true } });
+      tcVoixAnnoncer230(appel, mois
+        ? 'Tes minutes d’appel du mois sont presque finies, je raccroche dans 15 secondes. Tu peux continuer à m’écrire.'
+        : 'On arrive à 5 minutes, je raccroche dans 15 secondes. Tu peux me rappeler.');
     }, (duree - TC_VOIX_AVANT_FIN_S_221) * 1000));
   }
   appel.minuteurs.push(setTimeout(function () { tcVoixRaccrocher221(mois ? 'fin_mois' : 'limite'); }, Math.max(1, duree - 1) * 1000));
@@ -18939,7 +18961,7 @@ const TC_VOIX_MICRO_SON_MS_228 = 10000;
 /* Mission 229 : codes des pannes (montrés dans la bulle) : M1 micro refusé, M2 micro qui ne s'ouvre pas, M3 son bloqué par le
    téléphone, M4 micro sans aucun paquet, M5 micro qui n'envoie que du silence ; V1 connexion pas prête, V2 voix de Charly pas
    arrivée, V3 voix qui ne joue pas, V4 connexion fermée avant d'être prête. */
-const TC_VOIX_CODES_229 = { micro: 'M1', micro_ouvert: 'M2', son_bloque: 'M3', micro_muet: 'M4', micro_silence: 'M5', service_lent: 'V1', muet: 'V2', son: 'V3', service_coupe: 'V4' };
+const TC_VOIX_CODES_229 = { micro: 'M1', micro_ouvert: 'M2', son_bloque: 'M3', micro_muet: 'M4', micro_silence: 'M5', service_lent: 'V1', muet: 'V2', son: 'V3', service_coupe: 'V4', quota: 'V5' };
 const TC_VOIX_HORLOGE_MS_229 = 400;
 const TC_VOIX_PAQUETS_MS_229 = 1500;
 const TC_VOIX_BONJOUR_MAX_MS_229 = 12000;
@@ -18968,7 +18990,7 @@ async function tcVoixBrancherMicro229(appel) {
     if (appel.fin) return;
     appel.micPaquets++;
     if (!appel.micSon) { for (let i = 0; i < ech.length; i += 8) { if (ech[i] !== 0) { appel.micSon = true; break; } } }
-    tcVoixEnvoyer221(appel, { realtimeInput: { audio: { data: tcVoixPcm16221(ech, ctx.sampleRate), mimeType: 'audio/pcm;rate=16000' } } });
+    if (!appel.parle) tcVoixEnvoyer221(appel, { realtimeInput: { audio: { data: tcVoixPcm16221(ech, ctx.sampleRate), mimeType: 'audio/pcm;rate=16000' } } });   // mission 230
   };
   try {
     const source = ctx.createMediaStreamSource(appel.flux);
@@ -19014,7 +19036,8 @@ function tcVoixApresBonjour229(appel, fn) {
   const tic = function () {
     if (appel.fin) return;
     // Le lecteur de secours joue avec du retard (il attend 1,2 s de voix) : on attend qu'il n'ait plus rien à jouer.
-    const voixFinie = appel.sortie === 'lecteur'
+    const voixFinie = appel.voixMode === 'synthese' ? !appel.parle   // mission 230
+      : appel.sortie === 'lecteur'
       ? !appel.lecteurJoue && !appel.lecteurFile.length && !appel.lecteurOctets
       : Date.now() >= appel.voixJusqua + 300;
     if ((appel.tourFini && voixFinie) || Date.now() - appel.debut > TC_VOIX_BONJOUR_MAX_MS_229) { fn(); return; }
@@ -19050,7 +19073,7 @@ function tcVoixDebloquerLecteur229() {
 function tcVoixLecteurAjouter229(appel, bin) {
   appel.lecteurMorceaux.push(bin);
   appel.lecteurOctets += bin.length;
-  if (appel.lecteurOctets >= 57600) tcVoixLecteurVider229(appel);   // 1,2 s de voix
+  if (appel.lecteurOctets >= 1152000) tcVoixLecteurVider229(appel);   // mission 230 : d'un seul tenant (24 s au plus) ; sinon à la fin du tour
 }
 
 function tcVoixLecteurVider229(appel) {
@@ -19073,6 +19096,123 @@ function tcVoixLecteurSuite229(appel) {
   a.onended = a.onerror = suite;
   a.src = url;
   try { const r = a.play(); if (r && r.catch) r.catch(suite); } catch (e) { suite(); }
+}
+
+/* Mission 230 (Charles, 28/12 : « des fois, elle dit quelque chose, et elle écrit autre chose ») : un seul Charly.
+   Gemini n'est plus que les oreilles : sa transcription est la phrase envoyée à Charly (et la bulle bleue). Ce que Charly dit à
+   voix haute est le texte de ses bulles, mot pour mot : lu par la voix du téléphone (synthèse) ; si elle ne démarre pas en 3 s,
+   par la voix de Gemini, à qui on donne le texte à lire mot pour mot, et dont rien d'autre n'est joué.
+   Règle de lecture : tout le texte des bulles de Charly (cartes comprises, sans les boutons), sans les emojis ni les symboles ;
+   chaque ligne devient une phrase. */
+const TC_VOIX_ACCUEIL_230 = 'Bonjour, c’est Charly. Je t’écoute.';
+const TC_VOIX_SYNTHESE_MS_230 = 3000;
+
+function tcVoixSyntheseDispo230() {
+  return typeof window !== 'undefined' && !!window.speechSynthesis && typeof window.speechSynthesis.speak === 'function' && typeof window.SpeechSynthesisUtterance === 'function';
+}
+
+/** Le texte d'une bulle de Charly tel qu'il s'affiche : sans les boutons, ni l'avatar, ni ce qui est caché. */
+function tcVoixTexteBulle230(m) {
+  if (!m) return '';
+  let html = '';
+  try { html = renderChatMessage(tcVue134(m)); } catch (e) { html = escapeHTML(typeof m.content === 'string' ? m.content : ''); }
+  const d = document.createElement('div');
+  d.innerHTML = html;
+  d.querySelectorAll('button, script, style, .tc-rond-charly, [style*="display:none"], [style*="display: none"]').forEach(function (x) { x.remove(); });
+  d.querySelectorAll('br').forEach(function (x) { x.replaceWith('\n'); });
+  d.querySelectorAll('div, p, li, tr, h1, h2, h3, h4').forEach(function (x) { x.append('\n'); });
+  return (d.textContent || '').replace(/[ \t\u00a0]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{2,}/g, '\n').trim();
+}
+
+/** Le texte à dire : sans emojis ni symboles ; chaque ligne devient une phrase. */
+function tcVoixPourLaVoix230(texte) {
+  return String(texte || '')
+    .replace(/[\u{1F000}-\u{1FAFF}\u{2190}-\u{21FF}\u{2300}-\u{23FF}\u{2460}-\u{24FF}\u{25A0}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}\u{20E3}]/gu, '')
+    .replace(/[•·▪*#_~`|<>\[\]{}]/g, ' ')
+    .split('\n').map(function (l) { return l.replace(/\s+/g, ' ').trim(); }).filter(Boolean)
+    .map(function (l) { return /[.!?:;,…]$/.test(l) ? l : l + '.'; })
+    .join(' ');
+}
+
+/** Des morceaux d'au plus 180 caractères, coupés entre deux phrases (la synthèse de Chrome s'arrête sur un texte trop long). */
+function tcVoixMorceaux230(t) {
+  const phrases = String(t).match(/[^.!?…]+[.!?…]*\s*/g) || [String(t)];
+  const out = [];
+  let cur = '';
+  phrases.forEach(function (x) { if (cur && (cur + x).length > 180) { out.push(cur.trim()); cur = ''; } cur += x; });
+  if (cur.trim()) out.push(cur.trim());
+  return out;
+}
+
+/** Une voix française du téléphone (celle de Google de préférence). */
+function tcVoixVoixFr230() {
+  let v = [];
+  try { v = window.speechSynthesis.getVoices() || []; } catch (e) { v = []; }
+  const fr = v.filter(function (x) { return /^fr/i.test(x.lang || ''); });
+  return fr.filter(function (x) { return /^fr[-_]FR$/i.test(x.lang || '') && /google/i.test(x.name || ''); })[0]
+    || fr.filter(function (x) { return /^fr[-_]FR$/i.test(x.lang || ''); })[0] || fr[0] || null;
+}
+
+/** Une phrase de Charly : écrite dans la conversation, puis dite mot pour mot. */
+function tcVoixAnnoncer230(appel, texte, consigne) {
+  if (!appel || appel.fin) return;
+  tcVoixDire221(texte);
+  tcVoixLire230(appel, texte, consigne);
+}
+
+/** Dire un texte déjà écrit : la synthèse du téléphone, sinon la voix de Gemini (mot pour mot, et rien d'autre). */
+function tcVoixLire230(appel, texte, consigne) {
+  if (!appel || appel.fin) return;
+  const dire = tcVoixPourLaVoix230(texte);
+  if (!dire) return;
+  if (appel.voixMode === 'synthese') { tcVoixParler230(appel, texte, consigne); return; }
+  appel.lectureAttendue = true;
+  appel.tourDemande = true;
+  tcVoixEnvoyer221(appel, { clientContent: { turns: [{ role: 'user', parts: [{ text: consigne || ('Lis exactement ce texte, mot pour mot, sans rien ajouter ni changer : « ' + dire + ' »') }] }], turnComplete: true } });
+}
+
+/** La voix du téléphone. Le micro se tait pendant qu'elle parle. Si elle ne démarre pas en 3 s : la voix de Gemini prend le relais. */
+function tcVoixParler230(appel, texte, consigne) {
+  const s = window.speechSynthesis;
+  const morceaux = tcVoixMorceaux230(tcVoixPourLaVoix230(texte));
+  if (!morceaux.length) return;
+  appel.syntheseEssayee = true;
+  appel.parle = true;
+  appel.tourFini = false;
+  let demarre = false, restants = morceaux.length;
+  const voix = tcVoixVoixFr230();
+  const fini = function () { restants--; if (restants <= 0) { appel.parle = false; appel.tourFini = true; } };
+  morceaux.forEach(function (t) {
+    const u = new SpeechSynthesisUtterance(t);
+    u.lang = 'fr-FR';
+    if (voix) u.voice = voix;
+    u.onstart = function () { if (!demarre) { demarre = true; appel.syntheseOk = true; appel.recus++; } };
+    u.onend = fini;
+    u.onerror = fini;
+    try { s.speak(u); } catch (e) { fini(); }
+  });
+  // Filet : un téléphone qui ne dit jamais « fini » ne garde pas le micro coupé (environ 90 ms par caractère, plus 3 s).
+  const total = morceaux.join(' ').length;
+  appel.minuteurs.push(setTimeout(function () { if (!appel.fin && appel.parle && restants > 0) { restants = 0; appel.parle = false; appel.tourFini = true; } }, total * 90 + 3000));
+  appel.minuteurs.push(setTimeout(function () {
+    if (appel.fin || demarre || appel.syntheseOk) return;
+    try { s.cancel(); } catch (e) {}
+    restants = 0;
+    appel.parle = false;
+    appel.voixMode = 'gemini';
+    tcVoixLire230(appel, texte, consigne);
+  }, TC_VOIX_SYNTHESE_MS_230));
+}
+
+/** Une phrase entendue part à Charly ; sa réponse écrite est dite mot pour mot. */
+function tcVoixTour230(appel, phrase) {
+  appel.dernierTour = Date.now();
+  appel.file = appel.file.then(async function () {
+    if (appel.fin) return;
+    const texte = await tcVoixDemander221(phrase);
+    if (appel.fin) return;
+    tcVoixLire230(appel, texte);
+  }).catch(function () {});
 }
 
 /** Le contexte de son endormi (le navigateur l'a mis en pause) est réveillé. */
@@ -19164,11 +19304,28 @@ function tcVoixCouper221(appel) {
 
 /** L'outil unique : la phrase dite part à Charly comme une phrase tapée ; sa réponse revient pour être lue. */
 function tcVoixOutil221(appel, fc) {
+  if (!fc || appel.fin) return;
+  const dite = fc.args && typeof fc.args.phrase === 'string' ? fc.args.phrase.trim() : '';
+  // Mission 230 : la phrase entendue, mot pour mot ; celle de Gemini seulement à défaut (et pas juste après un tour déjà parti).
+  const recent = appel.dernierTour && Date.now() - appel.dernierTour < 4000;
+  const phrase = appel.entendu.trim() || (recent ? '' : dite);
+  appel.entendu = '';
+  appel.attenteFinOutil = true;
+  if (appel.voixMode === 'synthese') {
+    tcVoixEnvoyer221(appel, { toolResponse: { functionResponses: [{ id: fc.id, name: fc.name, response: { reponse: '' }, scheduling: 'SILENT' }] } });
+    if (fc.name === 'demander_a_charly' && phrase) tcVoixTour230(appel, phrase);
+    return;
+  }
+  if (phrase) appel.dernierTour = Date.now();
   appel.file = appel.file.then(async function () {
-    if (appel.fin || !fc) return;
-    const phrase = fc.args && typeof fc.args.phrase === 'string' ? fc.args.phrase.trim() : '';
-    const reponse = (fc.name === 'demander_a_charly' && phrase) ? await tcVoixDemander221(phrase) : 'Je n’ai pas compris. Tu peux répéter ?';
-    tcVoixEnvoyer221(appel, { toolResponse: { functionResponses: [{ id: fc.id, name: fc.name, response: { reponse: reponse }, scheduling: 'INTERRUPT' }] } });
+    if (appel.fin) return;
+    let reponse = '';
+    if (fc.name === 'demander_a_charly' && phrase) reponse = await tcVoixDemander221(phrase);
+    else if (!recent) { reponse = 'Je n’ai pas compris. Tu peux répéter ?'; tcVoixDire221(reponse); }
+    if (appel.fin) return;
+    appel.lectureAttendue = !!reponse;
+    appel.tourDemande = !!reponse;
+    tcVoixEnvoyer221(appel, { toolResponse: { functionResponses: [{ id: fc.id, name: fc.name, response: { reponse: tcVoixPourLaVoix230(reponse) }, scheduling: 'INTERRUPT' }] } });
   }).catch(function () {});
 }
 
@@ -19187,8 +19344,9 @@ async function tcVoixDemander221(phrase) {
     if (charlyIA.history.length === n) { calme += 250; if (calme >= 750) break; }
     else { n = charlyIA.history.length; calme = 0; }
   }
-  const textes = charlyIA.history.slice(n0).filter(function (m) { return m && m.role === 'assistant'; }).map(tcVoixTexteLu221).filter(Boolean);
-  return textes.length ? textes.join('\n') : 'Je t’ai répondu à l’écran.';
+  // Mission 230 : le texte de ses bulles tel qu'il s'affiche (cartes comprises, sans les boutons) : la voix dit ce qui s'écrit.
+  const textes = charlyIA.history.slice(n0).filter(function (m) { return m && m.role === 'assistant'; }).map(tcVoixTexteBulle230).filter(Boolean);
+  return textes.join('\n');
 }
 
 /** Le texte d'une bulle, sans balises ni mise en forme, pour être lu. */
@@ -19208,6 +19366,8 @@ function tcVoixRaccrocher221(raison) {
   appel.minuteurs.forEach(function (t) { clearTimeout(t); });
   try { if (appel.flux) appel.flux.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
   tcVoixCouper221(appel);
+  try { if (appel.syntheseEssayee && window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}   // mission 230
+  appel.parle = false;
   try { if (appel.micro228) { if (appel.micro228.traitement) { appel.micro228.traitement.onaudioprocess = null; appel.micro228.traitement.disconnect(); } if (appel.micro228.noeud) { appel.micro228.noeud.port.onmessage = null; appel.micro228.noeud.disconnect(); } appel.micro228.source.disconnect(); } } catch (e) {}
   try { if (appel.ctxEntree && appel.ctxEntree !== appel.ctxSortie) appel.ctxEntree.close().catch(function () {}); } catch (e) {}
   try { if (appel.ctxSortie) appel.ctxSortie.close().catch(function () {}); } catch (e) {}
@@ -19230,6 +19390,7 @@ function tcVoixRaccrocher221(raison) {
     micro_silence: 'Ton micro ne m’envoie que du silence, j’ai raccroché. Ferme les autres applis qui utilisent le micro, puis touche 📞 en haut. Tu peux aussi m’écrire ici, en bas.',
     service_lent: 'L’appel ne marche pas pour le moment. Réessaie dans une minute, ou écris-moi ici, en bas.',
     service_coupe: 'L’appel ne marche pas pour le moment. Réessaie dans une minute, ou écris-moi ici, en bas.',
+    quota: 'Le service de voix de Google est complet pour le moment, j’ai raccroché. Tu peux m’écrire ici, en bas.',
     toi: ''
   };
   // Mission 229 : un petit code dit quelle étape a cassé ; une panne de notre côté est signalée au serveur, qui ne compte rien.
@@ -19248,7 +19409,10 @@ function tcVoixRaccrocher221(raison) {
 
 async function tcVoixFinServeur221(appel, secondes, phrase) {
   let etat = null;
-  try { etat = await tcAppel('POST', '/voix/fin', appel.echec ? { secondes: secondes, echec: appel.echec } : { secondes: secondes }); } catch (e) { etat = null; }
+  const corps = { secondes: secondes };
+  if (appel.echec) corps.echec = appel.echec;
+  corps.sortie = appel.syntheseOk ? 'synthese' : appel.sortie;   // mission 230 : noté dans le journal du serveur
+  try { etat = await tcAppel('POST', '/voix/fin', corps); } catch (e) { etat = null; }
   if (etat) { _tcVoixEtat221.etat = etat; _tcVoixEtat221.lu = Date.now(); }
   tcVoixDessinerBouton221();
   if (phrase === null) return;

@@ -5471,3 +5471,14 @@ d'avant ; l'API est le filet. Suite verif-sync-deux-appareils199 (18) ; verif-sy
 - API : POST /voix/fin accepte « echec » (code M ou V) ; dans les 25 premières secondes, rien n'est compté ; sinon la minute reste (contre les abus). Le journal du serveur note « voix : panne M3, rien compte, compte N ».
 - Vérifié avec le vrai Google dans Chrome (ordinateur) : appel normal avec une question parlée ; contexte forcé bloqué : bonjour joué en entier par le lecteur de secours, puis bulle « code M3 ».
 - Tests : verif-voix221 (73 vérifications), verif-voix220 (+3).
+
+## 28/12/2026 — Mission 230 : l'appel vocal, un seul Charly
+
+- Charles, 28/12 (la 229 marche sur son Android : 4 min 59 s) : « La voix n'est pas claire, nette et précise… des fois, elle dit quelque chose, et elle écrit autre chose. »
+- Causes de l'écart : la voix de Gemini lisait la réponse de Charly à sa façon (reformulée, « Je regarde », parfois une réponse à elle sans passer par Charly) ; la bulle bleue recevait la phrase réécrite par Gemini (l'argument de l'outil), pas ce qui avait été dit ; le lecteur de secours jouait par morceaux de 1,2 s.
+- Désormais Gemini n'est que les oreilles : sa transcription (ce qui a été dit, mot pour mot) part à Charly et s'écrit dans la bulle bleue. Ce que Charly dit est le texte de ses bulles tel qu'il s'affiche (cartes comprises, sans les boutons), sans emojis ni symboles, chaque ligne devenant une phrase.
+- Voix : la synthèse du téléphone (voix française, Google de préférence), le micro se tait pendant qu'elle parle. Si elle ne démarre pas en 3 s : la voix de Gemini, à qui on donne le texte à lire mot pour mot, et dont rien d'autre n'est joué. Le lecteur de secours joue une réponse entière d'un seul tenant.
+- Le bonjour et les annonces de fin s'écrivent aussi dans la conversation. Une phrase dite pendant une lecture n'est plus coupée en deux.
+- Code V5 : quota de Google épuisé (vu ce soir à 23h38, niveau gratuit).
+- API : nouvelles consignes (Gemini ne répond jamais lui-même, lit mot pour mot), transcription de sortie, et le journal du serveur note le chemin du son à chaque appel (« voix : fin, son synthese|contexte|lecteur »).
+- Vérifié avec le vrai Google (Chrome sur ordinateur, sans voix de synthèse : chemin Gemini) : la voix dit mot pour mot le texte des bulles, la phrase dite pendant le bonjour reste entière. Tests : verif-voix230 (29), verif-voix221 (73).

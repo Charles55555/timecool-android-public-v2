@@ -27,7 +27,7 @@ verifie('rien n est enregistré par l appel (ni localStorage, ni envoi au serveu
 verifie('la clé de Google n apparaît jamais dans la page', !/AIza[0-9A-Za-z_\-]{20,}/.test(page));
 verifie('pas de lookbehind', bloc.indexOf('(?<') < 0);
 verifie('mission 229 : le micro est branché et vérifié avant le jeton (rien n est compté si ça casse)', /await tcVoixBrancherMicro229\(appel\)[\s\S]{0,300}tcAppel\('POST', '\/voix\/jeton'/.test(bloc));
-verifie('mission 229 : neuf codes de panne', /const TC_VOIX_CODES_229 = \{ micro: 'M1', micro_ouvert: 'M2', son_bloque: 'M3', micro_muet: 'M4', micro_silence: 'M5', service_lent: 'V1', muet: 'V2', son: 'V3', service_coupe: 'V4' \};/.test(bloc));
+verifie('missions 229 et 230 : dix codes de panne', /const TC_VOIX_CODES_229 = \{ micro: 'M1', micro_ouvert: 'M2', son_bloque: 'M3', micro_muet: 'M4', micro_silence: 'M5', service_lent: 'V1', muet: 'V2', son: 'V3', service_coupe: 'V4', quota: 'V5' \};/.test(bloc));
 verifie('missions 228 et 229 : un seul contexte de son, au débit natif, ouvert après le micro', (bloc.match(/new AC\(/g) || []).length === 1 && bloc.indexOf('sampleRate: 16000') < 0 && /async function tcVoixToucher221[\s\S]{0,2600}getUserMedia[\s\S]{0,900}await tcVoixContexteVivant229\(appel, AC\)/.test(bloc) && /async function tcVoixContexteVivant229[\s\S]{0,200}ctx = new AC\(\);/.test(bloc));
 verifie('mission 228 : les gardes sont posées dès que l appel démarre', /tcVoixSurveiller228\(appel\);/.test(bloc) && /TC_VOIX_PRET_MS_228\)\);\n  ws\.onopen/.test(bloc));
 
@@ -64,6 +64,8 @@ const js = `<script>window.addEventListener('load', function () { setTimeout(asy
     FauxWS.prototype.close = function () { if (this.readyState === 3) return; this.readyState = 3; if (this.onclose) this.onclose({}); };
     FauxWS.prototype.recevoir = function (o) { if (this.onmessage) this.onmessage({ data: JSON.stringify(o) }); };
     window.WebSocket = FauxWS;
+    // Mission 230 : ici, pas de synthèse du téléphone : la voix de Gemini lit les textes de Charly (le secours). verif-voix230 joue la synthèse.
+    Object.defineProperty(window, 'speechSynthesis', { value: undefined, configurable: true });
     var VraiAC = window.AudioContext;
     window.AudioContext = function () { var c = new VraiAC(); var t0 = performance.now(); Object.defineProperty(c, 'currentTime', { get: function () { return window.__ctxFige ? 0 : (performance.now() - t0) / 1000; } }); return c; };
     window.__lectures = 0;
@@ -304,7 +306,7 @@ else {
   verifie('… sans balises ni mise en forme', S.reponseOutil && !/<|\*\*/.test(S.reponseOutil.response.reponse), S.reponseOutil && S.reponseOutil.response.reponse);
   verifie('l appel continue après la réponse', S.toujoursEnAppel === true);
   verifie('raccrocher : la connexion est fermée, le micro coupé', S.ferme === true && S.micCoupe === true);
-  verifie('POST /voix/fin à la fin de l appel, avec la durée', S.fin.length === 1 && /^POST \/voix\/fin \{"secondes":\d+\}$/.test(S.fin[0]), j(S.fin));
+  verifie('POST /voix/fin à la fin de l appel, avec la durée', S.fin.length === 1 && /^POST \/voix\/fin \{"secondes":\d+,"sortie":"contexte"\}$/.test(S.fin[0]), j(S.fin));
   verifie('la bulle de fin dit la durée et ce qu il reste (règles 4 et 5)', /^C: 📞 Appel terminé \(\d+( min( \d+ s)?| s)\)\. Il te reste 27 minutes d’appel ce mois-ci\.$/.test(S.bulleFin), S.bulleFin);
   verifie('après l appel, l icône redevient bleue', S.bleuApres === true);
   verifie('appli en arrière-plan : raccroché, et la phrase dit quoi faire', /^C: 📞 Appel terminé \(.*\)\. J’ai raccroché parce que l’application est passée en arrière-plan\. Pour me rappeler, touche 📞 en haut\./.test(S.arrierePlan), S.arrierePlan);
