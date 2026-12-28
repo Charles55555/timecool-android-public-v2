@@ -1427,6 +1427,106 @@ function relaisCompte(): array
     return $compte;
 }
 
+/* ═══════════════════════════════════════════════════════════════
+   MISSION 231 (Charles, 28/12) : LE COFFRE-FORT DES ACCÈS (règles de Muse, validées une par une)
+   - Un accès (site, identifiant, mot de passe) arrive de la carte sécurisée de la conversation, jamais d'une phrase.
+   - Le mot de passe est chiffré (Coffre, AES-256-GCM) dans la table coffre_acces (migration 023). Il n'est jamais renvoyé
+     au téléphone ni au modèle d'IA, jamais écrit dans un journal, jamais mis dans une adresse.
+   - GET /coffre ne rend que le site, l'identifiant et le choix (« demander » ou « seul ») : Charly sait qu'un accès existe.
+   - « Garder cet accès » décochée : rien n'est écrit (aujourd'hui, Charly ne se connecte à aucun site).
+   - Supprimer : seulement depuis les réglages de l'utilisateur (POST /coffre/supprimer, avec sa session).
+   - Avant la migration 023 : 503 « coffre_indisponible », rien d'autre ne bouge.
+   ═══════════════════════════════════════════════════════════════ */
+const COFFRE_MODES = ['demander', 'seul'];
+const COFFRE_MDP_MAX = 500;
+
+/** La table coffre_acces existe-t-elle (migration 023 jouée) ? Sinon : 503, et une ligne sans détail dans le journal. */
+function coffreOuvert(): void
+{
+    static $ok = null;
+    if ($ok === null) {
+        $l = Db::un("SELECT COUNT(*) AS n FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'coffre_acces'");
+        $ok = (int) ($l['n'] ?? 0) === 1;
+    }
+    if (!$ok) {
+        error_log('coffre : table coffre_acces absente (migration 023)');
+        Rep::erreur(503, 'coffre_indisponible', 'Le coffre-fort ne répond pas pour le moment. Réessaie dans une minute.');
+    }
+}
+
+/** Le site tel qu'on le range : en minuscules, sans « https:// », sans chemin, sans « www. ». */
+function coffreSite(string $s): string
+{
+    $s = mb_strtolower(trim($s));
+    $s = (string) preg_replace('#^[a-z][a-z0-9+.-]*://#', '', $s);
+    $s = (string) preg_replace('#[/?\#].*$#', '', $s);
+    $s = (string) preg_replace('/^www\./', '', $s);
+    return mb_substr(trim($s), 0, 190);
+}
+
+/** Ce que le téléphone voit d'un accès : jamais le secret. */
+function coffreLigne(array $l): array
+{
+    return [
+        'id'          => (int) $l['id'],
+        'site'        => (string) $l['site'],
+        'identifiant' => (string) $l['identifiant'],
+        'mode'        => in_array($l['mode'], COFFRE_MODES, true) ? $l['mode'] : 'demander',
+        'cree_le'     => (string) $l['cree_le'],
+    ];
+}
+
+function coffreListe(int $compteId): array
+{
+    return array_map('coffreLigne', Db::tous(
+        'SELECT id, site, identifiant, mode, cree_le FROM coffre_acces WHERE compte_id = ? ORDER BY site, identifiant',
+        [$compteId]
+    ));
+}
+
+/** POST /coffre : la carte sécurisée. Le mot de passe est chiffré tout de suite ; « garder » à false : rien n'est écrit. */
+function coffreRanger(array $compte): never
+{
+    $c = Entree::corps();
+    $site = coffreSite((string) ($c['site'] ?? ''));
+    $identifiant = trim((string) ($c['identifiant'] ?? ''));
+    $mdp = $c['mot_de_passe'] ?? null;
+    $mode = in_array($c['mode'] ?? null, COFFRE_MODES, true) ? $c['mode'] : 'demander';
+    if ($site === '' || $identifiant === '' || mb_strlen($identifiant) > 190 || !is_string($mdp) || $mdp === '' || strlen($mdp) > COFFRE_MDP_MAX) {
+        Rep::erreur(400, 'requete_invalide', "Il manque le site, l'identifiant ou le mot de passe.");
+    }
+    if (($c['garder'] ?? true) === false) {
+        unset($mdp, $c);
+        Rep::ok(['garde' => false]);
+    }
+    Db::req(
+        'INSERT INTO coffre_acces (compte_id, site, identifiant, secret, mode) VALUES (?, ?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE secret = VALUES(secret), mode = VALUES(mode)',
+        [(int) $compte['id'], $site, $identifiant, Coffre::chiffrer($mdp), $mode]
+    );
+    unset($mdp, $c);
+    $l = Db::un(
+        'SELECT id, site, identifiant, mode, cree_le FROM coffre_acces WHERE compte_id = ? AND site = ? AND identifiant = ?',
+        [(int) $compte['id'], $site, $identifiant]
+    );
+    Rep::ok(['garde' => true, 'acces' => $l ? coffreLigne($l) : null]);
+}
+
+/** L'identifiant d'un accès de ce compte, ou 404. */
+function coffreAccesDuCompte(array $compte): int
+{
+    $id = Entree::corps()['id'] ?? null;
+    if (!is_int($id) || $id <= 0) {
+        Rep::erreur(400, 'requete_invalide', 'Accès invalide.');
+    }
+    $l = Db::un('SELECT id FROM coffre_acces WHERE id = ? AND compte_id = ?', [$id, (int) $compte['id']]);
+    if ($l === null) {
+        Rep::erreur(404, 'acces_inconnu', "Cet accès n'est plus dans ton coffre-fort.");
+    }
+    return $id;
+}
+
+
 /** Compte l'appel et refuse (429) au-delà de la limite. Un refus reste dans le cumul et dans le journal du serveur. */
 function relaisCompter(array $compte, string $service, string $groupe): void
 {
@@ -8730,6 +8830,35 @@ switch ($route) {
             Rep::erreur(404, 'route_inconnue', 'Endpoint inexistant.');
         }
         whatsappWebhook($confWa);
+
+    // Mission 231 : le coffre-fort des accès (table coffre_acces, migration 023). Le secret ne ressort jamais.
+    case 'GET /coffre':
+        $compteCf = Auth::compte();
+        coffreOuvert();
+        Rep::ok(['acces' => coffreListe((int) $compteCf['id'])]);
+
+    case 'POST /coffre':
+        $compteCf = Auth::compte();
+        coffreOuvert();
+        coffreRanger($compteCf);
+
+    case 'POST /coffre/mode':
+        $compteCf = Auth::compte();
+        coffreOuvert();
+        $idCf = coffreAccesDuCompte($compteCf);
+        $modeCf = Entree::corps()['mode'] ?? null;
+        if (!in_array($modeCf, COFFRE_MODES, true)) {
+            Rep::erreur(400, 'requete_invalide', 'Choix invalide.');
+        }
+        Db::req('UPDATE coffre_acces SET mode = ? WHERE id = ? AND compte_id = ?', [$modeCf, $idCf, (int) $compteCf['id']]);
+        Rep::ok(['acces' => coffreListe((int) $compteCf['id'])]);
+
+    case 'POST /coffre/supprimer':
+        $compteCf = Auth::compte();
+        coffreOuvert();
+        $idCf = coffreAccesDuCompte($compteCf);
+        Db::req('DELETE FROM coffre_acces WHERE id = ? AND compte_id = ?', [$idCf, (int) $compteCf['id']]);
+        Rep::ok(['acces' => coffreListe((int) $compteCf['id'])]);
 
     case 'POST /relais/tester':
         relaisTester();

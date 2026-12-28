@@ -5482,3 +5482,14 @@ d'avant ; l'API est le filet. Suite verif-sync-deux-appareils199 (18) ; verif-sy
 - Code V5 : quota de Google épuisé (vu ce soir à 23h38, niveau gratuit).
 - API : nouvelles consignes (Gemini ne répond jamais lui-même, lit mot pour mot), transcription de sortie, et le journal du serveur note le chemin du son à chaque appel (« voix : fin, son synthese|contexte|lecteur »).
 - Vérifié avec le vrai Google (Chrome sur ordinateur, sans voix de synthèse : chemin Gemini) : la voix dit mot pour mot le texte des bulles, la phrase dite pendant le bonjour reste entière. Tests : verif-voix230 (29), verif-voix221 (73).
+
+## 28/12/2026 — Mission 231 : le coffre-fort des accès (règles de Muse)
+
+- Charles, 28/12 : 9 règles validées une par une, copiées sur « Sign-in secrets » et « Saved logins » de Muse (aucune image ni icône reprise).
+- Migration 023 (`backend/sql/023_coffre_acces.sql`, à jouer en production) : table `coffre_acces` (site, identifiant, secret chiffré par le Coffre, mode « demander » ou « seul »), un accès par site et identifiant, effacée avec le compte. Retour arrière : `DROP TABLE IF EXISTS coffre_acces;`. Avant la migration, les routes répondent 503 « coffre_indisponible » et rien d'autre ne bouge.
+- API : GET /coffre (site, identifiant, choix ; jamais le secret), POST /coffre (la carte ; « garder » à false : rien n'est écrit), POST /coffre/mode, POST /coffre/supprimer (réglages de l'utilisateur). Aucun journal ne cite un mot de passe.
+- Page : la carte sécurisée dans la conversation (site, identifiant, mot de passe masqué, « Garder cet accès » cochée, « Charly me demande à chaque fois » par défaut) ; le mot de passe part tout droit au serveur et le champ est vidé. Paramètres : ligne « Coffre-fort » (liste, choix, Supprimer, « Ajouter un accès »).
+- Conversation (écrite et vocale) : un mot de passe, un code reçu par SMS ou e-mail, ou un numéro de carte bancaire est repéré (tcSecretDansTexte231 : clé de Luhn pour la carte, mot de code reçu + 4 à 8 chiffres, « mot de passe » + « est / : / = / c'est » ou mot à lettres et chiffres, mot seul à quatre sortes de caractères) ; seule la version masquée s'écrit, rien ne part au modèle ; Charly le dit, et propose la carte pour un mot de passe. Aucune des 357 phrases de test n'est prise pour un secret.
+- Charly dit qu'il ne voit jamais un mot de passe (il cite les sites du coffre) et qu'il ne peut pas supprimer un accès. Chaque geste entre au Journal d'activité, jamais le mot de passe.
+- Aujourd'hui, Charly ne se connecte à aucun site : les textes le disent.
+- Tests : verif-coffre231 (80 vérifications ; le parcours de l'API avec la table se jouera seul une fois la migration 023 jouée).

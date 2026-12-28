@@ -29,7 +29,7 @@ verifie('mission 128 : la ligne « Charly Pro IA » du menu en bleu ciel (clair 
   && page.indexOf("extraStyle = 'background:linear-gradient(90deg,var(--menu-charly, #fff4e0),var(--bg, #fff)); border-left:3px solid var(--g-yellow);';") > -1);
 verifie('mission 128 : sur Charly Pro IA seulement, les ronds de l’éclair en bleu et rouge (en-tête, accueil, bulles)',
   page.indexOf('#page-assistant.tc-charly-pro .tc-rond-charly { background:linear-gradient(135deg, var(--g-blue), var(--g-red)) !important; }') > -1
-  && page.split('tc-rond-charly"').length - 1 === 4);
+  && page.split('tc-rond-charly"').length - 1 === 5);   // mission 231 : le rond de la carte sécurisée du coffre-fort (bleu et rouge sur Charly Pro IA aussi)
 console.log('-- Dans la page (Chrome) --');
 const candidats = [process.env.TC_CHROME, 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe', 'C:/Program Files/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome', '/usr/bin/chromium'].filter(Boolean);
 const exe = candidats.find((x) => { try { return fs.existsSync(x); } catch (e) { return false; } });

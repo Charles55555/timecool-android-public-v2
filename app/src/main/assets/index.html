@@ -11780,6 +11780,8 @@ function renderSettingsInterne() {
 
     ${typeof tcBlocMonCharly225 === 'function' ? tcBlocMonCharly225() : ''}
 
+    ${typeof tcBlocCoffre231 === 'function' ? tcBlocCoffre231() : ''}
+
     <div style="background:var(--bg); border:1px solid var(--border); border-radius:12px; overflow:hidden; margin-bottom:16px;">
       <div style="padding:14px 16px; background:var(--bg-soft); font-size:12px; font-weight:600; text-transform:uppercase; color:var(--text-sec);">🏖️ Message d'absence</div>
       <div id="tcAbsenceZone"></div>
@@ -19118,7 +19120,7 @@ function tcVoixTexteBulle230(m) {
   try { html = renderChatMessage(tcVue134(m)); } catch (e) { html = escapeHTML(typeof m.content === 'string' ? m.content : ''); }
   const d = document.createElement('div');
   d.innerHTML = html;
-  d.querySelectorAll('button, script, style, .tc-rond-charly, [style*="display:none"], [style*="display: none"]').forEach(function (x) { x.remove(); });
+  d.querySelectorAll('button, script, style, .tc-rond-charly, .tc-voix-non, [style*="display:none"], [style*="display: none"]').forEach(function (x) { x.remove(); });
   d.querySelectorAll('br').forEach(function (x) { x.replaceWith('\n'); });
   d.querySelectorAll('div, p, li, tr, h1, h2, h3, h4').forEach(function (x) { x.append('\n'); });
   return (d.textContent || '').replace(/[ \t\u00a0]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{2,}/g, '\n').trim();
@@ -19467,6 +19469,290 @@ function renderCharlyChat() {
   if (typeof tcVoirAutres175 === 'function') { const _v175 = tcVoirAutres175(); if (_v175) body.insertAdjacentHTML('beforeend', _v175); }   // mission 175
   // Mission 186 : en bas quand la réponse tient à l'écran (comme avant) ; sinon, le début de la réponse en haut.
   setTimeout(() => { tcCaler186(body); }, 50);
+}
+
+/* ══════════════════════════════════════════════════════════════
+   MISSION 231 (Charles, 28/12) : le coffre-fort des accès, sur les règles de Muse (9 règles validées une par une).
+   1. Jamais de mot de passe demandé dans la conversation : une carte sécurisée (tcRendreCoffre231), envoyée tout droit au
+      serveur (POST /coffre), qui le chiffre. Le champ est vidé aussitôt ; rien n'entre dans l'historique.
+   2. « Garder cet accès » cochée par défaut ; décochée, rien n'est envoyé ni gardé (aujourd'hui, Charly ne se connecte à
+      aucun site, l'accès n'a donc servi à rien).
+   3. Charly ne voit jamais le mot de passe : il sait seulement pour quels sites un accès existe (GET /coffre).
+   4. Un mot de passe écrit dans la conversation : ni répété, ni gardé, ni envoyé au modèle ; masqué dans la bulle ; la carte
+      est proposée. 7. Un code reçu par SMS ou e-mail : masqué, jamais gardé. 8. Un numéro de carte bancaire : masqué.
+      Repérage (tcSecretDansTexte231) : carte = 13 à 19 chiffres dont la clé de Luhn est juste ; code = un mot de code reçu
+      (« code de vérification », « code reçu par SMS », « OTP »…) et 4 à 8 chiffres ; mot de passe = « mot de passe »,
+      « mdp », « code secret »… suivi de « est », « : », « = » ou « c'est » et d'un mot, ou d'un mot avec lettres et
+      chiffres ; ou un message d'un seul mot avec minuscules, majuscules, chiffres et symboles. Le message entier s'arrête
+      là : seule sa version masquée s'écrit, en bulle de l'application (jamais envoyée au modèle).
+   5. Pour chaque accès : « Charly me demande à chaque fois » (par défaut) ou « Charly s'en sert seul ».
+   6. Seul l'utilisateur supprime un accès (Paramètres, Coffre-fort). Charly n'a aucun geste pour le faire, et le dit.
+   9. Chaque geste entre dans le Journal d'activité, jamais le mot de passe.
+   La voix (missions 221 à 230) passe par charlySendMessage : les mêmes règles s'y appliquent.
+   ══════════════════════════════════════════════════════════════ */
+const TC_COFFRE_TEXTES_231 = {
+  mdp: 'Je n’ai pas gardé ce que tu viens d’écrire : on dirait un mot de passe. Je ne l’ai envoyé nulle part. N’écris jamais un mot de passe ici. Pour me confier un accès, utilise la carte sécurisée juste en dessous.',
+  code: 'Je ne garde jamais les codes reçus par SMS ou par e-mail. Je l’ai effacé de notre conversation, et je ne l’ai envoyé nulle part. Réécris ta demande sans le code.',
+  carte: 'Je ne garde jamais un numéro de carte bancaire. Je l’ai effacé de notre conversation, et je ne l’ai envoyé nulle part. N’écris jamais ton numéro de carte ici.',
+  ouvrir: 'Voici ta carte sécurisée. Tape ton accès dedans : il va tout droit dans ton coffre-fort, chiffré, et je ne le vois jamais.',
+  supprimer: 'Je ne peux pas supprimer un accès de ton coffre-fort : toi seul le peux. Va dans Paramètres, puis Coffre-fort, et touche Supprimer à côté du site.',
+  range: function (site) { return 'C’est rangé : ton accès pour « ' + site + ' » est dans ton coffre-fort, chiffré. Je ne vois jamais ton mot de passe. Aujourd’hui, je ne me connecte encore à aucun site. Pour l’enlever : Paramètres, puis Coffre-fort, puis Supprimer.'; },
+  pasGarde: function (site) { return 'C’est noté : ton accès pour « ' + site + ' » n’est pas gardé. Aujourd’hui, je ne me connecte encore à aucun site : il n’a servi à rien, et il est déjà effacé.'; },
+  voir: function (sites) { return 'Je ne vois jamais tes mots de passe, même ceux de ton coffre-fort. Je sais seulement pour quels sites un accès existe' + (sites === null ? '. Pour les voir : Paramètres, puis Coffre-fort.' : sites.length ? ' : ' + sites.join(', ') + '.' : '. Pour l’instant, ton coffre-fort est vide.'); }
+};
+const TC_MOTS_PAS_SECRETS_231 = /^(pas|plus|trop|perdu|perdus|oubli[ée]e?|oublie|faux|fausse|bon|bonne|bien|correct|correcte|bloqu[ée]e?|chang[ée]e?|nouveau|nouvelle|ancien|ancienne|quoi|lequel|laquelle|incorrect|incorrecte|invalide|expir[ée]e?|fait|demain|toujours|encore|celui|celle|simple|long|longue|court|courte|dessus|dessous|ici|sur|dans|le|la|les|mon|ton|son)$/i;
+let _tcCoffreListe231 = null;
+
+function tcLuhn231(d) {
+  let s = 0, double = false;
+  for (let i = d.length - 1; i >= 0; i--) {
+    let n = d.charCodeAt(i) - 48;
+    if (double) { n *= 2; if (n > 9) n -= 9; }
+    s += n;
+    double = !double;
+  }
+  return s % 10 === 0;
+}
+
+/** Un secret dans un texte tapé ou dit : { type: 'carte' | 'code' | 'mdp', masque }, ou null. */
+function tcSecretDansTexte231(texte) {
+  const brut = String(texte || '');
+  if (!brut.trim()) return null;
+  // Un lien (https://…) n'est jamais un secret : un lien de visio peut porter « pwd=… » (le code de la réunion), il reste tel quel.
+  const t = brut.replace(/\bhttps?:\/\/\S+/gi, ' ');
+  const masquer = function (a, b) { return brut.split(a).join(b); };
+  // 8. Un numéro de carte : 13 à 19 chiffres (espaces ou tirets permis), dont la clé de contrôle (Luhn) est juste.
+  const cartes = t.match(/\d(?:[ -]?\d){12,18}/g) || [];
+  for (let i = 0; i < cartes.length; i++) {
+    const d = cartes[i].replace(/\D/g, '');
+    if (d.length >= 13 && d.length <= 19 && tcLuhn231(d)) return { type: 'carte', masque: masquer(cartes[i], '•••• •••• •••• ••••') };
+  }
+  // 7. Un code reçu : « code de vérification », « code reçu par SMS », « OTP »…, et 4 à 8 chiffres.
+  if (/\botp\b|code\s+(?:de\s+|d['’]\s*)?(?:v[ée]rification|validation|confirmation|s[ée]curit[ée]|connexion|activation)|code\s+re[çc]u|code\s+(?:[àa]\s+usage\s+unique|sms|otp)|code\s+(?:par|dans\s+l['’]?|du|de\s+l['’]?)\s*(?:sms|mail|e-?mail|message|texto)/i.test(t)
+    && /\b\d{4,8}\b/.test(t)) {
+    return { type: 'code', masque: brut.replace(/\b\d{4,8}\b/g, '••••••') };
+  }
+  // 4. Un mot de passe : un mot-clé, puis « est », « : », « = » ou « c'est » et un mot ; ou un mot avec lettres et chiffres.
+  const cle = '(?:mots? de passe|mdp|password|passwd|pwd|code secret|code pin)';
+  let m = t.match(new RegExp(cle + '(?:\\s+[^\\s:=]+){0,4}?\\s*(?:est|:|=|c[\'’]est|is)\\s*[«"“]?\\s*([^\\s«»"“”]{4,})', 'i'));
+  if (m && !TC_MOTS_PAS_SECRETS_231.test(m[1].replace(/[.,;!?»"”]+$/, ''))) return { type: 'mdp', masque: masquer(m[1], '••••••••') };
+  m = t.match(new RegExp(cle + '(?:\\s+\\S+){0,3}?\\s+((?=\\S*\\d)(?=\\S*[A-Za-zÀ-ÿ])\\S{6,})', 'i'));
+  if (m) return { type: 'mdp', masque: masquer(m[1], '••••••••') };
+  // Un message d'un seul mot, avec minuscules, majuscules, chiffres et symboles : un mot de passe collé.
+  const seul = t.trim();
+  if (!/\s/.test(seul) && seul.length >= 8 && seul.length <= 64 && !/@|:\/\/|^www\./i.test(seul)
+    && /[a-z]/.test(seul) && /[A-Z]/.test(seul) && /\d/.test(seul) && /[^A-Za-z0-9À-ÿ]/.test(seul)) return { type: 'mdp', masque: '••••••••' };
+  return null;
+}
+
+/** Règles 4, 7, 8 : le message s'arrête ici ; sa version masquée s'écrit, Charly dit ce qu'il a fait ; la carte pour un mot de passe. */
+function tcGarderSecret231(texte) {
+  const s = tcSecretDansTexte231(texte);
+  if (!s) return false;
+  const inp = document.getElementById('charlyInput');
+  if (inp) { inp.value = ''; try { autoResizeCharly(inp); } catch (e) {} }
+  try { _tcTexteTape = { tape: s.masque, corrige: s.masque }; } catch (e) {}
+  charlyIA.history.push({ role: 'user', content: s.masque, _app: true, _secret231: s.type });
+  charlyIA.history.push({ role: 'assistant', content: TC_COFFRE_TEXTES_231[s.type], appText: true, _app: true });
+  if (s.type === 'mdp') charlyIA.history.push(tcCarteCoffre231(''));
+  const quoi = s.type === 'carte' ? 'Numéro de carte bancaire effacé de la conversation' : s.type === 'code' ? 'Code reçu effacé de la conversation' : 'Mot de passe effacé de la conversation';
+  tcJournalCoffre231(quoi, 'Tu l’as écrit dans la conversation avec Charly. Il ne l’a ni envoyé, ni gardé.', 'annulee');
+  try { tcSauverHistoriqueCharly(); } catch (e) {}
+  try { renderCharlyChat(); } catch (e) {}
+  return true;
+}
+
+/** Règles 1, 3 et 6 dans la conversation : ranger un accès (la carte), demander un mot de passe, supprimer un accès. */
+function tcEntreeCoffre231(texte) {
+  const t = String(texte || '').toLowerCase();
+  if (!/(mots? de passe|\bmdp\b|identifiants?|coffre[- ]?fort)/.test(t)) return false;
+  if (/\b(rdv|rendez-vous|t[âa]ches?|rappel|rappelle-moi|r[ée]union)\b/.test(t)) return false;
+  let quoi = '';
+  if (/\b(supprime|supprimer|efface|effacer|enl[eè]ve|enlever|retire|retirer)\b/.test(t)) quoi = 'supprimer';
+  else if (/\b(quel|quels|quelle|donne|donner|dis|dire|montre|montrer|lis|lire|redonne|rappelle)\b/.test(t)) quoi = 'voir';
+  else if (/coffre[- ]?fort/.test(t) || (/\b(garde|garder|range|ranger|enregistre|enregistrer|retiens|retenir|m[ée]morise|m[ée]moriser|sauvegarde|sauvegarder|mets|mettre|note|noter|ajoute|ajouter)\b/.test(t) && !/\b(change|changer|modifie|modifier|renouvelle|renouveler)\b/.test(t))) quoi = 'ouvrir';
+  if (!quoi) return false;
+  const inp = document.getElementById('charlyInput');
+  if (inp) { inp.value = ''; try { autoResizeCharly(inp); } catch (e) {} }
+  charlyIA.history.push({ role: 'user', content: String(texte), _app: true });
+  const fin = function () { try { tcSauverHistoriqueCharly(); } catch (e) {} try { renderCharlyChat(); } catch (e) {} };
+  if (quoi === 'supprimer') { charlyIA.history.push({ role: 'assistant', content: TC_COFFRE_TEXTES_231.supprimer, appText: true, _app: true }); fin(); return true; }
+  if (quoi === 'ouvrir') {
+    const site = (t.match(/\b([a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:fr|com|net|org|eu|io|be|ch))\b/) || [])[1] || '';
+    charlyIA.history.push({ role: 'assistant', content: TC_COFFRE_TEXTES_231.ouvrir, appText: true, _app: true });
+    charlyIA.history.push(tcCarteCoffre231(site));
+    fin();
+    return true;
+  }
+  // « Quel est mon mot de passe ? » : Charly ne le voit jamais ; il dit seulement pour quels sites un accès existe.
+  const repondre = function (sites) { charlyIA.history.push({ role: 'assistant', content: TC_COFFRE_TEXTES_231.voir(sites), appText: true, _app: true }); fin(); };
+  fin();
+  Promise.resolve(typeof tcAppel === 'function' ? tcAppel('GET', '/coffre') : null)
+    .then(function (d) { repondre(d && Array.isArray(d.acces) ? d.acces.map(function (x) { return String(x.site); }).filter(function (x, i, l) { return l.indexOf(x) === i; }) : null); })
+    .catch(function () { repondre(null); });
+  return true;
+}
+
+function tcCoffreSite231(s) {
+  return String(s || '').trim().toLowerCase().replace(/^[a-z][a-z0-9+.-]*:\/\//, '').replace(/[/?#].*$/, '').replace(/^www\./, '').trim().slice(0, 190);
+}
+
+function tcCarteCoffre231(site) {
+  return { role: 'assistant', content: 'Carte sécurisée du coffre-fort.', appText: true, _app: true,
+    _coffre231: { id: 'cf' + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36), site: tcCoffreSite231(site) } };
+}
+
+/** La carte sécurisée : site, identifiant, mot de passe (masqué), « Garder cet accès », le choix seul ou à chaque fois. */
+function tcRendreCoffre231(m) {
+  const c = (m && m._coffre231) || {};
+  const rond = '<div class="tc-rond-charly" style="flex-shrink:0; width:32px; height:32px; border-radius:50%; background:linear-gradient(135deg, var(--g-blue), var(--g-yellow)); display:flex; align-items:center; justify-content:center; font-size:16px;">⚡</div>';
+  const cadre = 'background:#fff; color:var(--text); border:1.5px solid #c8d7ee; border-radius:4px 16px 16px 16px; padding:12px 14px; font-size:14px; line-height:1.45;';
+  if (c.fait) {
+    return '<div style="display:flex; gap:8px; margin-bottom:10px; align-items:flex-start;">' + rond + '<div style="flex:0 1 auto; max-width:85%;"><div style="' + cadre + '">🔐 Carte sécurisée : accès pour « '
+      + escapeHTMLSafe(c.fait.site || '') + ' » ' + (c.fait.garde ? 'rangé dans ton coffre-fort.' : 'non gardé.') + '</div></div></div>';
+  }
+  const id = String(c.id || '').replace(/[^a-z0-9]/gi, '');
+  const champ = 'display:block; width:100%; box-sizing:border-box; margin-top:4px; padding:10px 12px; border:1.5px solid var(--border); border-radius:10px; font-size:15px; font-family:inherit; background:#fff; color:var(--text);';
+  const etiquette = 'display:block; margin-top:10px; font-size:13px; font-weight:600;';
+  const choix = 'display:flex; gap:8px; align-items:center; margin-top:6px; font-size:14px; min-height:32px;';
+  return '<div style="display:flex; gap:8px; margin-bottom:10px; align-items:flex-start;">' + rond
+    + '<div style="flex:1 1 auto; max-width:calc(100% - 50px);">'
+    + '<form data-coffre231="' + id + '" onsubmit="tcCoffreEnvoyer231(\'' + id + '\'); return false;" autocomplete="off" style="' + cadre + '">'
+    + '<div style="font-weight:700;">🔐 Carte sécurisée du coffre-fort</div>'
+    + '<div style="margin-top:4px;">Tape ton accès ici : il va tout droit dans ton coffre-fort, chiffré. Je ne vois jamais ton mot de passe, et il ne s’écrit pas dans notre conversation.</div>'
+    + '<div class="tc-voix-non">'
+    + '<label style="' + etiquette + '">Site<input id="tcCf_' + id + '_site" type="text" inputmode="url" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="Par exemple : ameli.fr" value="' + escapeHTMLSafe(c.site || '') + '" style="' + champ + '"></label>'
+    + '<label style="' + etiquette + '">Identifiant<input id="tcCf_' + id + '_id" type="text" autocapitalize="none" autocomplete="off" spellcheck="false" style="' + champ + '"></label>'
+    + '<label style="' + etiquette + '">Mot de passe<input id="tcCf_' + id + '_mdp" type="password" autocomplete="new-password" spellcheck="false" style="' + champ + '"></label>'
+    + '<label style="' + choix + ' margin-top:12px;"><input id="tcCf_' + id + '_garder" type="checkbox" checked onchange="tcCoffreCase231(\'' + id + '\', this.checked)" style="width:20px; height:20px; margin:0;"> Garder cet accès</label>'
+    + '<div id="tcCf_' + id + '_choix">'
+    + '<div style="margin-top:10px; font-size:13px; font-weight:600;">Quand Charly en aura besoin :</div>'
+    + '<label style="' + choix + '"><input type="radio" name="tcCf_' + id + '_mode" value="demander" checked style="width:20px; height:20px; margin:0;"> Charly me demande à chaque fois</label>'
+    + '<label style="' + choix + '"><input type="radio" name="tcCf_' + id + '_mode" value="seul" style="width:20px; height:20px; margin:0;"> Charly s’en sert seul</label>'
+    + '</div>'
+    + '<div style="margin-top:8px; font-size:12px; color:var(--text-sec);">Aujourd’hui, Charly ne se connecte encore à aucun site.</div>'
+    + '<div id="tcCf_' + id + '_err" style="margin-top:8px; font-size:13px; color:var(--g-red);"></div>'
+    + '<button type="submit" id="tcCf_' + id + '_ok" style="margin-top:12px; width:100%; min-height:44px; padding:10px 14px; background:var(--g-blue); color:#fff; border:none; border-radius:12px; font-size:15px; font-weight:700; cursor:pointer;">Ranger dans mon coffre-fort</button>'
+    + '</div></form></div></div>';
+}
+
+/** « Garder cet accès » décochée : le choix seul / à chaque fois n'a plus d'objet, le bouton le dit. */
+function tcCoffreCase231(id, garder) {
+  const b = document.getElementById('tcCf_' + id + '_ok'), ch = document.getElementById('tcCf_' + id + '_choix');
+  if (b) b.textContent = garder ? 'Ranger dans mon coffre-fort' : 'Valider sans garder';
+  if (ch) ch.style.display = garder ? '' : 'none';
+}
+
+/** La carte envoyée : le mot de passe part tout droit au serveur ; le champ est vidé ; rien de secret dans l'historique. */
+async function tcCoffreEnvoyer231(id) {
+  const el = function (s) { return document.getElementById('tcCf_' + id + '_' + s); };
+  const m = (Array.isArray(charlyIA.history) ? charlyIA.history : []).filter(function (x) { return x && x._coffre231 && x._coffre231.id === id; })[0];
+  if (!m || m._coffre231.fait || !el('mdp')) return;
+  if (m._coffre231.envoi) return;
+  const site = tcCoffreSite231(el('site').value), ident = String(el('id').value || '').trim(), garder = !!el('garder').checked;
+  const r = document.querySelector('input[name="tcCf_' + id + '_mode"]:checked');
+  const mode = r && r.value === 'seul' ? 'seul' : 'demander';
+  const err = el('err');
+  const mdpChamp = el('mdp');
+  if (!site || !ident || !mdpChamp.value) {
+    if (err) err.textContent = 'Il manque ' + (!site ? 'le site' : !ident ? 'l’identifiant' : 'le mot de passe') + '.';
+    return;
+  }
+  const corps = { site: site, identifiant: ident, mot_de_passe: String(mdpChamp.value), garder: true, mode: mode };
+  mdpChamp.value = '';   // le mot de passe ne reste pas à l'écran
+  if (garder) {
+    m._coffre231.envoi = true;
+    try { await tcAppel('POST', '/coffre', corps); }
+    catch (e) {
+      corps.mot_de_passe = '';
+      m._coffre231.envoi = false;
+      if (err) err.textContent = (e && e.code === 'coffre_indisponible' ? 'Le coffre-fort ne répond pas pour le moment.' : 'Je n’ai pas pu ranger ton accès.') + ' Réessaie dans une minute : retape ton mot de passe.';
+      return;
+    }
+  }
+  corps.mot_de_passe = '';
+  delete m._coffre231.envoi;
+  m._coffre231.fait = { site: site, garde: garder };
+  charlyIA.history.push({ role: 'assistant', content: garder ? TC_COFFRE_TEXTES_231.range(site) : TC_COFFRE_TEXTES_231.pasGarde(site), appText: true, _app: true });
+  if (garder) tcJournalCoffre231('Accès rangé dans le coffre-fort : ' + site, 'Ton accès pour ' + site + ' (' + ident + ') est rangé, chiffré. ' + (mode === 'seul' ? 'Charly s’en sert seul.' : 'Charly te demande à chaque fois.') + ' Le mot de passe n’est écrit nulle part ailleurs.', 'ajoutee');
+  else tcJournalCoffre231('Accès non gardé : ' + site, 'Tu as décoché « Garder cet accès » : rien n’a été rangé.', 'annulee');
+  _tcCoffreListe231 = null;
+  try { tcSauverHistoriqueCharly(); } catch (e) {}
+  try { renderCharlyChat(); } catch (e) {}
+}
+
+/** Règle 9 : une ligne dans le Journal d'activité, jamais le mot de passe. */
+function tcJournalCoffre231(titre, detail, statut) {
+  if (typeof addDemarche !== 'function') return;
+  try { addDemarche({ icon: '🔐', title: titre, summary: escapeHTMLSafe(detail), status: statut, categorie: 'compte', detail: detail, manuel: true }); } catch (e) {}
+}
+
+/** Paramètres : la ligne « Coffre-fort » (la liste arrive du serveur juste après). */
+function tcBlocCoffre231() {
+  setTimeout(tcCoffreCharger231, 0);
+  return '<div id="tcCoffreBloc231" style="background:var(--bg); border:1px solid var(--border); border-radius:12px; overflow:hidden; margin-bottom:16px;">'
+    + '<div style="padding:14px 16px; background:var(--bg-soft); font-size:12px; font-weight:600; text-transform:uppercase; color:var(--text-sec);">🔐 Coffre-fort</div>'
+    + '<div style="padding:12px 16px; font-size:12px; color:var(--text-sec); line-height:1.5;">Tes accès aux sites, rangés et chiffrés. Charly ne voit jamais tes mots de passe : il sait seulement pour quels sites un accès existe. Aujourd’hui, il ne se connecte encore à aucun site. Toi seul peux supprimer un accès.</div>'
+    + '<div id="tcCoffreListe231" style="padding:0 16px 14px; font-size:13px; color:var(--text-sec);">Je regarde ton coffre-fort…</div>'
+    + '</div>';
+}
+
+async function tcCoffreCharger231() {
+  const zone = document.getElementById('tcCoffreListe231');
+  if (!zone) return;
+  const ajouter = '<button onclick="tcCoffreAjouter231()" style="margin-top:10px; width:100%; min-height:44px; padding:10px 14px; background:#fff; color:var(--g-blue); border:1.5px solid var(--g-blue); border-radius:12px; font-size:14px; font-weight:700; cursor:pointer;">Ajouter un accès</button>';
+  let d = null;
+  try { d = await tcAppel('GET', '/coffre'); }
+  catch (e) { zone.innerHTML = '<div style="padding:4px 0;">Le coffre-fort ne répond pas pour le moment. Réessaie dans une minute.</div>'; return; }
+  const acces = Array.isArray(d && d.acces) ? d.acces : [];
+  _tcCoffreListe231 = acces;
+  const lignes = acces.map(function (a) {
+    const id = Number(a.id) || 0;
+    const opt = function (v, mot) { return '<option value="' + v + '"' + (a.mode === v ? ' selected' : '') + '>' + mot + '</option>'; };
+    return '<div data-acces231="' + id + '" style="padding:10px 0; border-top:1px solid var(--border);">'
+      + '<div style="font-size:14px; font-weight:600; color:var(--text);">' + escapeHTMLSafe(a.site) + '</div>'
+      + '<div style="font-size:12px;">' + escapeHTMLSafe(a.identifiant) + '</div>'
+      + '<div style="display:flex; gap:8px; margin-top:8px; align-items:center; flex-wrap:wrap;">'
+      + '<select aria-label="Quand Charly en aura besoin" onchange="tcCoffreMode231(' + id + ', this.value)" style="flex:1 1 200px; min-height:40px; padding:6px 8px; border:1.5px solid var(--border); border-radius:10px; font-size:13px; background:#fff; color:var(--text);">'
+      + opt('demander', 'Charly me demande à chaque fois') + opt('seul', 'Charly s’en sert seul') + '</select>'
+      + '<button onclick="tcCoffreSupprimer231(' + id + ')" style="min-height:40px; padding:8px 14px; background:#fff; color:var(--g-red); border:1.5px solid #f5b8b3; border-radius:10px; font-size:13px; font-weight:600; cursor:pointer;">Supprimer</button>'
+      + '</div></div>';
+  }).join('');
+  zone.innerHTML = (acces.length ? lignes : '<div style="padding:4px 0;">Ton coffre-fort est vide.</div>') + ajouter;
+}
+
+function tcCoffreAcces231(id) {
+  return (_tcCoffreListe231 || []).filter(function (a) { return Number(a.id) === Number(id); })[0] || null;
+}
+
+async function tcCoffreMode231(id, mode) {
+  const a = tcCoffreAcces231(id);
+  try { await tcAppel('POST', '/coffre/mode', { id: Number(id), mode: mode === 'seul' ? 'seul' : 'demander' }); }
+  catch (e) { try { showToast('Je n’ai pas pu changer ce choix. Réessaie dans une minute.'); } catch (x) {} tcCoffreCharger231(); return; }
+  const site = a ? a.site : '';
+  if (a) a.mode = mode;
+  tcJournalCoffre231('Choix changé pour ' + site, mode === 'seul' ? 'Charly se servira seul de ton accès pour ' + site + '.' : 'Charly te demandera à chaque fois avant de se servir de ton accès pour ' + site + '.', 'modifiee');
+  try { showToast(mode === 'seul' ? 'C’est noté : Charly s’en servira seul.' : 'C’est noté : Charly te demandera à chaque fois.'); } catch (e) {}
+}
+
+async function tcCoffreSupprimer231(id) {
+  const a = tcCoffreAcces231(id);
+  const site = a ? a.site : 'ce site';
+  if (typeof window !== 'undefined' && typeof window.confirm === 'function' && !window.confirm('Supprimer ton accès pour « ' + site + ' » ? Il sera effacé de ton coffre-fort.')) return;
+  try { await tcAppel('POST', '/coffre/supprimer', { id: Number(id) }); }
+  catch (e) { try { showToast('Je n’ai pas pu supprimer cet accès. Réessaie dans une minute.'); } catch (x) {} tcCoffreCharger231(); return; }
+  tcJournalCoffre231('Accès supprimé du coffre-fort : ' + site, 'Tu as supprimé ton accès pour ' + site + ' dans tes réglages.', 'annulee');
+  try { showToast('Accès supprimé : ' + site + '.'); } catch (e) {}
+  tcCoffreCharger231();
+}
+
+/** « Ajouter un accès » : Charly ouvre la carte sécurisée dans la conversation. */
+function tcCoffreAjouter231() {
+  try { navigate('assistant'); } catch (e) {}
+  charlyIA.history.push({ role: 'assistant', content: TC_COFFRE_TEXTES_231.ouvrir, appText: true, _app: true });
+  charlyIA.history.push(tcCarteCoffre231(''));
+  try { tcSauverHistoriqueCharly(); } catch (e) {}
+  try { renderCharlyChat(); } catch (e) {}
 }
 
 /** Une phrase qui n'apporte rien devant une carte : « C'est noté ! 👍 », « Parfait ! 🎉 J'ajoute ça… ». */
@@ -20379,6 +20665,7 @@ function renderChatMessage(m) {
   if (m && m._q198 && typeof tcRendre198 === 'function') return tcRendre198(m);   // mission 198
   if (m && m._m183 && typeof tcRendreMessage183 === 'function') return tcRendreMessage183(m);   // mission 183
   if (m && m._noms181 && typeof tcRendreNoms181 === 'function') return tcRendreNoms181(m);   // mission 181
+  if (m && m._coffre231 && typeof tcRendreCoffre231 === 'function') return tcRendreCoffre231(m);   // mission 231
   // Mission 120 : la réponse d'un contact (bulle verte), et les citations d'un message de Charly.
   if (m.role === 'tiers') return tcRendreTiers120(m);
   if (m.role === 'assistant' && Array.isArray(m._cites) && m._cites.length && !m._citesFaites) return tcRendreAvecCites120(m);
@@ -25385,6 +25672,10 @@ async function charlySendMessage() {
   if (typeof tcNormaliserMoments117 === 'function') text = tcNormaliserMoments117(text); if (typeof tcLieuALEntree118 === 'function') text = tcLieuALEntree118(text);   // missions 117 et 118
   _tcTexteTape = { tape: texteTape, corrige: text };
   if (!text) return;
+  // Mission 231 : un mot de passe, un code reçu ou un numéro de carte ne part pas au modèle et n'est pas gardé (règles 4, 7, 8) ;
+  // ranger, voir ou supprimer un accès du coffre-fort a sa réponse à lui (règles 1, 3, 6).
+  if (texteTape && typeof tcGarderSecret231 === 'function' && tcGarderSecret231(texteTape)) return;
+  if (texteTape && typeof tcEntreeCoffre231 === 'function' && tcEntreeCoffre231(texteTape)) return;
   if (typeof _tcTour163 === 'number') { _tcTour163 = charlyIA.history.length; _tcAbandonApres163 = null; }   // règle d'or 2 : un nouveau tour commence
   // Correctif « Créer mon agenda » : la phrase d'un bouton, telle quelle, va droit au modèle (provenance, pas les mots).
   {
