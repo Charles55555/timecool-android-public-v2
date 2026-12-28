@@ -152,6 +152,21 @@ async function appel(base, methode, chemin, corps, jeton) {
   r = await appel(AVEC, 'POST', '/voix/fin', { secondes: 3, echec: 'toi' }, jeton);
   verifie('mission 229 : code de panne inconnu : la minute reste comptée', r.code === 200 && ligne() === '180/0/0', ligne());
   sql(`UPDATE relais_compteurs SET n_jour = 60 WHERE compte_id = ${id} AND service = 'voix' AND jour = '${mois}'`);
+  // Mission 232 : le compte administrateur : pas de limite par mois, 15 minutes par appel ; les autres comptes ne changent pas.
+  sql(`UPDATE comptes SET admin = 1 WHERE id = ${id}`);
+  sql(`UPDATE relais_compteurs SET n_jour = 1790 WHERE compte_id = ${id} AND service = 'voix' AND jour = '${mois}'`);
+  r = await appel(AVEC, 'GET', '/voix/etat', undefined, jeton);
+  verifie('mission 232 : administrateur, mois presque épuisé : l appel reste possible, sans limite par mois', r.code === 200 && r.d.appel_possible === true && r.d.illimite === true && r.d.secondes_max_appel === 900 && r.d.minutes_par_appel === 15 && r.d.minutes_restantes_mois === undefined, r.texte);
+  r = await appel(AVEC, 'POST', '/voix/jeton', {}, jeton);
+  let dem232 = {};
+  try { dem232 = JSON.parse(recues[recues.length - 1].corps); } catch (x) {}
+  verifie('mission 232 : administrateur : un jeton de 15 minutes', r.code === 200 && r.d.secondes_max_appel === 900 && r.d.illimite === true && r.d.secondes_restantes_mois === null && Date.parse(dem232.expireTime) - Date.parse(dem232.newSessionExpireTime) === 900000, r.texte);
+  r = await appel(AVEC, 'POST', '/voix/fin', { secondes: 5 }, jeton);
+  verifie('mission 232 : administrateur : la fin d appel ne parle pas de ce qu il reste', r.code === 200 && r.d.illimite === true && r.d.minutes_restantes_mois === undefined, r.texte);
+  sql(`UPDATE comptes SET admin = 0 WHERE id = ${id}`);
+  sql(`UPDATE relais_compteurs SET n_jour = 60, n_minute = 0 WHERE compte_id = ${id} AND service = 'voix' AND jour = '${mois}'`);
+  r = await appel(AVEC, 'GET', '/voix/etat', undefined, jeton);
+  verifie('mission 232 : un compte ordinaire garde 30 minutes par mois et 5 par appel', r.code === 200 && r.d.illimite === undefined && r.d.secondes_max_appel === 300 && r.d.minutes_restantes_mois === 29, r.texte);
 
   sql(`UPDATE relais_compteurs SET n_jour = 1700 WHERE compte_id = ${id} AND service = 'voix' AND jour = '${mois}'`);
   r = await appel(AVEC, 'POST', '/voix/jeton', {}, jeton);

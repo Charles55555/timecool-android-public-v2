@@ -866,6 +866,21 @@ const VOIX_URL_JETON = 'https://generativelanguage.googleapis.com/v1beta/auth_to
 const VOIX_SECONDES_APPEL = 300;
 const VOIX_SECONDES_MOIS = 1800;
 const VOIX_SECONDES_MINIMUM = 60;
+// Mission 232 (Charles, 29/12) : le compte administrateur (comptes.admin = 1) teste librement : pas de limite par mois
+// (un plafond qu'on n'atteint pas), 15 minutes par appel. Rien ne change pour les autres comptes.
+const VOIX_SECONDES_APPEL_ADMIN = 900;
+const VOIX_SECONDES_MOIS_ADMIN = 100000000;
+
+function voixEstAdmin(array $compte): bool
+{
+    return (int) ($compte['admin'] ?? 0) === 1;
+}
+
+/** [secondes au plus par appel, secondes au plus par mois] pour ce compte. */
+function voixLimites(bool $admin): array
+{
+    return $admin ? [VOIX_SECONDES_APPEL_ADMIN, VOIX_SECONDES_MOIS_ADMIN] : [VOIX_SECONDES_APPEL, VOIX_SECONDES_MOIS];
+}
 const VOIX_DEMARRAGE_SECONDES = 60;
 // Mission 229 : un appel qui casse de notre côté (code M2 à M5, V1 à V4, dit par l'appli) dans les 25 premières secondes ne coûte rien.
 const VOIX_ECHEC_SECONDES = 25;
@@ -929,7 +944,7 @@ function voixCompteur(int $compteId): array
 }
 
 /** Ce que l'appli doit savoir : la voix est-elle activée, combien en reste-t-il ce mois-ci, combien dure au plus un appel. */
-function voixEtat(int $compteId, bool $active): array
+function voixEtat(int $compteId, bool $active, bool $admin = false): array
 {
     if (!$active) {
         return [
@@ -939,16 +954,21 @@ function voixEtat(int $compteId, bool $active): array
         ];
     }
     [$comptees] = voixCompteur($compteId);
-    $reste = max(0, VOIX_SECONDES_MOIS - $comptees);
+    [$parAppel, $parMois] = voixLimites($admin);
+    if ($admin) {
+        // Mission 232 : pas de limite par mois pour l'administrateur (rien à dire sur ce qu'il reste).
+        return ['active' => true, 'appel_possible' => true, 'illimite' => true, 'secondes_max_appel' => $parAppel, 'minutes_par_appel' => intdiv($parAppel, 60)];
+    }
+    $reste = max(0, $parMois - $comptees);
     $possible = $reste >= VOIX_SECONDES_MINIMUM;
     $etat = [
         'active'                  => true,
         'appel_possible'          => $possible,
         'secondes_restantes_mois' => $reste,
         'minutes_restantes_mois'  => intdiv($reste, 60),
-        'secondes_max_appel'      => $possible ? min(VOIX_SECONDES_APPEL, $reste) : 0,
-        'minutes_par_mois'        => intdiv(VOIX_SECONDES_MOIS, 60),
-        'minutes_par_appel'       => intdiv(VOIX_SECONDES_APPEL, 60),
+        'secondes_max_appel'      => $possible ? min($parAppel, $reste) : 0,
+        'minutes_par_mois'        => intdiv($parMois, 60),
+        'minutes_par_appel'       => intdiv($parAppel, 60),
     ];
     if (!$possible) {
         $etat['raison'] = 'limite_mois';
@@ -979,12 +999,14 @@ function voixJeton(array $compte): never
         [$id, $mois]
     );
     [$comptees] = voixCompteur($id);
-    $duree = min(VOIX_SECONDES_APPEL, VOIX_SECONDES_MOIS - $comptees);
+    $admin = voixEstAdmin($compte);   // mission 232
+    [$parAppel, $parMois] = voixLimites($admin);
+    $duree = min($parAppel, $parMois - $comptees);
     // Compté seulement s'il en reste assez, en une seule requête : deux demandes en même temps ne dépassent pas le mois.
     $pris = $duree >= VOIX_SECONDES_MINIMUM ? Db::req(
         "UPDATE relais_compteurs SET n_jour = n_jour + ?, n_minute = ?, minute = NOW()
           WHERE compte_id = ? AND service = 'voix' AND jour = ? AND n_jour + ? <= ?",
-        [$duree, $duree, $id, $mois, $duree, VOIX_SECONDES_MOIS]
+        [$duree, $duree, $id, $mois, $duree, $parMois]
     )->rowCount() : 0;
     if ($pris !== 1) {
         Db::req("UPDATE relais_compteurs SET refus = refus + 1 WHERE compte_id = ? AND service = 'voix' AND jour = ?", [$id, $mois]);
@@ -1032,8 +1054,9 @@ function voixJeton(array $compte): never
         'demarrer_avant'          => $format($maintenant + VOIX_DEMARRAGE_SECONDES),
         'fin_au_plus_tard'        => $format($maintenant + VOIX_DEMARRAGE_SECONDES + $duree),
         'secondes_max_appel'      => $duree,
-        'secondes_restantes_mois' => max(0, VOIX_SECONDES_MOIS - $apres),
-        'minutes_restantes_mois'  => intdiv(max(0, VOIX_SECONDES_MOIS - $apres), 60),
+        'secondes_restantes_mois' => $admin ? null : max(0, $parMois - $apres),
+        'minutes_restantes_mois'  => $admin ? null : intdiv(max(0, $parMois - $apres), 60),
+        'illimite'                => $admin,
     ]);
 }
 
@@ -1067,7 +1090,7 @@ function voixFin(array $compte): never
             [$rendues, $id, date('Y-m-01'), $reserve]
         );
     }
-    Rep::ok(voixEtat($id, voixCle() !== null));
+    Rep::ok(voixEtat($id, voixCle() !== null, voixEstAdmin($compte)));
 }
 
 // ═══════════════════════════════════════════════════════════
@@ -8802,7 +8825,7 @@ switch ($route) {
     // Mission 220 : l'appel vocal avec Charly (jeton éphémère de Gemini Live, minutes par compte).
     case 'GET /voix/etat':
         $compteVoix = relaisCompte();
-        Rep::ok(voixEtat((int) $compteVoix['id'], voixCle() !== null));
+        Rep::ok(voixEtat((int) $compteVoix['id'], voixCle() !== null, voixEstAdmin($compteVoix)));
 
     case 'POST /voix/jeton':
         voixJeton(relaisCompte());

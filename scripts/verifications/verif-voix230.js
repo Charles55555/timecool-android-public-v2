@@ -18,6 +18,8 @@ verifie('la voix de Gemini ne joue que ce qu on lui a demandé de lire', /const 
 verifie('ce qui est dit vient des bulles telles qu elles s affichent', /\.map\(tcVoixTexteBulle230\)/.test(bloc) && /renderChatMessage\(tcVue134\(m\)\)/.test(bloc));
 verifie('le chemin du son est envoyé au serveur', /corps\.sortie = appel\.syntheseOk \? 'synthese' : appel\.sortie;/.test(bloc));
 verifie('pas de lookbehind', bloc.indexOf('(?<') < 0);
+verifie('mission 232 : l annonce de fin dit la vraie durée (5 minutes, ou 15 pour l administrateur)', /const minutes = tcVoixMinutes221\(Math\.round\(duree \/ 60\)\);/.test(bloc) && /'On arrive à ' \+ minutes \+ ', je raccroche dans 15 secondes\. Tu peux me rappeler\.'/.test(bloc) && /limite: 'On est arrivés à ' \+ tcVoixMinutes221\(Math\.round\(\(appel\.duree \|\| 300\) \/ 60\)\)/.test(bloc));
+verifie('mission 232 : pas de « Il te reste … minutes » pour l administrateur', /if \(etat && etat\.active && !etat\.illimite\)/.test(bloc) && /const mois = duree < 300 && !appel\.illimite;/.test(bloc));
 
 console.log('-- Dans la page (Chrome) --');
 const candidats = [process.env.TC_CHROME, 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe', 'C:/Program Files/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome', '/usr/bin/chromium'].filter(Boolean);

@@ -5493,3 +5493,10 @@ d'avant ; l'API est le filet. Suite verif-sync-deux-appareils199 (18) ; verif-sy
 - Charly dit qu'il ne voit jamais un mot de passe (il cite les sites du coffre) et qu'il ne peut pas supprimer un accès. Chaque geste entre au Journal d'activité, jamais le mot de passe.
 - Aujourd'hui, Charly ne se connecte à aucun site : les textes le disent.
 - Tests : verif-coffre231 (80 vérifications ; le parcours de l'API avec la table se jouera seul une fois la migration 023 jouée).
+
+## 29/12/2026 — Mission 232 : l'appel vocal sans limite par mois pour le compte administrateur
+
+- Charles, 29/12 : tester librement. Le compte administrateur (comptes.admin = 1) n'a plus de limite par mois (plafond de 100 millions de secondes, jamais atteint) et a 15 minutes par appel. Les autres comptes gardent 30 minutes par mois et 5 par appel.
+- API : voixLimites, voixEstAdmin ; /voix/etat, /voix/jeton et /voix/fin disent « illimite » pour lui, sans minutes restantes. Les secondes restent comptées (pour les chiffres), sans refus.
+- Page : pas de « Il te reste … minutes » pour lui ; l'annonce de fin dit la vraie durée (« On arrive à 15 minutes… »).
+- Tests : verif-voix220 (+4), verif-voix230 (+2).

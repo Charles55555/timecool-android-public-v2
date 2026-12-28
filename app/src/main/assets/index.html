@@ -18876,6 +18876,7 @@ async function tcVoixToucher221() {
   }
   appel.jeton = true;
   appel.duree = Number(j.secondes_max_appel) || 0;
+  appel.illimite = j.illimite === true;   // mission 232 : le compte administrateur
   if (appel.fin) { tcVoixFinServeur221(appel, 0, null); return; }
   let ws;
   try { ws = new WebSocket(TC_VOIX_WS_221 + '?access_token=' + encodeURIComponent(j.jeton)); }
@@ -18942,12 +18943,13 @@ function tcVoixDemarrer221(appel) {
   tcVoixAnnoncer230(appel, TC_VOIX_ACCUEIL_230, 'L’appel commence : dis bonjour avec exactement ces mots : « ' + TC_VOIX_ACCUEIL_230 + ' »');
   tcVoixSurveiller228(appel);
   const duree = appel.duree;
-  const mois = duree < 300;
+  const mois = duree < 300 && !appel.illimite;
+  const minutes = tcVoixMinutes221(Math.round(duree / 60));   // mission 232 : 5 minutes, ou 15 pour l'administrateur
   if (duree > TC_VOIX_AVANT_FIN_S_221 + 5) {
     appel.minuteurs.push(setTimeout(function () {
       tcVoixAnnoncer230(appel, mois
         ? 'Tes minutes d’appel du mois sont presque finies, je raccroche dans 15 secondes. Tu peux continuer à m’écrire.'
-        : 'On arrive à 5 minutes, je raccroche dans 15 secondes. Tu peux me rappeler.');
+        : 'On arrive à ' + minutes + ', je raccroche dans 15 secondes. Tu peux me rappeler.');
     }, (duree - TC_VOIX_AVANT_FIN_S_221) * 1000));
   }
   appel.minuteurs.push(setTimeout(function () { tcVoixRaccrocher221(mois ? 'fin_mois' : 'limite'); }, Math.max(1, duree - 1) * 1000));
@@ -19382,7 +19384,7 @@ function tcVoixRaccrocher221(raison) {
     service: 'L’appel ne marche pas pour le moment. Réessaie dans une minute, ou écris-moi ici, en bas.',
     reseau: 'La connexion est coupée, j’ai raccroché. Vérifie ton réseau, puis touche 📞 en haut pour me rappeler, ou écris-moi.',
     arriere_plan: 'J’ai raccroché parce que l’application est passée en arrière-plan. Pour me rappeler, touche 📞 en haut.',
-    limite: 'On est arrivés à 5 minutes, j’ai raccroché. Pour continuer, touche 📞 en haut, ou écris-moi.',
+    limite: 'On est arrivés à ' + tcVoixMinutes221(Math.round((appel.duree || 300) / 60)) + ', j’ai raccroché. Pour continuer, touche 📞 en haut, ou écris-moi.',
     fin_mois: 'Tes minutes d’appel du mois sont finies, j’ai raccroché. Tu peux continuer à m’écrire ici, en bas.',
     muet: 'Ma voix n’arrive pas jusqu’à toi, j’ai raccroché. Réessaie dans une minute avec 📞 en haut, ou écris-moi ici, en bas.',
     son: 'Ton téléphone ne joue pas ma voix, j’ai raccroché. Monte le son, puis touche 📞 en haut. Tu peux aussi m’écrire ici, en bas.',
@@ -19420,7 +19422,7 @@ async function tcVoixFinServeur221(appel, secondes, phrase) {
   if (phrase === null) return;
   let texte = '📞 Appel terminé (' + tcVoixDuree221(secondes) + ').';
   if (phrase) texte += ' ' + phrase;
-  if (etat && etat.active) {
+  if (etat && etat.active && !etat.illimite) {   // mission 232 : rien à dire sur ce qu'il reste au compte administrateur
     texte += etat.appel_possible ? ' Il te reste ' + tcVoixMinutes221(etat.minutes_restantes_mois) + ' d’appel ce mois-ci.' : ' ' + (etat.message || '');
   }
   tcVoixDire221(texte);
