@@ -128,7 +128,7 @@ async function appel(base, methode, chemin, corps, jeton) {
   const outils = ((setup.tools || [])[0] || {}).functionDeclarations || [];
   verifie('l outil unique demander_a_charly(phrase)', (setup.tools || []).length === 1 && outils.length === 1 && outils[0].name === 'demander_a_charly' && JSON.stringify(outils[0].parameters.required) === '["phrase"]', JSON.stringify(setup.tools));
   const consignes = (((setup.systemInstruction || {}).parts || [])[0] || {}).text || '';
-  verifie('les consignes en français, figées dans le jeton', /Bonjour, je t'écoute/.test(consignes) && /mot pour mot/.test(consignes) && /tu le tutoies/.test(consignes), consignes.slice(0, 80));
+  verifie('les consignes en français, figées dans le jeton', /Bonjour, c'est Charly. Je t'écoute/.test(consignes) && /tu parles en premier, tout de suite/.test(consignes) && /mot pour mot/.test(consignes) && /tu le tutoies/.test(consignes), consignes.slice(0, 80));
   const fin = Date.parse(dem.expireTime), debut = Date.parse(dem.newSessionExpireTime);
   verifie('le jeton s éteint au bout des 5 minutes', fin - debut === 300000, dem.expireTime + ' ' + dem.newSessionExpireTime);
   verifie('il faut démarrer dans la minute', Math.abs(debut - Date.now() - 60000) < 15000, dem.newSessionExpireTime);

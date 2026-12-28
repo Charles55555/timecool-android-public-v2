@@ -26,6 +26,8 @@ verifie('aucune règle en double : pas de création de rendez-vous dans le bloc'
 verifie('rien n est enregistré par l appel (ni localStorage, ni envoi au serveur du son)', !/localStorage|sessionStorage|indexedDB/.test(bloc) && (bloc.match(/tcAppel\(/g) || []).length === 3);
 verifie('la clé de Google n apparaît jamais dans la page', !/AIza[0-9A-Za-z_\-]{20,}/.test(page));
 verifie('pas de lookbehind', bloc.indexOf('(?<') < 0);
+verifie('mission 228 : un seul contexte de son, créé au toucher, au débit natif du téléphone', (bloc.match(/new AC\(/g) || []).length === 1 && bloc.indexOf('sampleRate: 16000') < 0 && /async function tcVoixToucher221[\s\S]{0,1400}try \{ appel\.ctxSortie = new AC\(\); \}[\s\S]{0,1200}getUserMedia/.test(bloc));
+verifie('mission 228 : les gardes sont posées dès que l appel démarre', /tcVoixSurveiller228\(appel\);/.test(bloc) && /TC_VOIX_PRET_MS_228\)\);\n  ws\.onopen/.test(bloc));
 
 console.log('-- Dans la page (Chrome) --');
 const candidats = [process.env.TC_CHROME, 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe', 'C:/Program Files/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome', '/usr/bin/chromium'].filter(Boolean);
@@ -53,15 +55,28 @@ const js = `<script>window.addEventListener('load', function () { setTimeout(asy
     };
     window.__ws = [];
     function FauxWS(url) { this.url = url; this.readyState = 0; this.envoyes = []; var moi = this; window.__ws.push(this); setTimeout(function () { moi.readyState = 1; if (moi.onopen) moi.onopen(); }, 10); }
-    FauxWS.prototype.send = function (d) { this.envoyes.push(JSON.parse(d)); };
+    FauxWS.prototype.send = function (d) {
+      var o = JSON.parse(d); this.envoyes.push(o); var moi = this;
+      if (window.__voixAuto && o.clientContent && /dis bonjour/.test(JSON.stringify(o))) setTimeout(function () { moi.recevoir({ serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: 'audio/pcm;rate=24000', data: btoa(String.fromCharCode.apply(null, new Uint8Array(480))) } }] } } }); }, 30);
+    };
     FauxWS.prototype.close = function () { if (this.readyState === 3) return; this.readyState = 3; if (this.onclose) this.onclose({}); };
     FauxWS.prototype.recevoir = function (o) { if (this.onmessage) this.onmessage({ data: JSON.stringify(o) }); };
     window.WebSocket = FauxWS;
+    // Mission 228 : le micro du test (en temps accéléré, Chrome ne fait pas tourner le sien) : un son, ou le silence.
+    setInterval(function () {
+      var ap = _tcVoix221;
+      if (!ap || !ap.micro228 || typeof ap.micro228.traitement.onaudioprocess !== 'function') return;
+      var ech = new Float32Array(1024);
+      if (!window.__micMuet) for (var i = 0; i < ech.length; i++) ech[i] = 0.2 * Math.sin(i / 8);
+      ap.micro228.traitement.onaudioprocess({ inputBuffer: { getChannelData: function () { return ech; } } });
+    }, 100);
     window.__micRefuse = false;
     if (!navigator.mediaDevices) Object.defineProperty(navigator, 'mediaDevices', { value: {}, configurable: true });
     navigator.mediaDevices.getUserMedia = async function () {
       if (window.__micRefuse) throw new DOMException('refus', 'NotAllowedError');
-      return new AudioContext().createMediaStreamDestination().stream;
+      var cx = new AudioContext(), dst = cx.createMediaStreamDestination();
+      if (!window.__micMuet) { var osc = cx.createOscillator(); osc.connect(dst); osc.start(); }
+      return dst.stream;
     };
     userAccount = { firstname: 'Charles', lastname: 'Essai', reference: 'REFTEST' };
     tcCharlyPret = function () { return true; };
@@ -134,6 +149,7 @@ const js = `<script>window.addEventListener('load', function () { setTimeout(asy
     R.bleuApres = vu() && btn.title === 'Appeler Charly' && document.getElementById('tcCombineMot227').style.display === 'none';
     R.micCoupe = !_tcVoix221;
 
+    window.__voixAuto = true;   // mission 228 : désormais, le faux Gemini dit bonjour à voix haute
     // 7. Appli en arrière-plan : on raccroche, et on le dit.
     btn.click(); await attendre(300); ws().recevoir({ setupComplete: {} }); await attendre(50);
     Object.defineProperty(document, 'hidden', { get: function () { return true; }, configurable: true });
@@ -186,6 +202,28 @@ const js = `<script>window.addEventListener('load', function () { setTimeout(asy
     await attendre(12000);
     R.fin5 = derniere();
     R.fin5Seul = !_tcVoix221 && w3.readyState === 3;
+    // Mission 228. 14. La voix de Charly n'arrive pas : raccroché au bout de 8 s, et dit ; les secondes sont rendues au serveur.
+    window.__voixAuto = false;
+    var nf = appels.filter(function (a) { return /^POST \\/voix\\/fin/.test(a); }).length;
+    btn.click(); await attendre(300); ws().recevoir({ setupComplete: {} });
+    await attendre(6000); R.muetAvant = !!_tcVoix221;
+    await attendre(3000);
+    R.muet = derniere(); R.muetFini = !_tcVoix221 && appels.filter(function (a) { return /^POST \\/voix\\/fin/.test(a); }).length === nf + 1;
+    window.__voixAuto = true;
+    // 15. Le micro n'envoie que du silence : raccroché au bout de 10 s, et dit.
+    window.__micMuet = true;
+    btn.click(); await attendre(300); ws().recevoir({ setupComplete: {} });
+    await attendre(8000); R.micMuetAvant = !!_tcVoix221;
+    await attendre(3000);
+    R.micMuet = derniere(); R.micMuetFini = !_tcVoix221;
+    window.__micMuet = false;
+    // 16. La connexion ne s'ouvre jamais : raccroché au bout de 10 s, et dit.
+    btn.click(); await attendre(11000);
+    R.jamaisPret = derniere(); R.jamaisPretFini = !_tcVoix221;
+    // 17. Un appel normal n'est pas coupé par les gardes.
+    btn.click(); await attendre(300); ws().recevoir({ setupComplete: {} });
+    await attendre(15000); R.normalDure = !!_tcVoix221;
+    btn.click(); await attendre(300);
     // 13. Le son du micro, au format demandé par Gemini Live.
     R.pcm = tcVoixPcm16221(new Float32Array([0, 1, -1, 0.5]), 16000);
     R.pcm48 = atob(tcVoixPcm16221(new Float32Array(4800), 48000)).length;
@@ -245,6 +283,11 @@ else {
   verifie('… puis raccroche seul, et le dit', S.raccrocheSeul === true && /Tes minutes d’appel du mois sont finies, j’ai raccroché\. Tu peux continuer à m’écrire ici, en bas\./.test(S.finMois), S.finMois);
   verifie('à 5 minutes : Charly annonce qu il raccroche', S.prevenu5.length === 2 && /On arrive à 5 minutes, je raccroche dans 15 secondes\. Tu peux me rappeler\./.test(S.prevenu5[1]), j(S.prevenu5));
   verifie('… puis raccroche, et la bulle le dit', S.fin5Seul === true && /^C: 📞 Appel terminé \(4 min 59 s\)\. On est arrivés à 5 minutes, j’ai raccroché\. Pour continuer, touche 📞 en haut, ou écris-moi\./.test(S.fin5), S.fin5);
+  verifie('mission 228 : voix de Charly absente : l appel tient 8 s, puis raccroche', S.muetAvant === true && S.muetFini === true, j([S.muetAvant, S.muetFini]));
+  verifie('mission 228 : … et la bulle dit pourquoi et quoi faire', /^C: 📞 Appel terminé \(\d+ s\)\. Ma voix n’arrive pas jusqu’à toi, j’ai raccroché\. Réessaie dans une minute avec 📞 en haut, ou écris-moi ici, en bas\./.test(S.muet), S.muet);
+  verifie('mission 228 : micro silencieux : raccroché au bout de 10 s, et dit', S.micMuetAvant === true && S.micMuetFini === true && /^C: 📞 Appel terminé \(\d+ s\)\. Ton micro ne m’envoie aucun son, j’ai raccroché\. Vérifie que TimeCool a le droit d’utiliser le micro, puis touche 📞 en haut\. Tu peux aussi m’écrire ici, en bas\./.test(S.micMuet), S.micMuet);
+  verifie('mission 228 : connexion jamais prête : raccroché au bout de 10 s, et dit', S.jamaisPretFini === true && /^C: 📞 Appel terminé \(0 s\)\. L’appel ne marche pas pour le moment\. Réessaie dans une minute, ou écris-moi ici, en bas\./.test(S.jamaisPret), S.jamaisPret);
+  verifie('mission 228 : un appel normal n est pas coupé par les gardes', S.normalDure === true);
   verifie('le micro part en PCM 16 bits, petit-boutiste', S.pcm === 'AAD/fwCAAEA=', S.pcm);
   verifie('… ramené à 16 kHz', S.pcm48 === 3200, S.pcm48);
   verifie('rien n est gardé sur le téléphone (ni son, ni transcription)', Array.isArray(S.stockage) && S.stockage.length === 0, j(S.stockage));

@@ -5450,3 +5450,13 @@ d'avant ; l'API est le filet. Suite verif-sync-deux-appareils199 (18) ; verif-sy
 - Toujours visible. Dessin à nous (SVG). Au repos : rond bleu. Pendant l'appel : rouge, combiné tourné, « En appel · Raccrocher ». L'appel lui-même ne change pas (mission 221).
 - Voix pas ouverte (aujourd'hui), ou réseau absent : un toucher, et Charly dit `TC_VOIX_PAS_OUVERT_227` (le micro bleu marche aujourd'hui, pas de date). Minutes du mois finies : la phrase du serveur, puis « Tu peux m'écrire ici, en bas. ». Aucun jeton demandé.
 - Tests : `verif-voix221.js` mis à jour (le bouton n'est plus caché) et complété (place sous « Plus », propre ligne, phrases, « En appel · Raccrocher »).
+
+## 28/12/2026 — Mission 228 : l'appel vocal ne reste plus jamais muet
+
+- Charles, 28/12 au soir (Chrome Android) : « je parle et il se passe rien. J'entends rien ». Le serveur donnait bien le jeton (journal du compte 53).
+- Vrai Google, compte d'essai jetable, jeton par l'API de production (la clé n'est jamais lue par le codeur) : la session s'ouvre, Charly dit bonjour à voix haute en 0,4 s. Dans Chrome (ordinateur, faux micro qui dit « Qu'est-ce que j'ai demain ? ») : bonjour joué, phrase entendue, passée à Charly, réponse lue. La panne est donc propre au téléphone.
+- Cause probable sur Android : le micro passait par un second contexte de son à 16 kHz, ouvert après coup (après l'autorisation du micro et le jeton), hors du toucher. Sur Android, ce contexte peut rester en pause ou ne recevoir que du silence. Et rien ne surveillait l'appel : un appel muet le restait.
+- Correctif (page) : un seul contexte de son, ouvert au toucher, au débit natif, réveillé s'il dort ; il sert au micro et à la voix. Le micro est rééchantillonné à 16 kHz par tcVoixPcm16221 (déjà là).
+- Gardes (tcVoixSurveiller228) : connexion prête en 10 s, première phrase de Charly arrivée en 8 s, son qui joue, micro qui envoie en 4 s, du vrai son en 10 s. Sinon : on raccroche, la bulle dit pourquoi et quoi faire, et /voix/fin rend le temps non utilisé (au moins 60 s restent comptées par appel, règle de la mission 220).
+- API : la consigne d'accueil devient « Bonjour, c'est Charly. Je t'écoute. », dite tout de suite (avant : « Bonjour, je t'écoute. »).
+- verif-voix221 complété (gardes, contexte unique) : 63 vérifications.

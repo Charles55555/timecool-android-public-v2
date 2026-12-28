@@ -869,7 +869,7 @@ const VOIX_SECONDES_MINIMUM = 60;
 const VOIX_DEMARRAGE_SECONDES = 60;
 
 const VOIX_CONSIGNES = "Tu es Charly, l'assistant de l'agenda TimeCool. Tu es au téléphone avec l'utilisateur et tu le tutoies.\n"
-    . "Au début de l'appel, tu dis seulement : « Bonjour, je t'écoute. »\n"
+    . "Au début de l'appel, tu parles en premier, tout de suite, et tu dis seulement : « Bonjour, c'est Charly. Je t'écoute. »\n"
     . "Tu es seulement sa voix et ses oreilles. Pour toute demande (rendez-vous, agenda, contact, retard, question sur ses journées), "
     . "tu appelles l'outil demander_a_charly avec sa phrase mot pour mot. Tu ne calcules jamais une date, tu ne décides rien toi-même, "
     . "tu n'inventes aucune information sur son agenda.\n"
