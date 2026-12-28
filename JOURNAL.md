@@ -5500,3 +5500,13 @@ d'avant ; l'API est le filet. Suite verif-sync-deux-appareils199 (18) ; verif-sy
 - API : voixLimites, voixEstAdmin ; /voix/etat, /voix/jeton et /voix/fin disent « illimite » pour lui, sans minutes restantes. Les secondes restent comptées (pour les chiffres), sans refus.
 - Page : pas de « Il te reste … minutes » pour lui ; l'annonce de fin dit la vraie durée (« On arrive à 15 minutes… »).
 - Tests : verif-voix220 (+4), verif-voix230 (+2).
+
+## 29/12/2026 — Mission 233 : la voix de Google redevient la voix de Charly
+
+- Charles, 29/12, après la 230 sur son Android : « La voix de charly a changé et je préférais la voix précédente. »
+- La voix de Google redevient la première ; elle lit toujours mot pour mot le texte des bulles du vrai Charly (mission 230 gardée : transcription fidèle dans la bulle bleue, rien d'autre de Google n'est joué).
+- Son net : chaque réponse commence avec 0,3 s d'avance, puis les morceaux se suivent sans trou ; un trou du réseau reprend avec la même avance. Contexte de son bloqué : lecteur de secours d'un seul tenant (mission 230).
+- Secours : si la voix de Google n'arrive pas en 4 s, la synthèse du téléphone lit le même texte, et le reste de l'appel (pas d'aller-retour).
+- Le micro se tait pendant que Charly parle (pas d'écho, pas de phrase de Charly prise pour celle de l'utilisateur) : on ne peut donc pas lui couper la parole en parlant. À faire à part, avec un essai sur un vrai téléphone.
+- Journal du serveur : le chemin qui a vraiment servi (contexte, lecteur ou synthèse).
+- Vérifié avec le vrai Google (Chrome sur ordinateur) : bonjour dit mot pour mot, question entendue après, réponse de Charly lue mot pour mot. Tests : verif-voix230 réécrit (35 vérifications), verif-voix221 (73).
