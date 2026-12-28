@@ -5442,3 +5442,11 @@ d'avant ; l'API est le filet. Suite verif-sync-deux-appareils199 (18) ; verif-sy
 - « Ce que Charly écoute » reste vide : savoir si Google Agenda est relié demande au serveur une route qui relance aussi la
   recopie vers Google.
 - Rien n’est écrit, rien de plus ne part à l’IA, aucune image de Muse. Suite verif-fichiers225 mise à jour.
+
+## 28/12/2026 — Mission 227 : le combiné sous « ⋯ Plus » (Charly IA)
+
+- Charles, 28/12 : « le combiné a créer pour que charly et que je puisse lui repondre sans toucher a mon micro ou meme a mon application ». Il a entouré la place : en haut à droite de la conversation, juste sous « ⋯ Plus ».
+- Le bouton d'appel de la mission 221 (`tcVoixBtn221`) était dans l'en-tête, à gauche de « Nouvelle conversation », caché tant que la voix n'était pas activée. Il est déplacé (un seul bouton, règle 3) sur sa propre ligne `tcCombineZone227`, entre les pastilles et la conversation : il ne cache jamais le début d'une bulle.
+- Toujours visible. Dessin à nous (SVG). Au repos : rond bleu. Pendant l'appel : rouge, combiné tourné, « En appel · Raccrocher ». L'appel lui-même ne change pas (mission 221).
+- Voix pas ouverte (aujourd'hui), ou réseau absent : un toucher, et Charly dit `TC_VOIX_PAS_OUVERT_227` (le micro bleu marche aujourd'hui, pas de date). Minutes du mois finies : la phrase du serveur, puis « Tu peux m'écrire ici, en bas. ». Aucun jeton demandé.
+- Tests : `verif-voix221.js` mis à jour (le bouton n'est plus caché) et complété (place sous « Plus », propre ligne, phrases, « En appel · Raccrocher »).

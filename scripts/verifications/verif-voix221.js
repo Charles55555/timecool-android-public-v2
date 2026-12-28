@@ -14,8 +14,12 @@ console.log('-- Le code --');
 const bloc = (page.match(/MISSION 221 \(Charles, 27\/12\)[\s\S]*?\nfunction renderCharlyChat\(\) \{\n/) || [''])[0];
 verifie('le bloc de l appel vocal est là', bloc.length > 5000);
 verifie('un seul bouton d appel dans la page', (page.match(/id="tcVoixBtn221"/g) || []).length === 1);
-verifie('le bouton est caché au départ', /<button id="tcVoixBtn221"[^>]*style="display:none;/.test(page));
-verifie('le bouton est en haut à droite, juste avant « Nouvelle conversation »', /id="tcVoixBtn221"[\s\S]{0,1200}<\/button>\n    <button onclick="resetCharlyChat\(\)" id="charlyResetBtn"/.test(page));
+// Mission 227 (Charles, 28/12) : le combiné est toujours là, en haut à droite de la conversation, juste sous « ⋯ Plus ».
+verifie('mission 227 : le combiné est visible au départ', /<button id="tcVoixBtn221"[^>]*style="display:flex;/.test(page));
+verifie('mission 227 : le combiné est juste au-dessus de la conversation, après la ligne « ⋯ Plus »', /<div id="charlyQuickActions2"[\s\S]*?<\/div>\n  <!-- Mission 227[\s\S]{0,600}<div id="tcCombineZone227" style="display:flex; justify-content:flex-end;[^"]*">\n    <button id="tcVoixBtn221"[\s\S]{0,1600}<\/button>\n  <\/div>\n  <!-- Chat body -->\n  <div class="main" id="charlyChatBody"/.test(page));
+verifie('mission 227 : plus de combiné dans l en-tête', !/tcVoixBtn221/.test((page.match(/<div class="page" id="page-assistant">[\s\S]*?<!-- Quick action buttons -->/) || ['tcVoixBtn221'])[0]));
+verifie('mission 227 : un dessin à nous, aucune image', /<svg id="tcCombineDessin227" viewBox="0 0 24 24"[^>]*><path fill="currentColor" d="M7\.5 3\.5L5 4\.5C/.test(page) && !/<img[^>]*tcCombine/.test(page));
+verifie('mission 227 : pas de « bientôt » dans la phrase', /const TC_VOIX_PAS_OUVERT_227 = '[^'\n]*'/.test(bloc) && !/bient[oô]t/i.test((bloc.match(/const TC_VOIX_PAS_OUVERT_227 = '[^'\n]*'/) || [''])[0]));
 verifie('renderCharlyChat demande l état de la voix', /tcMajColonneConversation\(\);   \/\/ mission 114\n  if \(typeof tcVoixMajIcone221 === 'function'\) tcVoixMajIcone221\(\);[^\n]*\n  const body = document\.getElementById\('charlyChatBody'\);/.test((page.match(/\nfunction renderCharlyChat\(\) \{[\s\S]*?\n\}\n/) || [''])[0]));
 verifie('l outil passe par charlySendMessage, comme une phrase tapée', /async function tcVoixDemander221[\s\S]{0,400}inp\.value = phrase;[\s\S]{0,80}await charlySendMessage\(\)/.test(bloc));
 verifie('aucune règle en double : pas de création de rendez-vous dans le bloc', !/events\.push|saveEvents\(|tcCreerRdv|addEvent\(/.test(bloc));
@@ -69,10 +73,22 @@ const js = `<script>window.addEventListener('load', function () { setTimeout(asy
     var ws = function () { return window.__ws[window.__ws.length - 1]; };
 
     // 1. Sans réseau, puis voix pas activée : rien ne change à l'écran.
-    R.cacheHorsLigne = !vu();
+    R.vuHorsLigne = vu();
+    var p151 = document.getElementById('charlyPlus151').getBoundingClientRect(), r0 = btn.getBoundingClientRect();
+    R.sousPlus = r0.top >= p151.bottom - 1 && r0.top - p151.bottom < 40 && Math.abs(r0.right - p151.right) < 30;
+    var cb = document.getElementById('charlyChatBody').getBoundingClientRect();
+    R.necachePas = r0.bottom <= cb.top + 1;
+    R.rondBleu = r0.width >= 36 && r0.width <= 44 && /g-blue/.test(btn.style.background) && document.getElementById('tcCombineMot227').style.display === 'none';
+    var nh = charlyIA.history.length;
+    btn.click(); await attendre(300);
+    R.phraseHorsLigne = bulles().slice(nh);
     window.__horsLigne = false;
     await tcVoixMajIcone221(true);
-    R.cachePasActivee = !vu();
+    R.vuPasActivee = vu();
+    nh = charlyIA.history.length;
+    btn.click(); await attendre(300);
+    R.phrasePasActivee = bulles().slice(nh);
+    R.pasDAppel = !_tcVoix221 && appels.indexOf('POST /voix/jeton') < 0 && window.__ws.length === 0;
     R.etatLu = appels.filter(function (a) { return a === 'GET /voix/etat'; }).length;
     renderCharlyChat(); renderCharlyChat();
     R.pasRelu = appels.filter(function (a) { return a === 'GET /voix/etat'; }).length === R.etatLu;
@@ -80,13 +96,15 @@ const js = `<script>window.addEventListener('load', function () { setTimeout(asy
     window.__etat = { ok: true, active: true, appel_possible: true, secondes_restantes_mois: 1800, minutes_restantes_mois: 30, secondes_max_appel: 300 };
     await tcVoixMajIcone221(true);
     R.visible = vu() && btn.title === 'Appeler Charly' && btn.getAttribute('aria-pressed') === 'false';
-    var r = btn.getBoundingClientRect(); R.enHautADroite = r.top < 80 && r.left > window.innerWidth / 2;
+    var r = btn.getBoundingClientRect(); R.enHautADroite = r.top < 260 && r.left > window.innerWidth / 2;
 
     // 3. Un toucher : l'appel commence.
     var n0 = charlyIA.history.length;
     btn.click(); await attendre(300);
     R.bulleAppel = bulles().slice(n0);
     R.rouge = btn.title === 'Raccrocher' && btn.getAttribute('aria-pressed') === 'true' && /g-red/.test(btn.style.background);
+    var mot = document.getElementById('tcCombineMot227');
+    R.enAppelDit = mot.style.display !== 'none' && mot.textContent === 'En appel · Raccrocher' && btn.getBoundingClientRect().right <= window.innerWidth;
     R.jetonDemande = appels.indexOf('POST /voix/jeton') > -1;
     R.url = ws() ? ws().url : null;
     R.setup = ws() ? ws().envoyes[0] : null;
@@ -113,7 +131,7 @@ const js = `<script>window.addEventListener('load', function () { setTimeout(asy
     R.ferme = w1.readyState === 3;
     R.fin = appels.filter(function (a) { return /^POST \\/voix\\/fin/.test(a); });
     R.bulleFin = derniere();
-    R.bleuApres = vu() && btn.title === 'Appeler Charly';
+    R.bleuApres = vu() && btn.title === 'Appeler Charly' && document.getElementById('tcCombineMot227').style.display === 'none';
     R.micCoupe = !_tcVoix221;
 
     // 7. Appli en arrière-plan : on raccroche, et on le dit.
@@ -137,10 +155,14 @@ const js = `<script>window.addEventListener('load', function () { setTimeout(asy
     window.__micRefuse = false;
     // 10. Fin du mois arrivée : la phrase du serveur ; l'écrit reste.
     window.__jeton = { code: 429, corps: { ok: false, erreur: 'limite_mois', message: 'Tu as utilisé tes 30 minutes d’appel de ce mois-ci. L’écrit reste illimité. Les minutes reviennent le 1er janvier.' } };
-    window.__etat = { ok: true, active: true, appel_possible: false, raison: 'limite_mois', secondes_restantes_mois: 0, minutes_restantes_mois: 0, secondes_max_appel: 0 };
+    window.__etat = { ok: true, active: true, appel_possible: false, raison: 'limite_mois', message: 'Tu as utilisé tes 30 minutes d’appel de ce mois-ci. L’écrit reste illimité. Les minutes reviennent le 1er janvier.', secondes_restantes_mois: 0, minutes_restantes_mois: 0, secondes_max_appel: 0 };
     btn.click(); await attendre(500);
     R.mois = derniere();
-    R.moisCache = !vu() && !document.getElementById('charlyInput').disabled;
+    R.moisVu = vu() && !document.getElementById('charlyInput').disabled;
+    var njm = appels.filter(function (a) { return a === 'POST /voix/jeton'; }).length;
+    btn.click(); await attendre(300);
+    R.moisRetouche = derniere();
+    R.moisSansJeton = appels.filter(function (a) { return a === 'POST /voix/jeton'; }).length === njm && !_tcVoix221;
     // 11. Moins de 5 minutes restantes : Charly prévient, puis raccroche au bout du temps accordé.
     window.__etat = { ok: true, active: true, appel_possible: true, secondes_restantes_mois: 40, minutes_restantes_mois: 0, secondes_max_appel: 40 };
     await tcVoixMajIcone221(true);
@@ -182,13 +204,21 @@ if (!S) { verifie('la page a rejoué les parcours', false, (r.stdout || '').slic
 else if (S.erreur) { verifie('aucune erreur', false, S.erreur); }
 else {
   const j = JSON.stringify;
-  verifie('sans réseau : pas d icône', S.cacheHorsLigne === true);
-  verifie('voix pas activée (aujourd hui) : pas d icône, rien ne change à l écran', S.cachePasActivee === true && S.etatLu >= 1, j([S.cachePasActivee, S.etatLu]));
+  const PAS_OUVERT = 'C: 📞 L’appel à la voix avec moi arrive, mais il n’est pas encore ouvert. Aujourd’hui, touche le micro bleu en bas : tu me dictes ta demande, puis tu l’envoies.';
+  verifie('mission 227 : sans réseau, le combiné est là', S.vuHorsLigne === true);
+  verifie('mission 227 : juste sous « ⋯ Plus », à droite', S.sousPlus === true);
+  verifie('mission 227 : rond et bleu au repos, sans mots', S.rondBleu === true);
+  verifie('mission 227 : sur sa propre ligne, il ne cache aucune bulle', S.necachePas === true);
+  verifie('mission 227 : sans réseau, un toucher : une phrase simple, aucun faux « c est fait »', S.phraseHorsLigne.length === 1 && S.phraseHorsLigne[0] === PAS_OUVERT, j(S.phraseHorsLigne));
+  verifie('mission 227 : voix pas activée (aujourd hui) : le combiné est là', S.vuPasActivee === true && S.etatLu >= 1, j([S.vuPasActivee, S.etatLu]));
+  verifie('mission 227 : un toucher : la phrase dit ce qui marche aujourd hui (le micro bleu), sans date', S.phrasePasActivee.length === 1 && S.phrasePasActivee[0] === PAS_OUVERT, j(S.phrasePasActivee));
+  verifie('mission 227 : … et aucun appel ne part (ni jeton, ni micro, ni Gemini)', S.pasDAppel === true);
   verifie('l état n est pas relu à chaque affichage (fluidité)', S.pasRelu === true);
   verifie('voix activée : l icône « Appeler Charly » apparaît', S.visible === true);
   verifie('… en haut à droite', S.enHautADroite === true);
   verifie('un toucher : la bulle « 📞 Je t’appelle… » redit le geste et dit comment raccrocher (règles 1 et 7)', S.bulleAppel.length === 1 && /^C: 📞 Je t’appelle… Pour raccrocher, touche le bouton rouge en haut\.$/.test(S.bulleAppel[0]), j(S.bulleAppel));
   verifie('le même bouton devient rouge : « Raccrocher » (règle 3)', S.rouge === true);
+  verifie('mission 227 : pendant l appel, le bouton dit « En appel · Raccrocher », dans l écran', S.enAppelDit === true);
   verifie('le jeton est demandé au serveur, pas à Google', S.jetonDemande === true);
   verifie('Gemini Live avec le jeton éphémère seul', S.url === 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token=auth_tokens%2Fessai', S.url);
   verifie('premier message : le modèle seul (les consignes sont figées dans le jeton)', j(S.setup) === '{"setup":{"model":"models/gemini-live-1"}}', j(S.setup));
@@ -209,7 +239,8 @@ else {
   verifie('micro refusé : une phrase dit quoi faire', /^C: Je n’ai pas accès au micro, donc je ne peux pas t’appeler\. Autorise le micro pour TimeCool dans les réglages de ton téléphone, puis touche 📞 en haut\. Tu peux aussi m’écrire ici, en bas\.$/.test(S.micro), S.micro);
   verifie('micro refusé : aucun jeton demandé, aucune minute comptée', S.microSansJeton === true);
   verifie('30 minutes finies : la phrase claire du serveur', /^C: Tu as utilisé tes 30 minutes d’appel de ce mois-ci\. L’écrit reste illimité\./.test(S.mois), S.mois);
-  verifie('… l icône disparaît, l écrit reste', S.moisCache === true);
+  verifie('mission 227 : … le combiné reste, l écrit aussi', S.moisVu === true);
+  verifie('mission 227 : … un nouveau toucher redit la phrase du serveur, sans appel', /^C: 📞 Tu as utilisé tes 30 minutes d’appel de ce mois-ci\. L’écrit reste illimité\.[^\n]* Tu peux m’écrire ici, en bas\.$/.test(S.moisRetouche) && S.moisSansJeton === true, S.moisRetouche);
   verifie('fin du mois proche : Charly prévient avant de raccrocher', S.prevenuMois.length === 2 && /minutes d’appel du mois sont presque finies/.test(S.prevenuMois[1]) && S.encoreAvant === true, j([S.prevenuMois, S.encoreAvant]));
   verifie('… puis raccroche seul, et le dit', S.raccrocheSeul === true && /Tes minutes d’appel du mois sont finies, j’ai raccroché\. Tu peux continuer à m’écrire ici, en bas\./.test(S.finMois), S.finMois);
   verifie('à 5 minutes : Charly annonce qu il raccroche', S.prevenu5.length === 2 && /On arrive à 5 minutes, je raccroche dans 15 secondes\. Tu peux me rappeler\./.test(S.prevenu5[1]), j(S.prevenu5));
