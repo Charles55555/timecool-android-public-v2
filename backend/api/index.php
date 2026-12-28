@@ -867,6 +867,8 @@ const VOIX_SECONDES_APPEL = 300;
 const VOIX_SECONDES_MOIS = 1800;
 const VOIX_SECONDES_MINIMUM = 60;
 const VOIX_DEMARRAGE_SECONDES = 60;
+// Mission 229 : un appel qui casse de notre côté (code M2 à M5, V1 à V4, dit par l'appli) dans les 25 premières secondes ne coûte rien.
+const VOIX_ECHEC_SECONDES = 25;
 
 const VOIX_CONSIGNES = "Tu es Charly, l'assistant de l'agenda TimeCool. Tu es au téléphone avec l'utilisateur et tu le tutoies.\n"
     . "Au début de l'appel, tu parles en premier, tout de suite, et tu dis seulement : « Bonjour, c'est Charly. Je t'écoute. »\n"
@@ -1041,9 +1043,16 @@ function voixFin(array $compte): never
     if (!is_int($dites) || $dites < 0) {
         Rep::erreur(400, 'requete_invalide', 'Durée invalide.');
     }
+    $echec = Entree::corps()['echec'] ?? null;
+    $echec = is_string($echec) && preg_match('/^[MV][0-9]$/', $echec) ? $echec : null;
     [, $reserve, $ecoulees] = voixCompteur($id);
     if ($reserve > 0) {
-        $utilisees = max(VOIX_SECONDES_MINIMUM, min($dites, $ecoulees, $reserve));
+        // Mission 229 : une panne signalée tout de suite ne coûte rien ; sinon au moins une minute est comptée (contre les abus).
+        $gratuit = $echec !== null && $ecoulees <= VOIX_ECHEC_SECONDES;
+        $utilisees = $gratuit ? 0 : max(VOIX_SECONDES_MINIMUM, min($dites, $ecoulees, $reserve));
+        if ($echec !== null) {
+            error_log('voix : panne ' . $echec . ($gratuit ? ', rien compte' : ', comptee') . ', compte ' . $id);
+        }
         $rendues = max(0, $reserve - $utilisees);
         Db::req(
             "UPDATE relais_compteurs SET n_jour = GREATEST(0, CAST(n_jour AS SIGNED) - ?), n_minute = 0

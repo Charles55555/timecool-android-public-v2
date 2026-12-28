@@ -5460,3 +5460,14 @@ d'avant ; l'API est le filet. Suite verif-sync-deux-appareils199 (18) ; verif-sy
 - Gardes (tcVoixSurveiller228) : connexion prête en 10 s, première phrase de Charly arrivée en 8 s, son qui joue, micro qui envoie en 4 s, du vrai son en 10 s. Sinon : on raccroche, la bulle dit pourquoi et quoi faire, et /voix/fin rend le temps non utilisé (au moins 60 s restent comptées par appel, règle de la mission 220).
 - API : la consigne d'accueil devient « Bonjour, c'est Charly. Je t'écoute. », dite tout de suite (avant : « Bonjour, je t'écoute. »).
 - verif-voix221 complété (gardes, contexte unique) : 63 vérifications.
+
+## 28/12/2026 — Mission 229 : l'appel vocal sur Android (le son, les codes, rien compté pour une panne)
+
+- Charles, 28/12 vers 22h30, Chrome Android 10, version 228 : « Ton micro ne m'envoie aucun son » au bout de 4 s, deux fois, et pas de bonjour entendu. Ni le son qui sort, ni le micro qui entre : le contexte de son ne tournait pas.
+- Cause probable (pas prouvée sur un vrai Android : ni émulateur ni appareil ici) : le contexte de son était ouvert au toucher, AVANT le micro. Sur Android, l'ouverture du micro bascule le son en mode « appel » et ce contexte peut ne plus rien jouer (horloge arrêtée). En 221, la voix passait déjà par un contexte ouvert avant le micro : même silence.
+- Correctif (page) : le micro d'abord ; puis un contexte ouvert après lui, dont on vérifie que l'horloge avance (deux essais) ; puis le micro branché (processeur, sinon « worklet ») et vérifié. Tout cela avant le jeton : une panne vue ici ne compte rien.
+- Si aucun contexte ne tourne : la voix de Charly passe par un lecteur audio débloqué pendant le toucher (fichiers WAV). Le bonjour s'entend, puis on raccroche avec le code.
+- Codes dans la bulle : M1 micro refusé, M2 micro qui ne s'ouvre pas, M3 son bloqué, M4 micro sans paquets, M5 silence seul ; V1 connexion pas prête, V2 voix pas arrivée, V3 voix qui ne joue pas, V4 connexion fermée avant d'être prête. Une panne du micro attend la fin du bonjour (au plus 12 s).
+- API : POST /voix/fin accepte « echec » (code M ou V) ; dans les 25 premières secondes, rien n'est compté ; sinon la minute reste (contre les abus). Le journal du serveur note « voix : panne M3, rien compte, compte N ».
+- Vérifié avec le vrai Google dans Chrome (ordinateur) : appel normal avec une question parlée ; contexte forcé bloqué : bonjour joué en entier par le lecteur de secours, puis bulle « code M3 ».
+- Tests : verif-voix221 (73 vérifications), verif-voix220 (+3).

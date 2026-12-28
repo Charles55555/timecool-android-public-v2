@@ -140,6 +140,18 @@ async function appel(base, methode, chemin, corps, jeton) {
   verifie('une deuxième fin ne rend rien de plus', r.code === 200 && ligne() === '60/0/0', ligne());
   r = await appel(AVEC, 'POST', '/voix/fin', { secondes: 'x' }, jeton);
   verifie('durée illisible : 400', r.code === 400, r.code);
+  // Mission 229 : un appel qui casse de notre côté (code M ou V) dans les 25 premières secondes ne coûte rien.
+  r = await appel(AVEC, 'POST', '/voix/jeton', {}, jeton);
+  r = await appel(AVEC, 'POST', '/voix/fin', { secondes: 4, echec: 'M3' }, jeton);
+  verifie('mission 229 : panne signalée tout de suite : rien compté', r.code === 200 && ligne() === '60/0/0' && r.d.secondes_restantes_mois === 1740, r.texte + ' ' + ligne());
+  r = await appel(AVEC, 'POST', '/voix/jeton', {}, jeton);
+  sql(`UPDATE relais_compteurs SET minute = NOW() - INTERVAL 40 SECOND WHERE compte_id = ${id} AND service = 'voix' AND jour = '${mois}'`);
+  r = await appel(AVEC, 'POST', '/voix/fin', { secondes: 40, echec: 'M4' }, jeton);
+  verifie('mission 229 : panne signalée après 25 s : la minute reste comptée', r.code === 200 && ligne() === '120/0/0', ligne());
+  r = await appel(AVEC, 'POST', '/voix/jeton', {}, jeton);
+  r = await appel(AVEC, 'POST', '/voix/fin', { secondes: 3, echec: 'toi' }, jeton);
+  verifie('mission 229 : code de panne inconnu : la minute reste comptée', r.code === 200 && ligne() === '180/0/0', ligne());
+  sql(`UPDATE relais_compteurs SET n_jour = 60 WHERE compte_id = ${id} AND service = 'voix' AND jour = '${mois}'`);
 
   sql(`UPDATE relais_compteurs SET n_jour = 1700 WHERE compte_id = ${id} AND service = 'voix' AND jour = '${mois}'`);
   r = await appel(AVEC, 'POST', '/voix/jeton', {}, jeton);

@@ -18838,23 +18838,31 @@ async function tcVoixToucher221() {
     tcVoixDire221('Ce téléphone ne sait pas faire d’appel avec moi. Tu peux m’écrire ici, en bas.');
     return;
   }
-  // Le son de Charly : ouvert pendant le toucher, sinon le navigateur le garde muet.
-  const appel = { debut: 0, ws: null, flux: null, ctxEntree: null, ctxSortie: null, sources: [], suite: 0, file: Promise.resolve(), minuteurs: [], fin: false, duree: 0, jeton: false, erreur: null, recus: 0, micPaquets: 0, micSon: false };
-  // Mission 228 : UN seul contexte de son, ouvert pendant le toucher et au débit natif du téléphone. Il sert au micro ET à la voix
-  // de Charly (un second contexte à 16 kHz, ouvert après coup, peut rester muet sur Android).
-  try { appel.ctxSortie = new AC(); } catch (e) { appel.ctxSortie = null; }
-  if (!appel.ctxSortie) { _tcVoix221 = null; tcVoixDire221('Ce téléphone ne sait pas faire d’appel avec moi. Tu peux m’écrire ici, en bas.'); return; }
-  tcVoixReveiller228(appel);
+  // Mission 229 (Charles, Android 10, 28/12 : aucun son, ni bonjour ni micro) : un contexte de son ouvert AVANT le micro peut ne
+  // plus rien jouer une fois le micro ouvert. Le contexte est donc ouvert APRÈS le micro, et son horloge doit avancer. Un lecteur
+  // <audio> est débloqué pendant le toucher : si aucun contexte ne tourne, la voix de Charly passe par lui (le bonjour s'entend).
+  const appel = { debut: 0, ws: null, flux: null, ctxEntree: null, ctxSortie: null, sources: [], suite: 0, file: Promise.resolve(), minuteurs: [], fin: false, duree: 0, jeton: false, erreur: null, recus: 0, micPaquets: 0, micSon: false,
+    sortie: 'contexte', micCode: '', echec: '', voixJusqua: 0, tourFini: false, lecteur: null, lecteurMorceaux: [], lecteurOctets: 0, lecteurFile: [], lecteurJoue: false };
+  appel.lecteur = tcVoixDebloquerLecteur229();
   _tcVoix221 = appel;
   tcVoixDessinerBouton221();
   tcVoixDire221('📞 Je t’appelle… Pour raccrocher, touche le bouton rouge en haut.');
   try {
     appel.flux = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
   } catch (e) {
-    tcVoixRaccrocher221('micro');
+    tcVoixRaccrocher221(e && /NotAllowed|Security|PermissionDenied/.test(e.name || '') ? 'micro' : 'micro_ouvert');
     return;
   }
   if (appel.fin) { try { appel.flux.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {} return; }
+  const piste = appel.flux.getAudioTracks ? appel.flux.getAudioTracks()[0] : null;
+  if (!piste || piste.readyState !== 'live') { tcVoixRaccrocher221('micro_ouvert'); return; }
+  // Avant le jeton (rien n'est compté) : un contexte de son qui tourne, puis le micro qui envoie des paquets.
+  const ctx = await tcVoixContexteVivant229(appel, AC);
+  if (appel.fin) { try { if (ctx) ctx.close().catch(function () {}); } catch (e) {} return; }
+  appel.ctxSortie = ctx;
+  if (!ctx) { appel.sortie = 'lecteur'; appel.micCode = 'son_bloque'; }
+  else if (!(await tcVoixBrancherMicro229(appel))) appel.micCode = 'micro_muet';
+  if (appel.fin) return;
   let j;
   try { j = await tcAppel('POST', '/voix/jeton', {}); }
   catch (e) {
@@ -18869,10 +18877,10 @@ async function tcVoixToucher221() {
   try { ws = new WebSocket(TC_VOIX_WS_221 + '?access_token=' + encodeURIComponent(j.jeton)); }
   catch (e) { tcVoixRaccrocher221('service'); return; }
   appel.ws = ws;
-  appel.minuteurs.push(setTimeout(function () { if (!appel.fin && !appel.debut) tcVoixRaccrocher221('service'); }, TC_VOIX_PRET_MS_228));
+  appel.minuteurs.push(setTimeout(function () { if (!appel.fin && !appel.debut) tcVoixRaccrocher221('service_lent'); }, TC_VOIX_PRET_MS_228));
   ws.onopen = function () { try { ws.send(JSON.stringify({ setup: { model: j.modele } })); } catch (e) {} };
   ws.onmessage = function (ev) { tcVoixRecevoir221(appel, ev.data); };
-  ws.onclose = function () { if (!appel.fin) tcVoixRaccrocher221(appel.debut ? 'reseau' : 'service'); };
+  ws.onclose = function () { if (!appel.fin) tcVoixRaccrocher221(appel.debut ? 'reseau' : 'service_coupe'); };
 }
 
 async function tcVoixRecevoir221(appel, donnees) {
@@ -18891,6 +18899,7 @@ async function tcVoixRecevoir221(appel, donnees) {
     if (sc.interrupted) tcVoixCouper221(appel);
     const parts = (sc.modelTurn && sc.modelTurn.parts) || [];
     parts.forEach(function (p) { if (p && p.inlineData && typeof p.inlineData.data === 'string') { appel.recus++; tcVoixJouer221(appel, p.inlineData.data); } });
+    if (sc.turnComplete && appel.recus) { appel.tourFini = true; if (appel.sortie === 'lecteur') tcVoixLecteurVider229(appel); }
   }
   if (m.toolCall && Array.isArray(m.toolCall.functionCalls)) {
     m.toolCall.functionCalls.forEach(function (fc) { tcVoixOutil221(appel, fc); });
@@ -18905,29 +18914,7 @@ function tcVoixEnvoyer221(appel, objet) {
 /** La session est prête : le micro part, Charly dit bonjour, les minuteurs de fin sont posés. */
 function tcVoixDemarrer221(appel) {
   appel.debut = Date.now();
-  const AC = window.AudioContext || window.webkitAudioContext;
-  try {
-    void AC;
-    const ctx = appel.ctxSortie;   // mission 228 : le contexte ouvert au toucher
-    tcVoixReveiller228(appel);
-    const source = ctx.createMediaStreamSource(appel.flux);
-    const traitement = ctx.createScriptProcessor(4096, 1, 1);
-    traitement.onaudioprocess = function (ev) {
-      const ech = ev.inputBuffer.getChannelData(0);
-      appel.micPaquets++;
-      if (!appel.micSon) { for (let i = 0; i < ech.length; i += 16) { if (Math.abs(ech[i]) > 0.0001) { appel.micSon = true; break; } } }
-      tcVoixEnvoyer221(appel, { realtimeInput: { audio: { data: tcVoixPcm16221(ech, ctx.sampleRate), mimeType: 'audio/pcm;rate=16000' } } });
-    };
-    appel.micro228 = { source: source, traitement: traitement };   // gardés : le navigateur ne les arrête pas en cours d'appel
-    const muet = ctx.createGain();
-    muet.gain.value = 0;
-    source.connect(traitement);
-    traitement.connect(muet);
-    muet.connect(ctx.destination);
-  } catch (e) {
-    tcVoixRaccrocher221('micro');
-    return;
-  }
+  tcVoixReveiller228(appel);   // mission 229 : le micro est branché avant le jeton (tcVoixBrancherMicro229)
   tcVoixEnvoyer221(appel, { clientContent: { turns: [{ role: 'user', parts: [{ text: 'L’appel commence : dis bonjour.' }] }], turnComplete: true } });
   tcVoixSurveiller228(appel);
   const duree = appel.duree;
@@ -18949,6 +18936,145 @@ const TC_VOIX_VOIX_MS_228 = 8000;
 const TC_VOIX_MICRO_MS_228 = 4000;
 const TC_VOIX_MICRO_SON_MS_228 = 10000;
 
+/* Mission 229 : codes des pannes (montrés dans la bulle) : M1 micro refusé, M2 micro qui ne s'ouvre pas, M3 son bloqué par le
+   téléphone, M4 micro sans aucun paquet, M5 micro qui n'envoie que du silence ; V1 connexion pas prête, V2 voix de Charly pas
+   arrivée, V3 voix qui ne joue pas, V4 connexion fermée avant d'être prête. */
+const TC_VOIX_CODES_229 = { micro: 'M1', micro_ouvert: 'M2', son_bloque: 'M3', micro_muet: 'M4', micro_silence: 'M5', service_lent: 'V1', muet: 'V2', son: 'V3', service_coupe: 'V4' };
+const TC_VOIX_HORLOGE_MS_229 = 400;
+const TC_VOIX_PAQUETS_MS_229 = 1500;
+const TC_VOIX_BONJOUR_MAX_MS_229 = 12000;
+const TC_VOIX_WORKLET_229 = "registerProcessor('tc-micro-229', class extends AudioWorkletProcessor { constructor() { super(); this.b = new Float32Array(2048); this.n = 0; } process(e) { const c = e[0] && e[0][0]; if (c) { for (let i = 0; i < c.length; i++) { this.b[this.n++] = c[i]; if (this.n === this.b.length) { this.port.postMessage(this.b.slice(0)); this.n = 0; } } } return true; } });";
+
+function tcVoixPause229(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+/** Un contexte de son dont l'horloge avance vraiment (deux essais), ouvert après le micro ; null si le téléphone le bloque. */
+async function tcVoixContexteVivant229(appel, AC) {
+  for (let essai = 0; essai < 2 && !appel.fin; essai++) {
+    let ctx = null;
+    try { ctx = new AC(); } catch (e) { return null; }
+    try { if (ctx.state !== 'running' && typeof ctx.resume === 'function') await Promise.race([ctx.resume(), tcVoixPause229(TC_VOIX_HORLOGE_MS_229)]); } catch (e) {}
+    const t0 = ctx.currentTime;
+    await tcVoixPause229(TC_VOIX_HORLOGE_MS_229);
+    if (ctx.state === 'running' && ctx.currentTime > t0) return ctx;
+    try { ctx.close().catch(function () {}); } catch (e) {}
+  }
+  return null;
+}
+
+/** Le micro branché sur le contexte : un processeur, sinon un « worklet ». true dès que des paquets arrivent. */
+async function tcVoixBrancherMicro229(appel) {
+  const ctx = appel.ctxSortie;
+  const recevoir = function (ech) {
+    if (appel.fin) return;
+    appel.micPaquets++;
+    if (!appel.micSon) { for (let i = 0; i < ech.length; i += 8) { if (ech[i] !== 0) { appel.micSon = true; break; } } }
+    tcVoixEnvoyer221(appel, { realtimeInput: { audio: { data: tcVoixPcm16221(ech, ctx.sampleRate), mimeType: 'audio/pcm;rate=16000' } } });
+  };
+  try {
+    const source = ctx.createMediaStreamSource(appel.flux);
+    const muet = ctx.createGain();
+    muet.gain.value = 0;
+    muet.connect(ctx.destination);
+    appel.micro228 = { source: source, traitement: null, noeud: null };   // gardés : le navigateur ne les arrête pas en cours d'appel
+    const traitement = ctx.createScriptProcessor(4096, 1, 1);
+    traitement.onaudioprocess = function (ev) { recevoir(ev.inputBuffer.getChannelData(0)); };
+    source.connect(traitement);
+    traitement.connect(muet);
+    appel.micro228.traitement = traitement;
+    if (await tcVoixPaquetsArrivent229(appel)) return true;
+    traitement.onaudioprocess = null;
+    try { source.disconnect(traitement); traitement.disconnect(); } catch (e) {}
+    appel.micro228.traitement = null;
+    if (appel.fin || !ctx.audioWorklet || typeof AudioWorkletNode === 'undefined') return false;
+    const url = URL.createObjectURL(new Blob([TC_VOIX_WORKLET_229], { type: 'application/javascript' }));
+    let charge = false;
+    try { charge = await Promise.race([ctx.audioWorklet.addModule(url).then(function () { return true; }), tcVoixPause229(2000).then(function () { return false; })]); }
+    finally { URL.revokeObjectURL(url); }
+    if (!charge || appel.fin) return false;
+    const noeud = new AudioWorkletNode(ctx, 'tc-micro-229');
+    noeud.port.onmessage = function (ev) { recevoir(ev.data); };
+    source.connect(noeud);
+    noeud.connect(muet);
+    appel.micro228.noeud = noeud;
+    return await tcVoixPaquetsArrivent229(appel);
+  } catch (e) { return false; }
+}
+
+async function tcVoixPaquetsArrivent229(appel) {
+  const t0 = Date.now(), n0 = appel.micPaquets;
+  while (Date.now() - t0 < TC_VOIX_PAQUETS_MS_229 && !appel.fin) {
+    await tcVoixPause229(100);
+    if (appel.micPaquets > n0) return true;
+  }
+  return false;
+}
+
+/** Attend que Charly ait fini son bonjour (au plus 12 s après le début), puis fait fn. */
+function tcVoixApresBonjour229(appel, fn) {
+  const tic = function () {
+    if (appel.fin) return;
+    // Le lecteur de secours joue avec du retard (il attend 1,2 s de voix) : on attend qu'il n'ait plus rien à jouer.
+    const voixFinie = appel.sortie === 'lecteur'
+      ? !appel.lecteurJoue && !appel.lecteurFile.length && !appel.lecteurOctets
+      : Date.now() >= appel.voixJusqua + 300;
+    if ((appel.tourFini && voixFinie) || Date.now() - appel.debut > TC_VOIX_BONJOUR_MAX_MS_229) { fn(); return; }
+    appel.minuteurs.push(setTimeout(tic, 250));
+  };
+  tic();
+}
+
+/** Un fichier WAV (PCM 16 bits mono) en adresse locale, pour le lecteur de secours. */
+function tcVoixWav229(pcm, taux) {
+  const t = new ArrayBuffer(44 + pcm.length), v = new DataView(t);
+  const ecrire = function (o, s) { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  ecrire(0, 'RIFF'); v.setUint32(4, 36 + pcm.length, true); ecrire(8, 'WAVE'); ecrire(12, 'fmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, taux, true);
+  v.setUint32(28, taux * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); ecrire(36, 'data'); v.setUint32(40, pcm.length, true);
+  new Uint8Array(t, 44).set(pcm);
+  return URL.createObjectURL(new Blob([t], { type: 'audio/wav' }));
+}
+
+/** Le lecteur de secours, débloqué pendant le toucher (10 ms de silence). */
+function tcVoixDebloquerLecteur229() {
+  try {
+    const a = new Audio();
+    const url = tcVoixWav229(new Uint8Array(480), 24000);
+    a.onended = a.onerror = function () { try { URL.revokeObjectURL(url); } catch (e) {} };
+    a.src = url;
+    const r = a.play();
+    if (r && r.catch) r.catch(function () {});
+    return a;
+  } catch (e) { return null; }
+}
+
+function tcVoixLecteurAjouter229(appel, bin) {
+  appel.lecteurMorceaux.push(bin);
+  appel.lecteurOctets += bin.length;
+  if (appel.lecteurOctets >= 57600) tcVoixLecteurVider229(appel);   // 1,2 s de voix
+}
+
+function tcVoixLecteurVider229(appel) {
+  if (!appel.lecteurOctets) return;
+  const tout = appel.lecteurMorceaux.join('');
+  appel.lecteurMorceaux = [];
+  appel.lecteurOctets = 0;
+  const o = new Uint8Array(tout.length);
+  for (let i = 0; i < tout.length; i++) o[i] = tout.charCodeAt(i);
+  appel.lecteurFile.push(tcVoixWav229(o, 24000));
+  if (!appel.lecteurJoue) tcVoixLecteurSuite229(appel);
+}
+
+function tcVoixLecteurSuite229(appel) {
+  const a = appel.lecteur, url = appel.lecteurFile.shift();
+  if (!a || !url || appel.fin) { appel.lecteurJoue = false; if (url) { try { URL.revokeObjectURL(url); } catch (e) {} } return; }
+  appel.lecteurJoue = true;
+  let fait = false;
+  const suite = function () { if (fait) return; fait = true; try { URL.revokeObjectURL(url); } catch (e) {} tcVoixLecteurSuite229(appel); };
+  a.onended = a.onerror = suite;
+  a.src = url;
+  try { const r = a.play(); if (r && r.catch) r.catch(suite); } catch (e) { suite(); }
+}
+
 /** Le contexte de son endormi (le navigateur l'a mis en pause) est réveillé. */
 function tcVoixReveiller228(appel) {
   const ctx = appel && appel.ctxSortie;
@@ -18957,13 +19083,17 @@ function tcVoixReveiller228(appel) {
 
 /** Les gardes de l'appel : chacune raccroche et dit en une phrase ce qui ne va pas, si rien n'est venu à temps. */
 function tcVoixSurveiller228(appel) {
+  const n0 = appel.micPaquets;
+  const apres = function (raison) { tcVoixApresBonjour229(appel, function () { tcVoixRaccrocher221(raison); }); };
+  // Mission 229 : son ou micro en panne (vu avant le jeton) : Charly dit d'abord bonjour, puis on raccroche et on dit pourquoi.
+  if (appel.micCode) { apres(appel.micCode); return; }
   appel.minuteurs.push(setTimeout(function () {
     if (appel.fin) return;
     if (!appel.recus) { tcVoixRaccrocher221('muet'); return; }
-    if (appel.ctxSortie && appel.ctxSortie.state !== 'running') tcVoixRaccrocher221('son');
+    if (appel.sortie === 'contexte' && appel.ctxSortie && appel.ctxSortie.state !== 'running') tcVoixRaccrocher221('son');
   }, TC_VOIX_VOIX_MS_228));
-  appel.minuteurs.push(setTimeout(function () { if (!appel.fin && !appel.micPaquets) tcVoixRaccrocher221('micro_muet'); }, TC_VOIX_MICRO_MS_228));
-  appel.minuteurs.push(setTimeout(function () { if (!appel.fin && !appel.micSon) tcVoixRaccrocher221('micro_muet'); }, TC_VOIX_MICRO_SON_MS_228));
+  appel.minuteurs.push(setTimeout(function () { if (!appel.fin && appel.micPaquets === n0) apres('micro_muet'); }, TC_VOIX_MICRO_MS_228));
+  appel.minuteurs.push(setTimeout(function () { if (!appel.fin && !appel.micSon) apres('micro_silence'); }, TC_VOIX_MICRO_SON_MS_228));
 }
 
 /** Micro → PCM 16 bits, 16 kHz, mono, en base64 (le format demandé par Gemini Live). */
@@ -18991,13 +19121,15 @@ function tcVoixPcm16221(f32, taux) {
 
 /** La voix de Charly : PCM 16 bits, 24 kHz, joué à la suite. */
 function tcVoixJouer221(appel, b64) {
-  const ctx = appel.ctxSortie;
-  if (!ctx) return;
-  if (ctx.state !== 'running') tcVoixReveiller228(appel);
   let bin;
   try { bin = atob(b64); } catch (e) { return; }
   const n = bin.length >> 1;
   if (!n) return;
+  appel.voixJusqua = Math.max(Date.now(), appel.voixJusqua) + Math.round(n / 24);   // mission 229 : fin prévue de la voix (24 kHz)
+  if (appel.sortie === 'lecteur') { tcVoixLecteurAjouter229(appel, bin); return; }
+  const ctx = appel.ctxSortie;
+  if (!ctx) return;
+  if (ctx.state !== 'running') tcVoixReveiller228(appel);
   const tampon = ctx.createBuffer(1, n, 24000);
   const canal = tampon.getChannelData(0);
   for (let i = 0; i < n; i++) {
@@ -19020,6 +19152,14 @@ function tcVoixCouper221(appel) {
   appel.sources.forEach(function (s) { try { s.stop(); } catch (e) {} });
   appel.sources = [];
   appel.suite = 0;
+  // Mission 229 : le lecteur de secours se tait aussi.
+  appel.voixJusqua = 0;
+  appel.lecteurMorceaux = [];
+  appel.lecteurOctets = 0;
+  (appel.lecteurFile || []).forEach(function (u) { try { URL.revokeObjectURL(u); } catch (e) {} });
+  appel.lecteurFile = [];
+  appel.lecteurJoue = false;
+  try { if (appel.lecteur) { appel.lecteur.onended = appel.lecteur.onerror = null; appel.lecteur.pause(); } } catch (e) {}
 }
 
 /** L'outil unique : la phrase dite part à Charly comme une phrase tapée ; sa réponse revient pour être lue. */
@@ -19068,7 +19208,7 @@ function tcVoixRaccrocher221(raison) {
   appel.minuteurs.forEach(function (t) { clearTimeout(t); });
   try { if (appel.flux) appel.flux.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
   tcVoixCouper221(appel);
-  try { if (appel.micro228) { appel.micro228.traitement.onaudioprocess = null; appel.micro228.source.disconnect(); appel.micro228.traitement.disconnect(); } } catch (e) {}
+  try { if (appel.micro228) { if (appel.micro228.traitement) { appel.micro228.traitement.onaudioprocess = null; appel.micro228.traitement.disconnect(); } if (appel.micro228.noeud) { appel.micro228.noeud.port.onmessage = null; appel.micro228.noeud.disconnect(); } appel.micro228.source.disconnect(); } } catch (e) {}
   try { if (appel.ctxEntree && appel.ctxEntree !== appel.ctxSortie) appel.ctxEntree.close().catch(function () {}); } catch (e) {}
   try { if (appel.ctxSortie) appel.ctxSortie.close().catch(function () {}); } catch (e) {}
   try { if (appel.ws && appel.ws.readyState <= 1) appel.ws.close(); } catch (e) {}
@@ -19084,9 +19224,17 @@ function tcVoixRaccrocher221(raison) {
     fin_mois: 'Tes minutes d’appel du mois sont finies, j’ai raccroché. Tu peux continuer à m’écrire ici, en bas.',
     muet: 'Ma voix n’arrive pas jusqu’à toi, j’ai raccroché. Réessaie dans une minute avec 📞 en haut, ou écris-moi ici, en bas.',
     son: 'Ton téléphone ne joue pas ma voix, j’ai raccroché. Monte le son, puis touche 📞 en haut. Tu peux aussi m’écrire ici, en bas.',
-    micro_muet: 'Ton micro ne m’envoie aucun son, j’ai raccroché. Vérifie que TimeCool a le droit d’utiliser le micro, puis touche 📞 en haut. Tu peux aussi m’écrire ici, en bas.',
+    micro_muet: 'Ton micro ne m’envoie aucun son, j’ai raccroché. Touche 📞 en haut pour réessayer, ou écris-moi ici, en bas.',
+    micro_ouvert: 'Ton micro ne s’ouvre pas, j’ai raccroché. Ferme les autres applis qui utilisent le micro, puis touche 📞 en haut. Tu peux aussi m’écrire ici, en bas.',
+    son_bloque: 'Ton téléphone bloque le son de l’appel, j’ai raccroché. Touche 📞 en haut pour réessayer, ou écris-moi ici, en bas.',
+    micro_silence: 'Ton micro ne m’envoie que du silence, j’ai raccroché. Ferme les autres applis qui utilisent le micro, puis touche 📞 en haut. Tu peux aussi m’écrire ici, en bas.',
+    service_lent: 'L’appel ne marche pas pour le moment. Réessaie dans une minute, ou écris-moi ici, en bas.',
+    service_coupe: 'L’appel ne marche pas pour le moment. Réessaie dans une minute, ou écris-moi ici, en bas.',
     toi: ''
   };
+  // Mission 229 : un petit code dit quelle étape a cassé ; une panne de notre côté est signalée au serveur, qui ne compte rien.
+  const code = TC_VOIX_CODES_229[raison] || '';
+  if (code) { phrases[raison] = (phrases[raison] || phrases.service) + ' (code ' + code + ')'; if (code !== 'M1') appel.echec = code; }
   const secondes = appel.debut ? Math.max(0, Math.round((Date.now() - appel.debut) / 1000)) : 0;
   if (!appel.jeton) {
     if (raison === 'pas_activee') _tcVoixEtat221.etat = null;
@@ -19100,7 +19248,7 @@ function tcVoixRaccrocher221(raison) {
 
 async function tcVoixFinServeur221(appel, secondes, phrase) {
   let etat = null;
-  try { etat = await tcAppel('POST', '/voix/fin', { secondes: secondes }); } catch (e) { etat = null; }
+  try { etat = await tcAppel('POST', '/voix/fin', appel.echec ? { secondes: secondes, echec: appel.echec } : { secondes: secondes }); } catch (e) { etat = null; }
   if (etat) { _tcVoixEtat221.etat = etat; _tcVoixEtat221.lu = Date.now(); }
   tcVoixDessinerBouton221();
   if (phrase === null) return;
