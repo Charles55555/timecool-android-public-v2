@@ -22,7 +22,7 @@ verifie('mission 235 : toute la voix de Google est jouée (c est la voix de Char
 verifie('mission 235 : ce que la voix dit (transcription de sortie) est gardé pour la bulle', /if \(sc\.outputTranscription && typeof sc\.outputTranscription\.text === 'string'\) appel\.ditGemini \+= sc\.outputTranscription\.text;/.test(bloc));
 verifie('la phrase envoyée à Charly est celle entendue (transcription), celle de Gemini seulement à défaut', /const phrase = appel\.entendu\.trim\(\) \|\| \(attente && attente\.entendu\) \|\| \(recent \? '' : dite\);/.test(bloc));
 verifie('ce que Charly renvoie vient des bulles telles qu elles s affichent', /\.map\(tcVoixTexteBulle230\)/.test(bloc) && /renderChatMessage\(tcVue134\(m\)\)/.test(bloc));
-verifie('mission 235 : la consigne de la voix : l essentiel, rien d inventé, la question d accord à voix haute', /const TC_VOIX_RESUME_235 = '[^'\n]*l’essentiel[^'\n]*n’ajoute rien qui n’y est pas : aucune date, heure, nom ni « c’est fait » de toi[^'\n]*pose cette question à voix haute\.';/.test(bloc));
+verifie('mission 235 : la consigne de la voix : l essentiel, rien d inventé, la question d accord à voix haute', /const TC_VOIX_RESUME_235 = '[^'\n]*l’essentiel[^'\n]*n’ajoute rien qui n’y est pas : aucune date, heure, nom ni « c’est fait » de toi[^'\n]*pose cette question à voix haute\.';/.test(bloc) && /Une proposition n’est pas encore faite : dis ce que Charly propose et demande si c’est bon ; dis « c’est noté » seulement si sa réponse le dit\./.test(bloc));
 verifie('mission 235 : code V6, la voix coupée', /voix_coupee: 'V6' \};/.test(bloc) && /const TC_VOIX_COUPEE_MS_235 = 10000;/.test(bloc));
 verifie('le chemin du son est envoyé au serveur', /corps\.sortie = appel\.sortie;/.test(bloc));
 verifie('pas de lookbehind', bloc.indexOf('(?<') < 0 && page.indexOf('function tcEntreeDernierRdv235') > -1 && (page.match(/function tcEntreeDernierRdv235[\s\S]*?\n\}\n/) || ['(?<'])[0].indexOf('(?<') < 0);
@@ -143,8 +143,15 @@ const js = `<script>window.addEventListener('load', function () { setTimeout(asy
     ws().recevoir({ serverContent: { outputTranscription: { text: 'Je regarde.' } } });
     ws().recevoir({ toolCall: { functionCalls: [{ id: 'f1', name: 'demander_a_charly', args: { phrase: 'ajouter tache loyer' } }] } });
     ws().recevoir({ serverContent: { turnComplete: true } });
-    await attendre(7000);
+    for (var k4 = 0; k4 < 60 && !reponseOutil('f1'); k4++) await attendre(250);
+    // 4 bis. Google redemande l'outil pour la même phrase, juste après la réponse (vu avec le vrai Google) : la même réponse, rien de refait, et la voix parle.
+    await attendre(1500);
     R.bulles4 = bulles().slice(n4); R.outil4 = reponseOutil('f1'); R.lu4 = lu(n4); R.joue4 = gem() > g4;
+    var n4b = charlyIA.history.length, g4b = gem();
+    window.__resume = 'C’est noté pour vendredi.';
+    ws().recevoir({ toolCall: { functionCalls: [{ id: 'f1b', name: 'demander_a_charly', args: { phrase: 'ajouter tache loyer' } }] } });
+    await attendre(3000);
+    R.outil4b = reponseOutil('f1b'); R.bulles4b = bulles().slice(n4b); R.joue4b = gem() > g4b;
     // 5. La fin du tour arrive avant l'appel d'outil : une seule bulle bleue, la phrase entendue.
     var n5 = charlyIA.history.length;
     window.__resume = 'Demain, tu as deux rendez-vous.';
@@ -244,7 +251,8 @@ else {
   verifie('… la réponse vient du vrai Charly (sa bulle sur le loyer)', S.bulles4.some((b) => /^C: /.test(b) && /loyer/i.test(b)), j(S.bulles4));
   verifie('mission 235 : … la voix reçoit la réponse de Charly et la consigne d en dire l essentiel', S.outil4 && S.outil4.scheduling === 'INTERRUPT' && S.outil4.response.reponse.replace(/\s+/g, ' ').trim() === S.lu4 && RESUME.test(S.outil4.response.consigne), j([S.outil4, S.lu4]));
   verifie('mission 235 : … sa voix le dit, et ce qu elle a dit s écrit en dernier, sous la réponse de Charly', S.joue4 === true && S.bulles4[S.bulles4.length - 1] === 'C: Je regarde. C’est noté pour vendredi.', j(S.bulles4));
-  verifie('mission 235 : fin du tour avant l appel d outil : une seule bulle bleue, la phrase entendue', S.bulles5.filter((b) => /^U: /.test(b)).length === 1 && S.bulles5[0] === 'U: Qu’est-ce que j’ai demain ?' && S.outil5 && S.outil5.response.reponse.length > 0, j(S.bulles5));
+  verifie('mission 235 : Google redemande l outil : la même réponse de Charly, sans repasser par lui, et la voix la dit', S.outil4b && S.outil4 && S.outil4b.response.reponse === S.outil4.response.reponse && S.outil4b.scheduling === 'INTERRUPT' && !S.bulles4b.some((b) => /^U: |loyer/i.test(b)) && S.joue4b === true, j([S.outil4b, S.bulles4b]));
+  verifie('mission 235 l appel d outil : une seule bulle bleue, la phrase entendue', S.bulles5.filter((b) => /^U: /.test(b)).length === 1 && S.bulles5[0] === 'U: Qu’est-ce que j’ai demain ?' && S.outil5 && S.outil5.response.reponse.length > 0, j(S.bulles5));
   verifie('mission 235 : … et la bulle de la voix vient en dernier', S.bulles5[S.bulles5.length - 1] === 'C: Demain, tu as deux rendez-vous.', j(S.bulles5));
   verifie('mission 235 : un mot de passe dit à voix haute n est jamais écrit en clair (ni le sien, ni ce que la voix dit)', S.secretEnClair === false && S.bulles6.length >= 2, j(S.bulles6));
   verifie('mission 235 : un rendez-vous dit : rien n est créé avant le oui', S.pasAvantOui === true);

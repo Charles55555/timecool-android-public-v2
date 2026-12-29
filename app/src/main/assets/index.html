@@ -19261,11 +19261,15 @@ function tcVoixOutil221(appel, fc) {
     let reponse = '';
     if (fc.name === 'demander_a_charly' && phrase) reponse = await tcVoixDemander221(phrase);
     if (appel.fin) return;
-    const texte = tcVoixPourLaVoix230(reponse);
-    const consigne = texte ? TC_VOIX_RESUME_235 : phrase ? TC_VOIX_SANS_REPONSE_235 : recent ? TC_VOIX_DEJA_235 : TC_VOIX_REPETER_235;
-    tcVoixEnvoyer221(appel, { toolResponse: { functionResponses: [{ id: fc.id, name: fc.name, response: { reponse: texte, consigne: consigne }, scheduling: recent && !phrase ? 'SILENT' : 'INTERRUPT' }] } });
+    // Une deuxième demande pour la même phrase (vu avec le vrai Google) : la même réponse, sans repasser par Charly (rien n'est fait deux fois).
+    const deja = !phrase && recent && appel.derniere235 ? appel.derniere235 : '';
+    const texte = deja || tcVoixPourLaVoix230(reponse);
+    if (phrase) appel.derniere235 = texte;
+    const consigne = texte ? TC_VOIX_RESUME_235 : phrase ? TC_VOIX_SANS_REPONSE_235 : TC_VOIX_REPETER_235;
+    tcVoixEnvoyer221(appel, { toolResponse: { functionResponses: [{ id: fc.id, name: fc.name, response: { reponse: texte, consigne: consigne }, scheduling: 'INTERRUPT' }] } });
     appel.outilEnCours = Math.max(0, appel.outilEnCours - 1);
-    if (phrase || !recent) tcVoixGardeVoix235(appel);
+    if (phrase) appel.dernierTour = Date.now();   // une demande en double compte à partir de la réponse
+    tcVoixGardeVoix235(appel);
   }).catch(function () { appel.outilEnCours = Math.max(0, appel.outilEnCours - 1); });
 }
 
@@ -19280,10 +19284,9 @@ function tcVoixOutil221(appel, fc) {
    - Une seule voix : plus de synthèse du téléphone. Si la voix de Google ne revient pas après une réponse de Charly, on
      raccroche et la bulle le dit (code V6) : la réponse reste écrite au-dessus.
    ══════════════════════════════════════════════════════════════ */
-const TC_VOIX_RESUME_235 = 'Voici la réponse de Charly, déjà affichée à l’écran. Dis-en seulement l’essentiel, avec tes mots, en une ou deux phrases courtes, en tutoyant. Ne lis pas tout et n’ajoute rien qui n’y est pas : aucune date, heure, nom ni « c’est fait » de toi. S’il y a une liste, dis combien il y en a et le premier, puis « je te les affiche ». Si Charly pose une question ou demande un accord, pose cette question à voix haute.';
+const TC_VOIX_RESUME_235 = 'Voici la réponse de Charly, déjà affichée à l’écran. Dis-en seulement l’essentiel, avec tes mots, en une ou deux phrases courtes, en tutoyant. Ne lis pas tout et n’ajoute rien qui n’y est pas : aucune date, heure, nom ni « c’est fait » de toi. Une proposition n’est pas encore faite : dis ce que Charly propose et demande si c’est bon ; dis « c’est noté » seulement si sa réponse le dit. S’il y a une liste, dis combien il y en a et le premier, puis « je te les affiche ». Si Charly pose une question ou demande un accord, pose cette question à voix haute.';
 const TC_VOIX_SANS_REPONSE_235 = 'Charly n’a rien répondu. Dis seulement, en une phrase, que tu n’as pas de réponse pour le moment et propose de reformuler.';
 const TC_VOIX_REPETER_235 = 'Aucune phrase n’est arrivée jusqu’à Charly. Demande seulement, en une phrase, de répéter.';
-const TC_VOIX_DEJA_235 = 'Cette phrase est déjà partie à Charly. Ne dis rien.';
 const TC_VOIX_COUPEE_MS_235 = 10000;
 const TC_VOIX_ATTENTE_MS_235 = 400;
 
