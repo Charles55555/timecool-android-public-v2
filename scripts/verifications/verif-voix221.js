@@ -27,7 +27,7 @@ verifie('rien n est enregistré par l appel (ni localStorage, ni envoi au serveu
 verifie('la clé de Google n apparaît jamais dans la page', !/AIza[0-9A-Za-z_\-]{20,}/.test(page));
 verifie('pas de lookbehind', bloc.indexOf('(?<') < 0);
 verifie('mission 229 : le micro est branché et vérifié avant le jeton (rien n est compté si ça casse)', /await tcVoixBrancherMicro229\(appel\)[\s\S]{0,300}tcAppel\('POST', '\/voix\/jeton'/.test(bloc));
-verifie('missions 229 et 230 : dix codes de panne', /const TC_VOIX_CODES_229 = \{ micro: 'M1', micro_ouvert: 'M2', son_bloque: 'M3', micro_muet: 'M4', micro_silence: 'M5', service_lent: 'V1', muet: 'V2', son: 'V3', service_coupe: 'V4', quota: 'V5' \};/.test(bloc));
+verifie('missions 229, 230 et 235 : onze codes de panne', /const TC_VOIX_CODES_229 = \{ micro: 'M1', micro_ouvert: 'M2', son_bloque: 'M3', micro_muet: 'M4', micro_silence: 'M5', service_lent: 'V1', muet: 'V2', son: 'V3', service_coupe: 'V4', quota: 'V5', voix_coupee: 'V6' \};/.test(bloc));
 verifie('missions 228 et 229 : un seul contexte de son, au débit natif, ouvert après le micro', (bloc.match(/new AC\(/g) || []).length === 1 && bloc.indexOf('sampleRate: 16000') < 0 && /async function tcVoixToucher221[\s\S]{0,2600}getUserMedia[\s\S]{0,900}await tcVoixContexteVivant229\(appel, AC\)/.test(bloc) && /async function tcVoixContexteVivant229[\s\S]{0,200}ctx = new AC\(\);/.test(bloc));
 verifie('mission 228 : les gardes sont posées dès que l appel démarre', /tcVoixSurveiller228\(appel\);/.test(bloc) && /TC_VOIX_PRET_MS_228\)\);\n  ws\.onopen/.test(bloc));
 

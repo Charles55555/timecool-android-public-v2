@@ -26,6 +26,7 @@ verifie('le modèle Gemini Live est figé', /const VOIX_MODELE = 'models\/gemini
 verifie('5 minutes par appel', /const VOIX_SECONDES_APPEL = 300;/.test(api));
 verifie('30 minutes par mois', /const VOIX_SECONDES_MOIS = 1800;/.test(api));
 verifie('un seul outil : demander_a_charly', (api.match(/'name'\s*=>\s*'demander_a_charly'/g) || []).length === 1);
+verifie('mission 235 : la voix parle avec ses mots, passe par Charly pour l agenda, n invente rien, en dit l essentiel', /VOIX_CONSIGNES[\s\S]{0,600}avec tes propres mots[\s\S]{0,600}tu appelles l'outil demander_a_charly avec la phrase de l'utilisateur, mot pour mot[\s\S]{0,200}Tu n'inventes jamais un rendez-vous, une date, une heure, un nom, ni « c'est fait »[\s\S]{0,300}tu en dis l'essentiel/.test(api) && /'outputAudioTranscription' => new stdClass\(\),   \/\/ mission 235/.test(api));
 verifie('les consignes disent « mot pour mot » et « jamais une date »', /VOIX_CONSIGNES[\s\S]{0,900}mot pour mot[\s\S]{0,300}calcules jamais une date/.test(api));
 verifie('la clé vient de Configuration IA ou de config.php', /cleAdministrateur\('gemini_live'\)/.test(api) && /Conf::get\('gemini_live_cle'/.test(api));
 verifie('la clé d essai ne vaut qu avec le faux service', /function voixCle\(\)[\s\S]{0,700}getenv\('TC_RELAIS_FAUX'\)[\s\S]{0,200}TC_VOIX_CLE_ESSAI/.test(api));

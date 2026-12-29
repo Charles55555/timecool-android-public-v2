@@ -379,3 +379,7 @@ Oui, si tu peux rajouter en fait une adresse au 47 avenue de la Grande Armée à
 Tu peux me dire combien de temps il va me falloir pour aller à mon rendez-vous de sport demain matin ? | note sport demain à 8h ⏎ oui | texte:« Sport » && sans:g.olocalisation && sans:temps de trajet jusqu
 Tu peux me dire combien de temps il va me falloir pour aller à mon rendez-vous de sport demain matin ? | note sport demain à 8h ⏎ oui ⏎ l'adresse du sport est au 47 avenue de la Grande Armée à Paris | texte:« Sport » && sans:g.olocalisation && sans:temps de trajet jusqu
 Dis-moi temps de trajet jusqu'au 47 avenue de la Grande Armée à Paris et je le calcule. |  | texte:^🚗 .*47 avenue de la grande arm && sans:g.olocalisation && sans:undefined
+# Mission 235 (Charles, 29/12) : le rendez-vous qu'il vient de créer, montré avec le moyen de l'ouvrir ; aucun : il le dit.
+Tu peux me faire voir en fait où se trouve le rendez-vous que tu viens de créer ? | note sport demain à 8h ⏎ oui | texte:^Voici le dernier rendez-vous que j’ai noté : « Sport », .* à 8h\. Pour l’ouvrir dans ton agenda, touche « Voir dans mon agenda »\.$ && sans:libre
+Tu peux me faire voir en fait où se trouve le rendez-vous que tu viens de créer ? |  | texte:^Je n’ai noté aucun rendez-vous dans cette conversation\. Pour voir tes prochains rendez-vous, dis-moi « fais-moi voir mon agenda »\.$
+Annule le rendez-vous que tu viens de créer | note sport demain à 8h ⏎ oui | sans:dernier rendez-vous que j

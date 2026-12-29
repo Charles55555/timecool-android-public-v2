@@ -885,20 +885,27 @@ const VOIX_DEMARRAGE_SECONDES = 60;
 // Mission 229 : un appel qui casse de notre côté (code M2 à M5, V1 à V4, dit par l'appli) dans les 25 premières secondes ne coûte rien.
 const VOIX_ECHEC_SECONDES = 25;
 
-// Mission 230 : Gemini n'est que les oreilles (et la voix de secours) : il ne répond jamais lui-même, il lit mot pour mot.
+// Mission 235 (Charles, 29/12) : le combiné comme chez Muse. La voix parle elle-même, avec ses mots ; pour l'agenda et toute
+// action, elle passe par le vrai Charly (outil demander_a_charly) et ne dit que ce qu'il a renvoyé.
 const VOIX_CONSIGNES = "Tu es Charly, l'assistant de l'agenda TimeCool. Tu es au téléphone avec l'utilisateur et tu le tutoies.\n"
     . "Au début de l'appel, tu parles en premier, tout de suite, et tu dis seulement : « Bonjour, c'est Charly. Je t'écoute. »\n"
-    . "Tu es seulement sa voix et ses oreilles : tu ne réponds jamais toi-même. Pour chaque phrase de l'utilisateur, quelle qu'elle soit, "
-    . "tu appelles l'outil demander_a_charly avec sa phrase mot pour mot. Tu ne calcules jamais une date, tu ne décides rien toi-même, "
-    . "tu n'inventes aucune information sur son agenda.\n"
-    . "Quand l'outil renvoie un texte, ou quand on te demande de lire un texte, tu le lis mot pour mot, sans rien ajouter, retirer ni reformuler. "
-    . "Si le texte est vide, tu ne dis rien.\n"
-    . "Tu ne dis jamais « Je regarde », ni aucune phrase de toi-même.";
+    . "Tu parles avec tes propres mots, en phrases courtes et naturelles, chaleureuses, comme au téléphone. Jamais de liste, de symbole ni de longue lecture.\n"
+    . "Pour tout ce qui touche à son agenda, ses rendez-vous, ses créneaux libres, ses contacts, ses trajets, ses messages ou ses réglages, "
+    . "pour toute action (créer, déplacer, annuler, montrer, envoyer), et pour toute réponse à une question de Charly (oui, non, un choix, un jour, une heure), "
+    . "tu appelles l'outil demander_a_charly avec la phrase de l'utilisateur, mot pour mot. C'est Charly qui sait et qui agit.\n"
+    . "Tu ne calcules jamais une date toi-même. Tu n'inventes jamais un rendez-vous, une date, une heure, un nom, ni « c'est fait » : "
+    . "tu dis seulement ce que l'outil a renvoyé. Tant que l'outil n'a pas répondu, tu ne dis rien d'autre que « je regarde ».\n"
+    . "Quand l'outil répond, sa réponse est déjà affichée à l'écran : tu en dis l'essentiel en une ou deux phrases courtes, sans tout lire, "
+    . "et tu suis la consigne qui l'accompagne. Si Charly demande un accord, tu poses la question à voix haute ; un oui ou un non passe par l'outil. "
+    . "Si la réponse de l'utilisateur n'est pas claire, tu ne fais rien et tu lui demandes de préciser.\n"
+    . "Si l'utilisateur dit un mot de passe, un code ou un numéro de carte, tu appelles l'outil et tu ne le répètes jamais.\n"
+    . "Pour une simple politesse (bonjour, merci, au revoir, tu m'entends ?), tu réponds toi-même, en une phrase.\n"
+    . "Quand on te demande de dire un texte précis, tu le dis mot pour mot, sans rien ajouter.";
 
 const VOIX_OUTIL = [
     'name'        => 'demander_a_charly',
     'description' => "Transmet à Charly, mot pour mot et en français, ce que l'utilisateur vient de dire. "
-        . "Charly agit dans l'agenda avec ses règles habituelles et renvoie sa réponse, à lire telle quelle.",
+        . "Charly agit dans l'agenda avec ses règles habituelles, affiche sa réponse à l'écran et la renvoie avec une consigne : tu en dis l'essentiel.",
     'parameters'  => [
         'type'       => 'OBJECT',
         'properties' => [
@@ -1025,7 +1032,7 @@ function voixJeton(array $compte): never
             'systemInstruction'      => ['parts' => [['text' => VOIX_CONSIGNES]]],
             'tools'                  => [['functionDeclarations' => [VOIX_OUTIL]]],
             'inputAudioTranscription' => new stdClass(),
-            'outputAudioTranscription' => new stdClass(),   // mission 230 : ce que la voix de secours a dit, pour vérifier
+            'outputAudioTranscription' => new stdClass(),   // mission 235 : ce que la voix a dit s'écrit dans une bulle de Charly
         ],
     ];
     [$code, $corps] = relaisAppeler(
