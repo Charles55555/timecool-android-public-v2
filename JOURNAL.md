@@ -5521,3 +5521,12 @@ d'avant ; l'API est le filet. Suite verif-sync-deux-appareils199 (18) ; verif-sy
 - Point 7 (le combiné sur une bulle) : depuis la mission 227, le combiné a sa propre ligne, hors de la zone qui défile ; il ne peut pas recouvrir une bulle. La capture longue (faite en faisant défiler) le montre deux fois : c'est l'assemblage de la capture. À regarder sur le téléphone, sans capture longue.
 - Phrases de Charles ajoutées à phrases-charles.txt (261 phrases rejouées, 1429 essais). Test : verif-ecrans234 (12).
 - Restent pour la partie B : points 2 (titre dicté avec hésitations), 3 (déjà pris et proposé quand même), 4 (« fais-moi voir mon agenda »), 10 (adresse d'un rendez-vous existant), 12 (temps de trajet).
+
+## 29/12/2026 — Mission 234, partie B : titre dicté, même rendez-vous, « mon agenda », adresse, trajet (points 2, 3, 4, 10, 12)
+
+- Point 2 : les mots d'hésitation dictés (« on peut », « on fait », « en fait », « du coup », « euh »…) ne font plus le titre, ni celui tiré de la phrase, ni celui proposé par le modèle (« On peut on fait maman » → « Maman »).
+- Point 3 : déjà dans l'agenda à la même heure et du même nom : « C'est déjà dans ton agenda : « Maman », … de 15h à 16h. Je n'ajoute rien. » ; pas de carte, pas de doublon. Un autre rendez-vous au même moment garde la phrase de conflit validée (campagne 8).
+- Point 4 : « fais-moi voir mon agenda » sans jour : aujourd'hui et les 6 jours suivants, dits en clair.
+- Point 10 : une adresse dite pour le rendez-vous dont on parle lui est ajoutée (« C'est noté : l'adresse de « Sport »… ») ; « enlève l'adresse » revient en arrière.
+- Point 12 : « combien de temps pour aller à mon rendez-vous de sport ? » : depuis le rendez-vous d'avant le même jour, l'adresse de départ des réglages ou la position ; sans adresse du rendez-vous, Charly la demande puis calcule ; sans départ connu, « D'où pars-tu ? » (plus de blocage sur la géolocalisation). « Temps de trajet jusqu'au 47 avenue… » part au calcul. « Vers undefined » corrigé dans le message du trajet.
+- Phrases de Charles ajoutées (267 phrases, 1467 essais). verif-ecrans234 : 22 vérifications (avec un modèle d'essai pour les points 2 et 3).

@@ -1,4 +1,4 @@
-// Mission 234 (Charles, 29/12), partie A : hors démonstration, Charly ouvre ce qu'on lui demande (agenda, fiche, Paramètres),
+// Mission 234 (Charles, 29/12), parties A et B : hors démonstration, Charly ouvre ce qu'on lui demande (agenda, fiche, Paramètres),
 // valide la proposition affichée quand on le lui demande, et une question ne laisse pas tomber la proposition qui attend.
 // Usage : node verif-ecrans234.js <index.html>   (TC_CHROME)
 const fs = require('fs'), path = require('path'), os = require('os');
@@ -71,6 +71,44 @@ const js = `<script>window.addEventListener('load', function () { setTimeout(asy
     // Une vraie nouvelle demande, elle, laisse tomber la proposition (comme avant).
     await dire('note réunion vendredi à 9h', 1500);
     R.nouvelle = charlyIA.history.some(function (m) { return /J’ai laissé tomber la proposition précédente/.test(String(m.content || '')); });
+    // --- Partie B ---
+    navigate('assistant'); await attendre(300);
+    var dem = new Date(); dem.setDate(dem.getDate() + 1); var demISO = tcISO(dem);
+    // 2. Le titre dicté, proposé par le modèle avec ses hésitations : il devient « Maman ».
+    window.callOpenAI = async function () { return 'Je te propose ceci.\\n[AGENDA]\\n' + demISO + ' | 15:00-16:00 | On peut on fait maman | rdv\\n[/AGENDA]'; };
+    var PH = 'Tu peux me noter un rendez-vous on peut pour demain à 15h on fait chez ma maman au 47 avenue Paul Valéry 95200 à Sarcelles';
+    events = events.filter(function (e) { return e.date !== demISO; });
+    await dire(PH, 1500);
+    var p2 = tcPropositionEnAttente();
+    R.titre = p2 ? (extractAgendaProposals(p2.content)[0] || {}).title : null;
+    await dire('oui', 1200);
+    // 3. La même phrase encore : le rendez-vous est déjà là, à la même heure : pas de doublon.
+    var nEv = events.length;
+    await dire(PH, 1500);
+    R.meme = [derniere(), events.length - nEv, /\[AGENDA\]/.test(derniere())];
+    // 4. « Tu peux me faire voir mon agenda ? » : aujourd'hui et les 6 jours suivants (le rendez-vous de demain y est).
+    await dire('Tu peux me faire voir mon agenda ?', 1200);
+    R.agendaListe = derniere();
+    // 10. Une adresse pour le rendez-vous dont on parle ; « enlève l'adresse » revient en arrière.
+    window.callOpenAI = async function () { return 'Je te propose ceci.\\n[AGENDA]\\n' + demISO + ' | 08:00-08:30 | Sport | rdv\\n[/AGENDA]'; };
+    await dire('note sport demain à 8h', 1500); await dire('oui', 1200);
+    var sport = events.filter(function (e) { return e.date === demISO && /sport/i.test(e.title); })[0];
+    await dire('Oui, si tu peux rajouter en fait une adresse au 47 avenue de la Grande Armée à Paris.', 800);
+    R.adresse = [derniere(), sport ? sport.lieu : null];
+    await dire('enlève l’adresse', 600);
+    R.adresseDefaite = [derniere(), sport ? (sport.lieu || '') : null];
+    // 12. Le temps de trajet : l'adresse du rendez-vous est demandée, puis le départ ; enfin le calcul et l'heure de départ.
+    window.tcEstimerTrajet = async function (dest, opts) { window.__trajet = { dest: dest, opts: opts || {} }; return (opts && opts.origine) ? { minutes: 25, distanceKm: 12, adresseArrivee: '47 avenue de la Grande Armée, 75116 Paris' } : null; };
+    await dire('Tu peux me dire combien de temps il va me falloir pour aller à mon rendez-vous de sport demain matin ?', 800);
+    R.trajet1 = derniere();
+    await dire('C’est au 47 avenue de la Grande Armée à Paris.', 1200);
+    R.trajet2 = charlyIA.history.filter(function (m) { return m.role === 'assistant'; }).slice(-2).map(function (m) { return String(m.content || ''); });
+    await dire('10 rue de Rivoli à Paris', 1200);
+    R.trajet3 = [derniere(), window.__trajet];
+    await dire('Dis-moi temps de trajet jusqu' + String.fromCharCode(39) + 'au 47 avenue de la Grande Armée à Paris et je le calcule.', 1200);
+    R.trajet4 = derniere();
+    await dire('10 rue de Rivoli à Paris', 1200);
+    R.trajet5 = derniere();
   } catch (e) { R.erreur = String(e && e.stack || e); }
   var pre = document.createElement('pre'); pre.id = 'res'; pre.textContent = JSON.stringify(R); document.body.appendChild(pre);
 }, 1200); });</script>`;
@@ -94,6 +132,16 @@ else {
   verifie('point 1 : « Tu peux le valider dans mon agenda ? » valide la proposition affichée (rien de laissé tomber)', S.carte === true && /^✅ C'est noté : rendez-vous ajouté à ton agenda\./.test(S.valide[0]) && S.valide[1] === 1 && S.valide[2] === false, j([S.carte, S.valide]));
   verifie('point 11 : une question sur l agenda ne laisse pas tomber la proposition qui attend', S.question[0] === true && S.question[1] === false, j(S.question));
   verifie('une vraie nouvelle demande laisse toujours tomber la proposition (comme avant)', S.nouvelle === true);
+  verifie('point 2 : le titre proposé par le modèle perd ses hésitations : « Maman »', S.titre === 'Maman', S.titre);
+  verifie('point 3 : le même rendez-vous à la même heure : « C’est déjà dans ton agenda », rien d’ajouté, pas de carte', /^C’est déjà dans ton agenda : « Maman », .* de 15h à 16h\. Je n’ajoute rien\. Si c’est un autre rendez-vous, dis-moi à quelle heure le noter\.$/.test(S.meme[0]) && S.meme[1] === 0 && S.meme[2] === false, j(S.meme));
+  verifie('point 4 : « mon agenda » sans jour : aujourd’hui et les 6 jours suivants, avec le rendez-vous de demain', /^(Voici ce que tu as aujourd’hui et les 6 jours suivants \(\d+\) :[\s\S]*Maman)/.test(S.agendaListe), S.agendaListe);
+  verifie('point 10 : l’adresse est ajoutée au rendez-vous dont on parle', /^C’est noté : l’adresse de « Sport », .*, est le 47 avenue de la Grande Armée, Paris\. Pour revenir en arrière, dis-moi « enlève l’adresse »\.$/.test(S.adresse[0]) && S.adresse[1] === '47 avenue de la Grande Armée, Paris', j(S.adresse));
+  verifie('point 10 : « enlève l’adresse » revient en arrière', /^C’est remis comme avant : « Sport » n’a plus d’adresse\.$/.test(S.adresseDefaite[0]) && S.adresseDefaite[1] === '', j(S.adresseDefaite));
+  verifie('point 12 : sans adresse, Charly la demande (pas de phrase à répéter, pas de géolocalisation)', /^Ton rendez-vous « Sport », .* n’a pas encore d’adresse\. Où a-t-il lieu \?/.test(S.trajet1), S.trajet1);
+  verifie('point 12 : l’adresse dite, elle est notée, puis « D’où pars-tu ? » (ni position ni adresse de départ)', /^C’est noté : l’adresse de « Sport »/.test(S.trajet2[0] || '') && /^D’où pars-tu pour aller à « Sport » \? Dis-moi l’adresse de départ/.test(S.trajet2[1] || ''), j(S.trajet2));
+  verifie('point 12 : « temps de trajet jusqu’au 47 avenue… » sans position ni adresse de départ : « D’où pars-tu ? » (plus de blocage sur la géolocalisation)', /^D’où pars-tu \? Dis-moi l’adresse de départ, par exemple « 10 rue de Rivoli à Paris »\. Pour ne plus avoir à le dire : Paramètres, puis « Mon adresse de départ »\.$/.test(S.trajet4), S.trajet4);
+  verifie('point 12 : … le départ dit, le calcul', /^🚗 Depuis 10 rue de Rivoli à Paris, vers 47 avenue de la Grande Armée, 75116 Paris \(12 km\) : compte 25 minutes avec le trafic actuel\.$/.test(S.trajet5), S.trajet5);
+  verifie('point 12 : le départ dit, le temps de trajet et l’heure de départ', /^🚗 Pour aller à « Sport » \(47 avenue de la Grande Armée, 75116 Paris\), .*, depuis 10 rue de Rivoli à Paris : compte 25 minutes avec le trafic actuel\. Pars vers 7h35 au plus tard\.$/.test(S.trajet3[0]) && S.trajet3[1] && S.trajet3[1].opts.origine === '10 rue de Rivoli à Paris', j(S.trajet3));
 }
 console.log(ko ? ko + ' anomalie(s) : ' + ok + ' vérifications' : 'OK : ' + ok + ' vérifications');
 process.exit(ko ? 1 : 0);

@@ -368,3 +368,14 @@ Tu peux ouvrir la fiche ? | retrouve Alice | texte:^J’ouvre la fiche de Alice 
 Tu peux régler les paramètres ? |  | texte:^Pendant la démonstration, les Paramètres restent fermés\. Pour les ouvrir, touche « Stopper la démo » en haut, puis ⚙️ Paramètres dans le menu\.$ && sans:bient && sans:pas encore
 # (11. Une question sur l'agenda ne laisse pas tomber la proposition qui attend.)
 Tu m'as dit demain, j'ai quoi d'autre ? | note dentiste demain à 15h | sans:laiss. tomber && sans:Je passe . ta nouvelle demande
+# (2 et 3. Cette phrase passe par le modèle : son titre « On peut on fait maman » devient « Maman », et le même rendez-vous déjà noté
+#  n'est pas proposé en double. Rejoués avec un modèle d'essai dans verif-ecrans234.)
+Tu peux me noter un rendez-vous on peut pour demain à 15h on fait chez ma maman au 47 avenue Paul Valéry 95200 à Sarcelles |  | modele
+# (4. « Mon agenda » sans jour : aujourd'hui et les 6 jours suivants, dits en clair.)
+Tu peux me faire voir mon agenda ? |  | texte:aujourd’hui et les 6 jours suivants
+# (10. Une adresse pour le rendez-vous dont on parle : elle est ajoutée, et Charly dit comment revenir en arrière.)
+Oui, si tu peux rajouter en fait une adresse au 47 avenue de la Grande Armée à Paris. | note sport demain à 8h ⏎ oui | texte:^C’est noté : l’adresse de « Sport », .*, est le 47 avenue de la grande arm.e.{1,3}paris\. Pour revenir en arrière, dis-moi « enlève l’adresse »\.$
+# (12. Le temps de trajet vers un rendez-vous : son adresse demandée s'il n'en a pas ; sinon, d'où l'on part.)
+Tu peux me dire combien de temps il va me falloir pour aller à mon rendez-vous de sport demain matin ? | note sport demain à 8h ⏎ oui | texte:« Sport » && sans:g.olocalisation && sans:temps de trajet jusqu
+Tu peux me dire combien de temps il va me falloir pour aller à mon rendez-vous de sport demain matin ? | note sport demain à 8h ⏎ oui ⏎ l'adresse du sport est au 47 avenue de la Grande Armée à Paris | texte:« Sport » && sans:g.olocalisation && sans:temps de trajet jusqu
+Dis-moi temps de trajet jusqu'au 47 avenue de la Grande Armée à Paris et je le calcule. |  | texte:^🚗 .*47 avenue de la grande arm && sans:g.olocalisation && sans:undefined

@@ -19848,6 +19848,193 @@ function tcEntreeEcrans234(texte) {
   return false;
 }
 
+/* ══════════════════════════════════════════════════════════════
+   MISSION 234 (Charles, 29/12), partie B : le titre dicté, le même rendez-vous, « mon agenda », l'adresse d'un rendez-vous,
+   le temps de trajet.
+   - Point 2 : les mots d'hésitation dictés (« on peut », « on fait », « en fait », « du coup », « euh »…) ne font pas le titre.
+   - Point 3 : un rendez-vous déjà dans l'agenda à la même heure, du même nom : « C'est déjà dans ton agenda », pas de doublon.
+   - Point 4 : « fais-moi voir mon agenda », sans jour : aujourd'hui et les 6 jours suivants, dits en clair.
+   - Point 10 : une adresse dite pour un rendez-vous dont on vient de parler : elle est ajoutée à ce rendez-vous ;
+     « enlève l'adresse » revient en arrière.
+   - Point 12 : « combien de temps pour aller à mon rendez-vous de sport ? » : depuis l'adresse de départ des réglages, le
+     rendez-vous d'avant le même jour, ou la position ; sinon « D'où pars-tu ? ». Sans adresse du rendez-vous : Charly la
+     demande, puis calcule.
+   ══════════════════════════════════════════════════════════════ */
+const TC_HESITATIONS234 = /(^|[\s,])(?:on peut|on fait|en fait|du coup|euh+|heu+|bah|ben|tu vois|genre|voil[àa])(?=$|[\s,.!?])/gi;
+const TC_ADRESSE234 = /\b(\d{1,4}\s*(?:bis|ter)?,?\s+(?:rue|avenue|av\.?|boulevard|bd|place|chemin|all[ée]e|impasse|quai|route|cours|square|rond-point)\b[^,.;!?]*(?:,?\s*\d{5}(?:\s+[A-ZÀ-Ý][A-Za-zÀ-ÿ'’-]+(?:[ -][A-ZÀ-Ý][A-Za-zÀ-ÿ'’-]+)*)?)?(?:,?\s*(?:à|a)\s+[A-ZÀ-Ý][A-Za-zÀ-ÿ'’-]+(?:[ -][A-ZÀ-Ý][A-Za-zÀ-ÿ'’-]+)*|,?\s+\d{5}\s+[A-ZÀ-Ý][A-Za-zÀ-ÿ'’-]+(?:[ -][A-ZÀ-Ý][A-Za-zÀ-ÿ'’-]+)*)?)(?=$|[\s,.;!?])/i;
+let _tcAdresse234 = null, _tcTrajetApres234 = null;
+
+/** Point 2 : le texte dicté, sans ses mots d'hésitation. */
+function tcSansHesitations234(texte) {
+  return String(texte || '').replace(TC_HESITATIONS234, '$1').replace(/\s{2,}/g, ' ').trim();
+}
+
+/** Les mots qui font le nom d'un rendez-vous (sans accents, sans petits mots ni hésitations). */
+function tcMotsDuTitre234(titre) {
+  return tcSansAccents(tcSansHesitations234(String(titre || ''))).toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/)
+    .filter(function (w) { return w.length > 2 && !/^(avec|chez|pour|les|des|mon|ma|mes|rdv|rendez|vous|une|aux)$/.test(w); });
+}
+
+/** Point 3 : deux noms désignent le même rendez-vous si les mots de l'un sont tous dans l'autre. */
+function tcMemeRdv234(a, b) {
+  const x = tcMotsDuTitre234(a), y = tcMotsDuTitre234(b);
+  if (!x.length || !y.length) return false;
+  const court = x.length <= y.length ? x : y, long = x.length <= y.length ? y : x;
+  return court.every(function (w) { return long.indexOf(w) > -1; });
+}
+
+/** Point 4 : aujourd'hui et les 6 jours suivants. */
+function tcSeptJours234() {
+  const d = new Date(new Date().setHours(0, 0, 0, 0));
+  const f = new Date(d); f.setDate(f.getDate() + 6);
+  return { debut: d, fin: f, label: 'aujourd’hui et les 6 jours suivants' };
+}
+
+function tcHeureRdv234(e) { return tcHeureCourte(Number(e.startH) * 60 + Number(e.startM || 0)); }
+function tcQuandRdv234(e) { return String(tcFormaterDateHumaine(e.date)).toLowerCase() + (e.allDay ? '' : ' à ' + tcHeureRdv234(e)); }
+
+/** Le rendez-vous dont on parle : son nom dans la phrase, sinon dans les derniers messages ; le premier à venir. */
+function tcRdvVise234(t, avecHistorique) {
+  const auj = tcISO(new Date());
+  const lim = new Date(); lim.setDate(lim.getDate() + 60);
+  const avenir = (Array.isArray(events) ? events : []).filter(function (e) { return e && e.title && e.date >= auj && e.date <= tcISO(lim); }).sort(tcComparerEvenements);
+  const dans = function (texte) {
+    const mots = ' ' + tcSansAccents(String(texte || '')).toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ') + ' ';
+    return avenir.filter(function (e) { const m = tcMotsDuTitre234(e.title); return m.length && m.every(function (w) { return mots.indexOf(' ' + w + ' ') > -1; }); });
+  };
+  if (/\bprochain(e)? (rendez vous|rdv)\b/.test(t) && avenir.length) return avenir[0];
+  let trouves = dans(t);
+  if (!trouves.length && avecHistorique) {
+    const h = Array.isArray(charlyIA.history) ? charlyIA.history : [];
+    for (let i = h.length - 1; i >= Math.max(0, h.length - 8) && !trouves.length; i--) {
+      if (h[i] && (h[i].role === 'assistant' || h[i].role === 'user') && typeof h[i].content === 'string') trouves = dans(h[i].content);
+    }
+  }
+  if (!trouves.length) return null;
+  // « demain » dans la phrase : celui de demain d'abord.
+  const dem = new Date(); dem.setDate(dem.getDate() + 1);
+  if (/\bdemain\b/.test(t) && !/apres demain/.test(t)) { const d1 = trouves.filter(function (e) { return e.date === tcISO(dem); })[0]; if (d1) return d1; }
+  return trouves[0];
+}
+
+function tcAdresseDansTexte234(texte) {
+  const m = String(texte || '').match(TC_ADRESSE234);
+  if (!m) return '';
+  return m[1].split(/\s+(?:et|puis|pour|stp)\s+/i)[0].replace(/\s+/g, ' ').replace(/,?\s+(?:à|a)\s+([A-ZÀ-Ý])/, ', $1').trim();
+}
+
+/** Points 10 et 12, dans la conversation. */
+function tcEntreeAdresseTrajet234(texte) {
+  const brut = String(texte || '');
+  // Une réponse attendue par le calcul de trajet (« D’où pars-tu ? ») garde son chemin.
+  if (typeof _tcTrajetEtapes !== 'undefined' && _tcTrajetEtapes) return false;
+  const t = tcSansAccents(brut).toLowerCase().replace(/[’'-]/g, ' ').replace(/\s+/g, ' ').trim();
+  const dire = function (reponse, nature) {
+    tcPousserMessageUtilisateur(texte);
+    charlyIA.history.push({ role: 'assistant', nature: nature || 'reponse', content: reponse, _adresse234: true });
+    try { tcSauverHistoriqueCharly(); } catch (e) {}
+    try { renderCharlyChat(); } catch (e) {}
+    return true;
+  };
+  // « Enlève l'adresse » : le dernier ajout revient en arrière.
+  if (_tcAdresse234 && /\b(enleve|retire|supprime|efface|annule)\b.*\badresse\b/.test(t)) {
+    const e = (events || []).find(function (x) { return x && x.id === _tcAdresse234.id; });
+    const avant = _tcAdresse234.avant;
+    _tcAdresse234 = null;
+    if (e) { if (avant) e.lieu = avant; else delete e.lieu; try { saveEventsToStorage(); } catch (x) {} }
+    return dire(e ? 'C’est remis comme avant : « ' + e.title + ' » ' + (avant ? 'est de nouveau au ' + avant + '.' : 'n’a plus d’adresse.') : 'Ce rendez-vous n’est plus dans ton agenda.');
+  }
+  // Point 12 : le temps de trajet vers un de ses rendez-vous.
+  if (/(combien de temps|temps de trajet|temps de route|duree du trajet|combien de minutes)/.test(t) && /(rendez vous|rdv|pour aller)/.test(t) && !tcAdresseDansTexte234(brut)) {
+    // « mon prochain rendez-vous » garde sa réponse validée (mission 184) : seul un rendez-vous nommé passe ici.
+    if (/\bprochain(e)?\b/.test(t)) return false;
+    const e = tcRdvVise234(t, false);
+    if (!e) return false;
+    tcPousserMessageUtilisateur(texte);
+    if (!String(e.lieu || '').trim()) {
+      _tcTrajetApres234 = e.id;
+      charlyIA.history.push({ role: 'assistant', nature: 'question', content: 'Ton rendez-vous « ' + e.title + ' », ' + tcQuandRdv234(e) + ', n’a pas encore d’adresse. Où a-t-il lieu ? Par exemple : « c’est au 12 rue de la Paix à Paris ».' });
+      try { tcSauverHistoriqueCharly(); } catch (x) {}
+      try { renderCharlyChat(); } catch (x) {}
+      return true;
+    }
+    tcTrajetVersRdv234(e, null);
+    return true;
+  }
+  // Point 12 : « temps de trajet jusqu’au 47 avenue… » (la tournure que Charly suggérait) : le calcul, tout de suite.
+  if (/(temps de trajet|temps de route|combien de temps|duree du trajet|itineraire)/.test(t)) {
+    const arrivee234 = tcAdresseDansTexte234(brut);
+    if (arrivee234 && typeof tcGererDemandeTrajet === 'function') { tcGererDemandeTrajet(texte, arrivee234); return true; }
+  }
+  // Point 10 : une adresse pour un rendez-vous dont on parle (pas une création : ni heure, ni « note un rdv »).
+  if (/(trajet|combien de temps|itineraire)/.test(t)) return false;
+  const adresse = tcAdresseDansTexte234(brut);
+  if (!adresse) return false;
+  if (/\b\d{1,2}\s*h\b|\b\d{1,2}:\d{2}\b/.test(t)) return false;
+  if (/\b(note|noter|ajoute|ajouter|cree|creer|prends|prendre|planifie|programme|cale|reserve)\w*\b.*\b(rdv|rendez vous)\b/.test(t)) return false;
+  const derniere = (charlyIA.history || []).filter(function (m) { return m && m.role === 'assistant'; }).slice(-1)[0];
+  const parleAdresse = /\badresse\b/.test(t) || /^(oui\s+)?(c est|ca se passe|il est|elle est)\s+(au|a)\b/.test(t)
+    || (derniere && /adresse|o[uù] a-t-il lieu/i.test(String(derniere.content || '')));
+  if (!parleAdresse) return false;
+  const e = (_tcTrajetApres234 && (events || []).find(function (x) { return x && x.id === _tcTrajetApres234; })) || tcRdvVise234(t, true);
+  if (!e) return dire('Pour quel rendez-vous ? Dis-moi son nom, par exemple : « l’adresse du dentiste est au ' + adresse + ' ».', 'question');
+  _tcAdresse234 = { id: e.id, avant: String(e.lieu || '') };
+  e.lieu = adresse;
+  try { saveEventsToStorage(); } catch (x) {}
+  try { if (typeof tcJournaliserRdvManuel === 'function') tcJournaliserRdvManuel('modifie', e); } catch (x) {}
+  dire('C’est noté : l’adresse de « ' + e.title + ' », ' + tcQuandRdv234(e) + ', est le ' + adresse + '. Pour revenir en arrière, dis-moi « enlève l’adresse ».');
+  // Le temps de trajet attendait cette adresse : il vient tout de suite après.
+  if (_tcTrajetApres234 === e.id) { _tcTrajetApres234 = null; tcTrajetVersRdv234(e, null); }
+  return true;
+}
+
+/** Le temps de trajet vers un rendez-vous de l'agenda ; depart : une adresse dite, sinon le rendez-vous d'avant ou les réglages. */
+async function tcTrajetVersRdv234(e, depart) {
+  let origine = depart || '', depuis = depart ? 'depuis ' + depart : '';
+  if (!origine) {
+    const avant = (events || []).filter(function (x) {
+      return x && x !== e && x.date === e.date && !x.allDay && String(x.lieu || '').trim() && (Number(x.endH) * 60 + Number(x.endM || 0)) <= (Number(e.startH) * 60 + Number(e.startM || 0));
+    }).sort(tcComparerEvenements).pop();
+    if (avant) { origine = String(avant.lieu).trim(); depuis = 'depuis « ' + avant.title + ' »'; }
+  }
+  tcDefinirStatutCharly('🚗 Calcul du trajet vers ' + e.lieu + '…', true);
+  let estimation = null;
+  try { estimation = await tcEstimerTrajet(String(e.lieu), origine ? { origine: origine } : {}); } catch (x) { estimation = null; }
+  tcDefinirStatutCharly('🔒 Votre Assistant Intelligent', false);
+  if (estimation === null) {
+    _tcTrajetEtapes = { depart: null, arrivee: String(e.lieu), cible234: e.id };
+    charlyIA.history.push({ role: 'assistant', nature: 'question', content: 'D’où pars-tu pour aller à « ' + e.title + ' » ? Dis-moi l’adresse de départ, par exemple « 10 rue de Rivoli à Paris ». Pour ne plus avoir à le dire : Paramètres, puis « Mon adresse de départ ».' });
+  } else if (estimation.aucunItineraire) {
+    charlyIA.history.push({ role: 'assistant', content: 'Je n’ai trouvé aucun itinéraire jusqu’au ' + e.lieu + '. L’adresse est-elle juste ? Pour la changer, dis-moi la bonne.' });
+  } else {
+    if (!depuis) depuis = estimation.depuisAdresse ? 'depuis ton adresse de départ' : 'depuis ta position actuelle';
+    const debut = Number(e.startH) * 60 + Number(e.startM || 0);
+    const partir = e.allDay ? '' : ' Pars vers ' + tcHeureCourte(Math.max(0, debut - Math.ceil(estimation.minutes))) + ' au plus tard.';
+    charlyIA.history.push({ role: 'assistant', content: '🚗 Pour aller à « ' + e.title + ' » (' + (estimation.adresseArrivee || e.lieu) + '), ' + tcQuandRdv234(e) + ', ' + depuis + ' : compte ' + tcDureeTrajet188(estimation.minutes, true) + ' avec le trafic actuel.' + partir });
+    try { addDemarche({ icon: '🚗', title: 'Trajet vers « ' + e.title + ' »', summary: escapeHTMLSafe(tcDureeTrajet188(estimation.minutes, true) + ' avec le trafic actuel.'), status: 'calcul', categorie: 'charly', detail: 'Charly IA a estimé le temps de trajet vers « ' + e.title + ' » (' + e.lieu + ').' }); } catch (x) {}
+  }
+  try { tcSauverHistoriqueCharly(); } catch (x) {}
+  try { renderCharlyChat(); } catch (x) {}
+}
+
+/** Point 12 : le temps de trajet depuis une adresse dite, vers une adresse connue. */
+async function tcTrajetSimple234(depart, arrivee) {
+  tcDefinirStatutCharly('🚗 Calcul du trajet vers ' + arrivee + '…', true);
+  let estimation = null;
+  try { estimation = await tcEstimerTrajet(String(arrivee), { origine: depart }); } catch (x) { estimation = null; }
+  tcDefinirStatutCharly('🔒 Votre Assistant Intelligent', false);
+  if (estimation === null) {
+    charlyIA.history.push({ role: 'assistant', content: 'Je n’arrive pas à calculer ce trajet pour le moment. Vérifie l’adresse de départ, puis redemande-moi.' });
+  } else if (estimation.aucunItineraire) {
+    charlyIA.history.push({ role: 'assistant', content: 'Je n’ai trouvé aucun itinéraire entre ces deux adresses. Sont-elles justes ?' });
+  } else {
+    const dist = estimation.distanceKm ? ' (' + tcKmTrajet188(estimation.distanceKm) + ' km)' : '';
+    charlyIA.history.push({ role: 'assistant', content: '🚗 Depuis ' + depart + ', vers ' + (estimation.adresseArrivee || arrivee) + dist + ' : compte ' + tcDureeTrajet188(estimation.minutes, true) + ' avec le trafic actuel.' });
+  }
+  try { tcSauverHistoriqueCharly(); } catch (x) {}
+  try { renderCharlyChat(); } catch (x) {}
+}
+
 /** Une phrase qui n'apporte rien devant une carte : « C'est noté ! 👍 », « Parfait ! 🎉 J'ajoute ça… ». */
 function tcAccuseSeul(texte) {
   // Que des mots d'accuse : tout autre mot (« attention », un horaire…) est une information.
@@ -21348,7 +21535,7 @@ function tcTitreDepuisDemande(texte) {
   // Les apostrophes separent les mots : « aujourd'hui », « m'ajouter », « s'il te plait » (apostrophe droite ou typographique).
   // Mission 106 : « un nouveau rendez-vous chez mon dentiste » donne « Dentiste » (« nouveau » devant « rendez-vous » n'est pas le titre).
   // Mission 110 : « dans mon agenda », « sur mon calendrier » ne sont pas le titre.
-  const mots = String(texte || '').replace(/(^|[^A-Za-zÀ-ÿ])(?:dans|sur|à|a)\s+(?:mon|ton|l['’]|le)\s*(?:agenda|calendrier|planning)(?![A-Za-zÀ-ÿ])/gi, '$1').replace(/(^|[^A-Za-zÀ-ÿ])(?:nouveau|nouvel|autre)\s+(?=(?:rdv|rendez[\s-]?vous)(?![A-Za-zÀ-ÿ]))/gi, '$1').replace(/[’']/g, ' ').split(/\s+/).map(function (w) { return w.replace(/^[^A-Za-zÀ-ÿ0-9]+|[^A-Za-zÀ-ÿ0-9]+$/g, ''); });
+  const mots = (typeof tcSansHesitations234 === 'function' ? tcSansHesitations234(String(texte || '')) : String(texte || '')).replace(/(^|[^A-Za-zÀ-ÿ])(?:dans|sur|à|a)\s+(?:mon|ton|l['’]|le)\s*(?:agenda|calendrier|planning)(?![A-Za-zÀ-ÿ])/gi, '$1').replace(/(^|[^A-Za-zÀ-ÿ])(?:nouveau|nouvel|autre)\s+(?=(?:rdv|rendez[\s-]?vous)(?![A-Za-zÀ-ÿ]))/gi, '$1').replace(/[’']/g, ' ').split(/\s+/).map(function (w) { return w.replace(/^[^A-Za-zÀ-ÿ0-9]+|[^A-Za-zÀ-ÿ0-9]+$/g, ''); });
   const utile = mots.map(function (w) {
     const brut = tcSansAccents(w);
     if (!brut) return false;
@@ -21976,6 +22163,10 @@ function tcReponseConflitLocale(reply, texte, now, events, mode) {
   });
   if (!occupe) return null;
   const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  // Mission 234 : déjà dans l'agenda, à la même heure, du même nom (hésitations retirées) : Charly le dit, pas de doublon.
+  const titre234 = (lignes[0].split('|')[2] || '').trim();
+  const meme234 = typeof tcMemeRdv234 === 'function' ? duJour.filter(function (e) { return !e.allDay && Number(e.startH) * 60 + Number(e.startM || 0) === debut && tcMemeRdv234(e.title, titre234); })[0] : null;
+  if (meme234) return 'C’est déjà dans ton agenda : « ' + meme234.title + ' », ' + tcDateEnLettres(d) + ' de ' + tcHeureCourte(debut) + ' à ' + tcHeureCourte(Number(meme234.endH) * 60 + Number(meme234.endM || 0)) + '. Je n’ajoute rien. Si c’est un autre rendez-vous, dis-moi à quelle heure le noter.';
   return tcPhraseConflitLocale(d, tcHeureCourte(debut), duJour, debut, fin) + '\n' + bloc[0];
 }
 
@@ -22492,6 +22683,8 @@ function tcCorrigerPropositionsCharly(reply, texte, now) {
   if (demande && demande.invalide) return reply;
   let date = m[1];
   let titre = m[7].trim();
+  // Mission 234 : les mots d'hésitation dictés (« on peut », « on fait ») ne restent pas dans le titre proposé par le modèle.
+  if (typeof tcSansHesitations234 === 'function') { const t234 = tcSansHesitations234(titre); if (t234 && t234 !== titre) titre = t234.charAt(0).toUpperCase() + t234.slice(1); }
   const reste = m[8] ? ' ' + m[8].trim() : '';
   if (demande && !m[2] && !tcPlusieursDatesOuRelatif(t) && tcISO(demande.date) !== date) date = tcISO(demande.date);
   // Mission 198 : « hier », « avant-hier » : ce jour-là (passé), quoi que dise le modèle ; la suite dit « c'est déjà passé ».
@@ -24122,7 +24315,8 @@ function detecterConsultationAgenda(text) {
   const declencheurPeriode = /\b(qu'?est[- ]?ce que j'?ai|qu'?ai[- ]?je|mon planning|mon programme|mon emploi du temps|mes rdv|mes rendez-vous|(montre|affiche|voir|regarde|consulte|ouvre)[- ]?(moi )?mon agenda|mon agenda (de|du|pour)|liste[- ]moi|dis-moi ce que j'ai|ce que j'ai de prévu|qu'?est[- ]?ce qu'?il y a|j'ai quoi|j ai quoi|je fais quoi|j'ai quelque chose|suis-je libre|je suis libre|suis-je dispo|je suis dispo|est-ce que je suis libre|les (?:rdv|rendez-vous) que j'?ai|(?:tu peux|peux-tu|pourrais-tu|tu pourrais) me dire (?:ce que|les|mes|si)|qu'?est[- ]?ce que j'?avais|j'?avais quoi|qu'?avais[- ]?je)\b/;
   const periode = tcPeriodeAgenda(t) || tcPeriodeJourNomme(t) || tcPeriodeContrainte(t);
   if (declencheurPeriode.test(t)) {
-    return { type: 'periode', periode: periode || { debut: new Date(new Date().setHours(0,0,0,0)), fin: null, label: null } };
+    // Mission 234 : « fais-moi voir mon agenda », sans jour : aujourd'hui et les 6 jours suivants, dits en clair.
+    return { type: 'periode', periode: periode || (/\bagenda\b/.test(t) && typeof tcSeptJours234 === 'function' ? tcSeptJours234() : { debut: new Date(new Date().setHours(0,0,0,0)), fin: null, label: null }) };
   }
   // Une période seule, mais uniquement si formulée en question explicite
   // ("cette semaine ?", "et demain ?") — jamais sur une simple mention de
@@ -25503,12 +25697,14 @@ async function tcGererDemandeTrajet(text, destination) {
     const _depuis174 = estimation && estimation.depuisAdresse ? 'Depuis ton adresse de départ, v' : (_ici174 ? 'Depuis ta position actuelle, v' : 'V');
     const _retour174 = estimation && estimation.depuisAdresse ? ' Pour partir de là où tu es, ajoute « depuis ma position actuelle » à ta demande.' : '';
     if (estimation === null) {
-      charlyIA.history.push({role:'assistant', content: "Je ne peux pas estimer ce trajet sans ta position de départ — la géolocalisation a été refusée ou n'est pas disponible. Active-la, ou donne-moi ton adresse de départ."});
+      // Mission 234 : pas de position ni d'adresse de départ : Charly demande d'où l'on part, puis calcule.
+      _tcTrajetEtapes = { depart: null, arrivee: destination };
+      charlyIA.history.push({role:'assistant', nature: 'question', content: 'D’où pars-tu ? Dis-moi l’adresse de départ, par exemple « 10 rue de Rivoli à Paris ». Pour ne plus avoir à le dire : Paramètres, puis « Mon adresse de départ ».'});
     } else if (estimation.aucunItineraire) {
       charlyIA.history.push({role:'assistant', content: `Je n'ai trouvé aucun itinéraire routier vers « ${destination} ». L'adresse est-elle correcte ?`});
     } else {
       const dist = estimation.distanceKm ? ` (${tcKmTrajet188(estimation.distanceKm)} km)` : '';
-      charlyIA.history.push({role:'assistant', content: `🚗 ${_depuis174}ers ${estimation.adresseArrivee}${dist} : compte ${tcDureeTrajet188(estimation.minutes, true)} avec le trafic actuel.${_retour174}`});
+      charlyIA.history.push({role:'assistant', content: `🚗 ${_depuis174}ers ${estimation.adresseArrivee || destination}${dist} : compte ${tcDureeTrajet188(estimation.minutes, true)} avec le trafic actuel.${_retour174}`});
       addDemarche({
         icon: '🚗',
         title: `Trajet vers ${estimation.adresseArrivee}`,
@@ -25555,6 +25751,14 @@ async function tcRepondreEtapeTrajet(text) {
 
   if (_tcTrajetEtapes.depart === null) {
     _tcTrajetEtapes.depart = t;
+    // Mission 234 : l'arrivée est déjà connue (un rendez-vous de l'agenda, ou l'adresse demandée) : on calcule tout de suite.
+    if (_tcTrajetEtapes.arrivee && typeof tcTrajetVersRdv234 === 'function') {
+      const _cf234 = _tcTrajetEtapes;
+      _tcTrajetEtapes = null;
+      const _e234 = _cf234.cible234 ? (events || []).find(function (x) { return x && x.id === _cf234.cible234; }) : null;
+      if (_e234) await tcTrajetVersRdv234(_e234, t); else await tcTrajetSimple234(t, _cf234.arrivee);
+      return;
+    }
     charlyIA.history.push({role: 'assistant', content: "Et l'adresse d'arrivée ?"});
     renderCharlyChat();
     return;
@@ -25775,6 +25979,7 @@ async function charlySendMessage() {
   if (texteTape && typeof tcEntreeCoffre231 === 'function' && tcEntreeCoffre231(texteTape)) return;
   if (typeof _tcTour163 === 'number') { _tcTour163 = charlyIA.history.length; _tcAbandonApres163 = null; }   // règle d'or 2 : un nouveau tour commence
   if (typeof tcEntreeEcrans234 === 'function' && tcEntreeEcrans234(texteTape)) return;   // mission 234 : ouvrir l'agenda, une fiche, les Paramètres
+  if (typeof tcEntreeAdresseTrajet234 === 'function' && tcEntreeAdresseTrajet234(texteTape)) return;   // mission 234 : l'adresse d'un rendez-vous, le trajet
   // Correctif « Créer mon agenda » : la phrase d'un bouton, telle quelle, va droit au modèle (provenance, pas les mots).
   {
     const _bouton = typeof _tcParcoursBouton !== 'undefined' ? _tcParcoursBouton : null;
