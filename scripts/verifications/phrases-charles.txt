@@ -354,3 +354,17 @@ le titre c'est Ramadan 2027 | note la fête du ramadan du 7 février au 7 mars 2
 Je ne comprends pas pourquoi tu l'as noté en double il fallait supprimer en fait l'ancien | Tu peux me noter en fait que là je vais partir en voyage donc mon voyage Agadir on peut du 20 janvier au 27 janvier 2027 ⏎ ajoute vacances Agadir du 20 au 22 janvier 2027 | texte:^J’enlève l’ancienne note « Voyage Agadir » \(du mercredi 20 au mercredi 27 janvier 2027, toute la journée\) et je garde une seule note : « Vacances Agadir », du mercredi 20 au mercredi 27 janvier 2027, toute la journée\. Je le fais \? Réponds « oui » ou « non »\.$
 oui | Tu peux me noter en fait que là je vais partir en voyage donc mon voyage Agadir on peut du 20 janvier au 27 janvier 2027 ⏎ ajoute vacances Agadir du 20 au 22 janvier 2027 ⏎ Je ne comprends pas pourquoi tu l'as noté en double il fallait supprimer en fait l'ancien | texte:^C’est fait : j’ai enlevé « Voyage Agadir »\. Il reste une seule note : « Vacances Agadir », du mercredi 20 au mercredi 27 janvier 2027, toute la journée\. Pour revenir en arrière : dis-moi « remets l’ancienne note »\.$
 remets l'ancienne note | Tu peux me noter en fait que là je vais partir en voyage donc mon voyage Agadir on peut du 20 janvier au 27 janvier 2027 ⏎ ajoute vacances Agadir du 20 au 22 janvier 2027 ⏎ Je ne comprends pas pourquoi tu l'as noté en double il fallait supprimer en fait l'ancien ⏎ oui | texte:^C’est remis comme avant : « Voyage Agadir »
+
+# --- Mission 234 (Charles, 29/12, à la voix) : Charly essaie tout avant de dire non ---
+# (1. « Tu peux le valider » juste après une proposition : elle est validée, rien n'est laissé tomber.)
+Tu peux le valider dans mon agenda ? | note dentiste demain à 15h | sans:laiss. tomber && sans:Je passe . ta nouvelle demande && texte:^✅ C.est noté : rendez-vous ajouté à ton agenda
+# (5 et 6. La page de l'agenda s'ouvre ; jamais « je ne peux pas », jamais de raison inventée.)
+Tu peux ouvrir la page de mon agenda ? |  | texte:^J’ouvre ton agenda\. Pour revenir me parler, touche ⚡ Charly IA dans le menu\.$ && sans:ne peux pas
+Qu'est-ce qui t'empêche à ouvrir la page de mon agenda ? |  | texte:^J’ouvre ton agenda\. && sans:secret && sans:ne peux pas
+# (8. Après une liste de contacts, « Tu peux ouvrir la fiche ? » ouvre la fiche, ou demande laquelle.)
+Tu peux ouvrir la fiche ? | retrouve Alice | texte:^J’ouvre la fiche de Alice && sans:ne peux pas
+# (9. Les Paramètres s'ouvrent ; jamais « bientôt ».)
+# (Les phrases se jouent dans la démonstration : les Paramètres la feraient quitter, Charly dit donc le geste. Hors démonstration, il les ouvre : verif-ecrans234.)
+Tu peux régler les paramètres ? |  | texte:^Pendant la démonstration, les Paramètres restent fermés\. Pour les ouvrir, touche « Stopper la démo » en haut, puis ⚙️ Paramètres dans le menu\.$ && sans:bient && sans:pas encore
+# (11. Une question sur l'agenda ne laisse pas tomber la proposition qui attend.)
+Tu m'as dit demain, j'ai quoi d'autre ? | note dentiste demain à 15h | sans:laiss. tomber && sans:Je passe . ta nouvelle demande

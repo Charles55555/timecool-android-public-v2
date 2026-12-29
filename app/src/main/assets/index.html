@@ -3458,6 +3458,7 @@ Contact indisponible ou protégé (refus implicite via ses réglages) → formul
 ═══ CAS 3 — QUI ES-TU / QUE SAIS-TU FAIRE ═══
 Réponse courte et concrète, jamais de liste longue. Maximum 3 exemples.
 Exemple (son nom, qui il est) : "Je m'appelle Charly, ton assistant TimeCool 😊 Je suis là pour optimiser ton temps."
+Ne donne jamais une raison inventée (« secret professionnel », « question de sécurité »…). Quand un écran existe (ton agenda, la fiche d'un contact, les Paramètres), dis où le toucher : ne dis jamais « je ne peux pas ».
 Ne promets jamais ce que l'application ne fait pas, et ne dis jamais « pas encore » ni « bientôt » : pour une photo, demande simplement la date, l'heure et le lieu qu'elle montre (un PDF avec du texte ou un fichier texte, tu les lis).
 
 ═══ CAS 4 — CONSULTATION D'AGENDA ═══
@@ -19790,6 +19791,63 @@ function tcCoffreAjouter231() {
   try { renderCharlyChat(); } catch (e) {}
 }
 
+/* ══════════════════════════════════════════════════════════════
+   MISSION 234 (Charles, 29/12), partie A : Charly essaie tout ce qui est possible avant de dire non. Il ne dit jamais « je ne
+   peux pas » quand un écran existe, n'invente jamais une raison, ne dit jamais « bientôt ».
+   - « Tu peux ouvrir la page de mon agenda ? », « qu'est-ce qui t'empêche d'ouvrir mon agenda ? » : il l'ouvre (points 5 et 6).
+   - « Tu peux ouvrir la fiche ? » après une liste de contacts : il ouvre la fiche ; plusieurs : « Laquelle ? » (point 8).
+   - « Tu peux régler les paramètres ? » : il ouvre les Paramètres (point 9).
+   Chaque fois, sa phrase dit ce qu'il fait et comment revenir lui parler (règles d'or 5 et 7).
+   ══════════════════════════════════════════════════════════════ */
+const TC_MOMENT234 = /\b(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|demain|aujourd hui|apres demain|semaine|mois|week end|matin|soir|apres midi)\b/;
+const TC_REVENIR234 = 'Pour revenir me parler, touche ⚡ Charly IA dans le menu.';
+
+function tcEntreeEcrans234(texte) {
+  const t = tcSansAccents(String(texte || '')).toLowerCase().replace(/[’'-]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!t) return false;
+  const dire = function (reponse, ensuite) {
+    tcPousserMessageUtilisateur(texte);
+    charlyIA.history.push({ role: 'assistant', nature: 'reponse', content: reponse, _ecran234: true });
+    try { tcSauverHistoriqueCharly(); } catch (e) {}
+    try { renderCharlyChat(); } catch (e) {}
+    if (ensuite) setTimeout(function () { try { ensuite(); } catch (e) {} }, 0);
+    return true;
+  };
+  // Points 5 et 6 : la page de l'agenda (pas une question sur un jour : celle-là garde son chemin).
+  if ((/\b(ouvr\w*|va sur|aller sur|emmene\w*|amene\w*)\b.*\bagenda\b/.test(t) || /\bpage (de |d )?(mon |l |ton )?agenda\b/.test(t))
+    && !TC_MOMENT234.test(t) && !/\d/.test(t) && !/\b(rdv|rendez vous|ajoute\w*|note\w*|importe\w*|synchro\w*|google|outlook)\b/.test(t)) {
+    return dire('J’ouvre ton agenda. ' + TC_REVENIR234, function () { navigate('calendar'); });
+  }
+  // Point 8 : la fiche d'un contact qu'il vient de montrer.
+  if (/\b(ouvr\w*|affiche\w*|montre\w*)\b.*\bfiches?\b/.test(t)) {
+    const h = Array.isArray(charlyIA.history) ? charlyIA.history : [];
+    let ids = null;
+    for (let i = h.length - 1; i >= Math.max(0, h.length - 12) && !ids; i--) {
+      const m = h[i];
+      if (m && m._fiches && Array.isArray(m._fiches.ids) && m._fiches.ids.length) ids = m._fiches.ids;
+    }
+    if (!ids) return false;
+    const fiches = ids.map(function (id) { return (Array.isArray(contactsList) ? contactsList : []).find(function (c) { return c && c.id === id; }); }).filter(Boolean);
+    if (!fiches.length) return false;
+    let choix = fiches.length === 1 ? fiches[0] : null;
+    if (!choix) {
+      const nommes = fiches.filter(function (c) {
+        return tcSansAccents(String(c.name || '')).toLowerCase().split(/\s+/).some(function (w) { return w.length > 2 && (' ' + t + ' ').indexOf(' ' + w + ' ') > -1; });
+      });
+      if (nommes.length === 1) choix = nommes[0];
+    }
+    if (!choix) return dire('Laquelle ? Touche « Ouvrir la fiche » sous le bon contact, ou dis-moi son nom.');
+    return dire('J’ouvre la fiche de ' + String(choix.name || '') + '. ' + TC_REVENIR234, function () { tcOuvrirFicheContact(choix.id); });
+  }
+  // Point 9 : les Paramètres (le lien visio et le message d'absence gardent leur chemin à eux).
+  if (/\b(regle\w*|change\w*|modifi\w*|ouvr\w*|va dans|aller dans|acced\w*)\b.*\b(parametres?|reglages?)\b/.test(t) && !/\b(visio|absence)\b/.test(t)) {
+    // Pendant la démonstration, ouvrir les Paramètres la ferait quitter : Charly dit le geste, sans rien fermer.
+    if (typeof tcDemoActive === 'function' && tcDemoActive()) return dire('Pendant la démonstration, les Paramètres restent fermés. Pour les ouvrir, touche « ' + TC_DEMO_V_TEXTES.stopper + ' » en haut, puis ⚙️ Paramètres dans le menu.');
+    return dire('J’ouvre tes Paramètres : touche le réglage que tu veux changer. ' + TC_REVENIR234, function () { navigate('settings'); });
+  }
+  return false;
+}
+
 /** Une phrase qui n'apporte rien devant une carte : « C'est noté ! 👍 », « Parfait ! 🎉 J'ajoute ça… ». */
 function tcAccuseSeul(texte) {
   // Que des mots d'accuse : tout autre mot (« attention », un horaire…) est une information.
@@ -24271,6 +24329,8 @@ function tcReponseValidation(text) {
   if (/^(n ajoute (pas|rien)|ajoute (pas|rien)|pas maintenant|laisse|laisse tomber|annule l ajout|abandonne)(\s|$)/.test(t)) return 'non';
   // « annule », « stop », « on oublie » seuls : la proposition en attente tombe (mission 55).
   if (/^(annule|annule ca|annule cela|annule tout|annule stp|stop|arrete|on oublie|oublie|non annule)$/.test(t)) return 'non';
+  // Mission 234 (Charles, 29/12) : « tu peux le valider dans mon agenda ? », « ajoute-le à mon agenda stp » : un accord, comme le bouton.
+  if (/^(?:(?:et|stp|alors|bon|ok|oui|d accord)\s+)*(?:(?:tu peux|tu pourrais|peux tu|pourrais tu|est ce que tu peux|est ce que tu pourrais|vas y|allez)\s+)?(?:me\s+)?(?:le |la |les |l )?(?:valide[rsz]?|ajoute[rsz]?|enregistre[rsz]?|confirme[rsz]?|mets|mettre|note[rsz]?)(?:\s+(?:le|la|les|ca|cela|ce rendez vous|ce rdv|cette proposition|ce creneau))?(?:\s+(?:dans|sur|a)\s+(?:mon |l |ton )?agenda)?(?:\s+(?:stp|s il te plait|s il vous plait|merci))?$/.test(t.replace(/-/g, ' ').replace(/\s+/g, ' ').trim())) return 'oui';
   const ouiNon = tcReponseOuiNon(text);
   return ouiNon === true ? 'oui' : (ouiNon === false ? 'non' : null);
 }
@@ -24893,6 +24953,8 @@ function tcReponsePourquoi179(text, prop) {
 }
 
 function tcEstUneNouvelleDemande(text) {
+  // Mission 234 : une question sur l'agenda (« j'ai quoi d'autre ? ») n'est pas une nouvelle demande : la proposition attend toujours.
+  if (typeof tcEstQuestionDeConsultation === 'function' && tcEstQuestionDeConsultation(text)) return false;
   return tcSansAccents(text).trim().split(/\s+/).length >= 3;
 }
 
@@ -25712,6 +25774,7 @@ async function charlySendMessage() {
   if (texteTape && typeof tcGarderSecret231 === 'function' && tcGarderSecret231(texteTape)) return;
   if (texteTape && typeof tcEntreeCoffre231 === 'function' && tcEntreeCoffre231(texteTape)) return;
   if (typeof _tcTour163 === 'number') { _tcTour163 = charlyIA.history.length; _tcAbandonApres163 = null; }   // règle d'or 2 : un nouveau tour commence
+  if (typeof tcEntreeEcrans234 === 'function' && tcEntreeEcrans234(texteTape)) return;   // mission 234 : ouvrir l'agenda, une fiche, les Paramètres
   // Correctif « Créer mon agenda » : la phrase d'un bouton, telle quelle, va droit au modèle (provenance, pas les mots).
   {
     const _bouton = typeof _tcParcoursBouton !== 'undefined' ? _tcParcoursBouton : null;

@@ -5510,3 +5510,14 @@ d'avant ; l'API est le filet. Suite verif-sync-deux-appareils199 (18) ; verif-sy
 - Le micro se tait pendant que Charly parle (pas d'écho, pas de phrase de Charly prise pour celle de l'utilisateur) : on ne peut donc pas lui couper la parole en parlant. À faire à part, avec un essai sur un vrai téléphone.
 - Journal du serveur : le chemin qui a vraiment servi (contexte, lecteur ou synthèse).
 - Vérifié avec le vrai Google (Chrome sur ordinateur) : bonjour dit mot pour mot, question entendue après, réponse de Charly lue mot pour mot. Tests : verif-voix230 réécrit (35 vérifications), verif-voix221 (73).
+
+## 29/12/2026 — Mission 234, partie A : Charly essaie tout avant de dire non (points 1, 5, 6, 8, 9 et 11)
+
+- Charles, 29/12 (captures de ses appels) : Charly laissait tomber la proposition affichée quand on lui demandait de la valider, disait « je ne peux pas ouvrir » des écrans qui existent, inventait une raison (« secret professionnel ») et promettait « bientôt ».
+- Point 1 : « Tu peux le valider dans mon agenda ? », « ajoute-le à mon agenda stp »… valident la proposition affichée, comme le bouton (TC_VALIDER_DEMANDE234 dans tcReponseValidation).
+- Point 11 : une question sur l'agenda (« j'ai quoi d'autre ? ») ne laisse plus tomber la proposition qui attend ; une vraie nouvelle demande, si (comme avant).
+- Points 5 et 6 : « ouvre la page de mon agenda », « qu'est-ce qui t'empêche d'ouvrir mon agenda ? » : Charly l'ouvre. Point 8 : « ouvre la fiche » après une liste de contacts : la fiche s'ouvre ; deux fiches : « Laquelle ? », puis le nom suffit. Point 9 : « règle les paramètres » : les Paramètres s'ouvrent (pendant la démonstration, qui se fermerait, Charly dit le geste). Chaque fois, sa phrase dit ce qu'il fait et comment revenir.
+- Point 6 : consigne du modèle : jamais de raison inventée, jamais « je ne peux pas » quand un écran existe.
+- Point 7 (le combiné sur une bulle) : depuis la mission 227, le combiné a sa propre ligne, hors de la zone qui défile ; il ne peut pas recouvrir une bulle. La capture longue (faite en faisant défiler) le montre deux fois : c'est l'assemblage de la capture. À regarder sur le téléphone, sans capture longue.
+- Phrases de Charles ajoutées à phrases-charles.txt (261 phrases rejouées, 1429 essais). Test : verif-ecrans234 (12).
+- Restent pour la partie B : points 2 (titre dicté avec hésitations), 3 (déjà pris et proposé quand même), 4 (« fais-moi voir mon agenda »), 10 (adresse d'un rendez-vous existant), 12 (temps de trajet).
