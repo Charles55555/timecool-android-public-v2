@@ -28,8 +28,8 @@ function constante(nom) {
 verifie('la règle tcEstCompteTest existe', !!fonction('tcEstCompteTest'));
 verifie('la règle @exemple-timecool.fr est écrite une seule fois dans la page',
   (page.match(/exemple-timecool\\\.fr/g) || []).length === 1, (page.match(/exemple-timecool\\\.fr/g) || []).length);
-verifie('les deux bandeaux passent par tcOngletsAdmin (plus de boutons écrits à la main)',
-  (page.match(/\$\{tcOngletsAdmin\(/g) || []).length === 2 && !page.includes('id="adminTabUsers" style="flex:1; padding:8px;'));
+verifie('les trois bandeaux passent par tcOngletsAdmin (plus de boutons écrits à la main ; mission 236 : celui de « Usage »)',
+  (page.match(/\$\{tcOngletsAdmin\(/g) || []).length === 2 && (page.match(/\+ tcOngletsAdmin\('usage'\) \+/g) || []).length === 1 && !page.includes('id="adminTabUsers" style="flex:1; padding:8px;'));
 
 const ecrans = {};
 const toasts = [];
@@ -79,7 +79,7 @@ verifie('Utilisateurs : Léa et Tom n y sont pas', !u.includes('Léa') && !u.inc
 verifie('Utilisateurs : Charles, Marc, Ines, Zoé et le compte sans e-mail y sont', ['Charles', 'Marc', 'Ines', 'Zoé', 'Sans'].every(p => u.includes(p)));
 verifie('Utilisateurs : numérotés #1 à #5', u.includes('#5') && !u.includes('#6'));
 verifie('Utilisateurs : l onglet actif est « Utilisateurs »', /adminTabUsers" style="[^"]*background:white/.test(u) && /adminTabTests" style="[^"]*rgba/.test(u));
-verifie('trois onglets, dans l ordre Config IA, Utilisateurs, Tests', /⚙️ Config IA[\s\S]*👥 Utilisateurs<\/button>[\s\S]*🧪 Tests<\/button>/.test(u));
+verifie('quatre onglets, dans l ordre Config IA, Utilisateurs, Tests, Usage (mission 236)', /⚙️ Config IA[\s\S]*👥 Utilisateurs<\/button>[\s\S]*🧪 Tests<\/button>[\s\S]*📊 Usage<\/button>/.test(u));
 const t = montre('tests');
 verifie('Tests : titre « Comptes de test »', t.includes('🧪 Comptes de test') && !t.includes('Utilisateurs inscrits'));
 verifie('Tests : « 2 comptes de test »', t.includes('2 comptes de test'));

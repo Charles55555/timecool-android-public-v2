@@ -3315,6 +3315,7 @@ async function tcDecrypt(payload) {
 
 
 async function saveEventsToStorage() {
+  try { if (typeof tcMesureRdv236 === 'function') tcMesureRdv236(); } catch (e) {}   // mission 236 : un rendez-vous créé ?
   // Mission 111 : ce qui vient d'être créé ou déplacé : le bouton « Voir dans mon agenda » sous la réponse de Charly.
   try {
     if (typeof tcSuivreRdvBouges === 'function' && tcSuivreRdvBouges() && typeof tcAttacherVoir111 === 'function' && tcAttacherVoir111()
@@ -25978,6 +25979,7 @@ async function tcParcoursVersModele(text) {
 
 async function charlySendMessage() {
   const inp = document.getElementById('charlyInput');
+  try { if (inp && inp.value.trim() && typeof tcMesurer236 === 'function') tcMesurer236('phrase_charly'); } catch (e) {}   // mission 236 : le geste, jamais la phrase
   // Mission 51 : les abréviations et fautes courantes sont corrigées avant tout (« dem » → « demain », « anule » → « annule »,
   // « rendevous » → « rendez-vous ») : c'est ce message que lisent le classement, les détecteurs et le modèle. La bulle de
   // l'utilisateur montre toujours ce qu'il a tapé (tcBulleTapee ; décision du chef, 24/10).
@@ -29602,6 +29604,7 @@ function initCalendarSwipe() {
 setTimeout(initCalendarSwipe, 200);
 
 function finishAuthSuccess() {
+  try { if (typeof tcMesurer236 === 'function') tcMesurer236('inscription_finie'); } catch (e) {}   // mission 236
   navigateAuth('auth-provenance');
   tcAfficherProvenance();
 }
@@ -46970,6 +46973,11 @@ const TC_BACKEND = {
   /** Tous les comptes, du plus récent au plus ancien, plus sa propre
    *  référence — l'écran doit savoir quelle fiche est la sienne. 403 si
    *  le compte connecté n'est pas administrateur. */
+  /** Mission 236 : la mesure d'usage sans nom (réservé à l'administrateur). */
+  async usageAdmin() {
+    return await tcAppel('GET', '/admin/usage');
+  },
+
   async listerUtilisateurs() {
     const d = await tcAppel('GET', '/admin/utilisateurs');
     return {
@@ -51030,6 +51038,7 @@ function tcContactsRecus(json) {
   renderContacts();
 
   if (ajoutes > 0) {
+    try { if (typeof tcMesurer236 === 'function') tcMesurer236('contacts_importes'); } catch (e) {}   // mission 236
     showToast('✅ ' + ajoutes + ' contact' + (ajoutes > 1 ? 's' : '') + ' importé' + (ajoutes > 1 ? 's' : '')
       + (anniv169 ? ', ' + anniv169 + ' anniversaire' + (anniv169 > 1 ? 's' : '') + ' ajouté' + (anniv169 > 1 ? 's' : '') + ' dans Anniversaires' : ''));
   } else if (anniv169) {
@@ -51812,9 +51821,10 @@ function tcOngletsAdmin(actif) {
   const onglets = [
     { id: 'config', dom: 'adminTabConfig', texte: '⚙️ Config IA' },
     { id: 'users',  dom: 'adminTabUsers',  texte: '👥 Utilisateurs' },
-    { id: 'tests',  dom: 'adminTabTests',  texte: '🧪 Tests' }
+    { id: 'tests',  dom: 'adminTabTests',  texte: '🧪 Tests' },
+    { id: 'usage',  dom: 'adminTabUsage',  texte: '📊 Usage' }   // mission 236
   ];
-  return '<div style="display:flex; gap:4px;">' + onglets.map(o => {
+  return '<div style="display:flex; flex-wrap:wrap; gap:4px;">' + onglets.map(o => {
     const oui = o.id === actif;
     return '<button onclick="adminShowTab(\'' + o.id + '\')" id="' + o.dom + '" style="flex:1 1 auto; min-width:0; padding:8px 4px; '
       + (oui ? 'background:white; color:#1a73e8; font-weight:700;' : 'background:rgba(255,255,255,0.2); color:white; font-weight:600;')
@@ -51823,8 +51833,10 @@ function tcOngletsAdmin(actif) {
 }
 
 function adminShowTab(tab) {
-  _adminCurrentTab = (tab === 'users' || tab === 'tests') ? tab : 'config';
-  if (_adminCurrentTab !== 'config') {
+  _adminCurrentTab = (tab === 'users' || tab === 'tests' || tab === 'usage') ? tab : 'config';
+  if (_adminCurrentTab === 'usage') {
+    tcChargerUsage236();
+  } else if (_adminCurrentTab !== 'config') {
     tcChargerUtilisateurs();
   } else {
     renderAIConfig();
@@ -51835,7 +51847,9 @@ function adminShowTab(tab) {
 function refreshAiconfigPage() {
   const main = document.querySelector('#page-aiconfig .main');
   const scrollTop = main ? main.scrollTop : 0;
-  if (_adminCurrentTab !== 'config') {
+  if (_adminCurrentTab === 'usage') {
+    tcChargerUsage236();
+  } else if (_adminCurrentTab !== 'config') {
     tcChargerUtilisateurs();
   } else {
     renderAIConfig();
@@ -53940,6 +53954,246 @@ function importTimeCoolData(event) {
   };
   reader.readAsText(file);
 }
+
+/* ═══════════════════════════════════════════════════════════════
+   MISSION 236 (Charles, 02/01) : quels écrans sont ouverts, et où les gens s'arrêtent. Sans nom, stocké chez nous.
+   À chaque changement d'écran (une page .page qui devient active) et pour six gestes du premier parcours, la page met
+   un nom dans une file. La file part vers notre API (POST /mesures) par paquets : dès 20 noms, sinon 15 secondes après
+   le premier, et quand l'appli passe en arrière-plan. Envoi jamais attendu : un échec est oublié, rien ne s'affiche.
+   Part : le numéro de visite (tiré au hasard à chaque ouverture de l'appli, gardé en mémoire seulement), le type
+   d'appareil, les noms. Jamais un texte saisi, un titre, une phrase, un nom. Aucun cookie, aucun service extérieur.
+   Sans session (pas encore inscrit ou connecté) : rien. Les comptes de test et les administrateurs sont écartés par l'API.
+   Les gestes comptent une fois par jour et par compte sur l'appareil (pour l'entonnoir) ; les écrans, à chaque ouverture.
+   ═══════════════════════════════════════════════════════════════ */
+const TC_MESURE_ECRANS_236 = ['calendar', 'assistant', 'contacts', 'conv', 'messages', 'tasks', 'birthdays', 'holidays',
+  'calendars', 'dispo', 'google', 'importagenda', 'documents', 'demarches', 'profile', 'settings', 'help', 'privacy',
+  'cgu', 'pros', 'premium', 'dashboard', 'configpro', 'charly-quiz', 'aiconfig',
+  'auth-welcome', 'auth-signup', 'auth-verify-method', 'auth-verify-code', 'auth-login', 'auth-oubli',
+  'auth-oubli-code', 'auth-success', 'auth-provenance'];
+const TC_MESURE_GESTES_236 = ['ouverture', 'inscription_finie', 'contacts_importes', 'rdv_cree', 'phrase_charly', 'reglages_ouverts'];
+/** Les noms lus par l'administrateur (onglet « Usage »). */
+const TC_MESURE_LIBELLES_236 = {
+  'calendar': 'Agenda', 'assistant': 'Charly IA', 'contacts': 'Mes contacts', 'conv': 'Conversation de la messagerie',
+  'messages': 'Ma messagerie sécurisée', 'tasks': 'Mes tâches', 'birthdays': 'Anniversaires', 'holidays': 'Jours fériés',
+  'calendars': 'Mes agendas', 'dispo': 'Mes disponibilités', 'google': 'Synchroniser avec mon ancien agenda',
+  'importagenda': 'Importer mon ancien agenda', 'documents': 'Mes documents', 'demarches': 'Journal d’activité',
+  'profile': 'Mon profil', 'settings': 'Paramètres', 'help': 'Aide et commentaires', 'privacy': 'Confidentialité',
+  'cgu': 'Conditions d’utilisation', 'pros': 'Mes professionnels', 'premium': 'Devenir Partenaire',
+  'dashboard': 'Tableau de bord', 'configpro': 'Configuration professionnelle', 'charly-quiz': 'Questionnaire de Charly',
+  'aiconfig': 'Configuration IA', 'auth-welcome': 'Bienvenue', 'auth-signup': 'Inscription',
+  'auth-verify-method': 'Choix du code de vérification', 'auth-verify-code': 'Code de vérification', 'auth-login': 'Connexion',
+  'auth-oubli': 'Mot de passe oublié', 'auth-oubli-code': 'Code du mot de passe oublié',
+  'auth-success': 'Inscription réussie', 'auth-provenance': 'Comment as-tu connu TimeCool ?'
+};
+const TC_MESURE_PAQUET_236 = 20;
+const TC_MESURE_DELAI_MS_236 = 15000;
+const TC_MESURE_FILE_MAX_236 = 100;
+let _tcMesureFile236 = [];
+let _tcMesureMinuteur236 = null;
+let _tcMesureEcran236 = null;
+let _tcMesureIds236 = null;
+/** Le numéro de cette visite : 16 chiffres hexadécimaux tirés au hasard, jamais gardés sur l'appareil. */
+const _tcMesureVisite236 = (function () {
+  try {
+    const o = new Uint8Array(8);
+    crypto.getRandomValues(o);
+    return Array.from(o, function (x) { return (x < 16 ? '0' : '') + x.toString(16); }).join('');
+  } catch (e) {
+    let v = '';
+    for (let i = 0; i < 16; i++) v += Math.floor(Math.random() * 16).toString(16);
+    return v;
+  }
+})();
+
+function tcMesureAppareil236() {
+  try {
+    if (typeof tcEstApplicationNative === 'function' && tcEstApplicationNative()) {
+      return /Android/i.test(String(navigator.userAgent || '')) ? 'android' : 'iphone';
+    }
+  } catch (e) {}
+  return 'web';
+}
+
+/** true la première fois du jour pour ce geste (ce compte, cet appareil), et le geste est noté comme fait. */
+function tcMesurePremiereFois236(nom) {
+  try {
+    const u = (typeof userAccount !== 'undefined' && userAccount) ? userAccount : {};
+    const cle = String(u.reference || u.email || '');
+    const d = new Date();
+    const jour = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+    let m = null;
+    try { m = JSON.parse(localStorage.getItem('tcMesure236') || 'null'); } catch (e) { m = null; }
+    if (!m || m.cle !== cle || m.jour !== jour || !Array.isArray(m.faits)) m = { cle: cle, jour: jour, faits: [] };
+    if (m.faits.indexOf(nom) >= 0) return false;
+    m.faits.push(nom);
+    localStorage.setItem('tcMesure236', JSON.stringify(m));
+    return true;
+  } catch (e) { return true; }
+}
+
+/** Note un écran ou un geste. Rien sans session ; jamais d'erreur, jamais d'attente. */
+function tcMesurer236(nom) {
+  try {
+    const geste = TC_MESURE_GESTES_236.indexOf(nom) >= 0;
+    if (!geste && TC_MESURE_ECRANS_236.indexOf(nom) < 0) return;
+    if (typeof tcJeton !== 'function' || !tcJeton()) return;
+    if (geste && !tcMesurePremiereFois236(nom)) return;
+    if (nom !== 'ouverture' && tcMesurePremiereFois236('ouverture')) _tcMesureFile236.push('ouverture');
+    _tcMesureFile236.push(nom);
+    if (_tcMesureFile236.length > TC_MESURE_FILE_MAX_236) _tcMesureFile236 = _tcMesureFile236.slice(-TC_MESURE_FILE_MAX_236);
+    if (_tcMesureFile236.length >= TC_MESURE_PAQUET_236) tcMesureEnvoyer236();
+    else if (!_tcMesureMinuteur236) _tcMesureMinuteur236 = setTimeout(tcMesureEnvoyer236, TC_MESURE_DELAI_MS_236);
+  } catch (e) {}
+}
+
+/** Envoie la file d'un coup (50 noms au plus par paquet). Un échec est oublié : l'appli continue, rien ne s'affiche. */
+function tcMesureEnvoyer236() {
+  try {
+    if (_tcMesureMinuteur236) { clearTimeout(_tcMesureMinuteur236); _tcMesureMinuteur236 = null; }
+    if (!_tcMesureFile236.length) return;
+    const noms = _tcMesureFile236.splice(0, 50);
+    const j = typeof tcJeton === 'function' ? tcJeton() : null;
+    if (j && typeof fetch === 'function') {
+      const envoi = fetch(TC_API + '/mesures', {
+        method: 'POST', keepalive: true,
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + j },
+        body: JSON.stringify({ visite: _tcMesureVisite236, appareil: tcMesureAppareil236(), noms: noms })
+      });
+      if (envoi && typeof envoi.catch === 'function') envoi.catch(function () {});
+    }
+    if (_tcMesureFile236.length) _tcMesureMinuteur236 = setTimeout(tcMesureEnvoyer236, TC_MESURE_DELAI_MS_236);
+  } catch (e) {}
+}
+
+/** Un écran s'ouvre : noté une fois (pas deux de suite pour le même) ; les Paramètres sont aussi un geste. */
+function tcMesureEcranVu236(nom) {
+  if (!nom || nom === _tcMesureEcran236) return;
+  _tcMesureEcran236 = nom;
+  tcMesurer236(nom);
+  if (nom === 'settings') tcMesurer236('reglages_ouverts');
+}
+
+/** Un rendez-vous créé : un à trois rendez-vous de plus que la dernière photo (plus, c'est un import ou une synchronisation). */
+function tcMesureRdv236() {
+  const ids = new Set();
+  (Array.isArray(events) ? events : []).forEach(function (e) {
+    if (e && e.id !== undefined && e.id !== null && (e.mode === 'user' || String(e.id).indexOf('charly_ai_') === 0)) ids.add(String(e.id));
+  });
+  const avant = _tcMesureIds236;
+  _tcMesureIds236 = ids;
+  if (!avant || (typeof tcDemoActive === 'function' && tcDemoActive())) return;
+  let nouveaux = 0;
+  ids.forEach(function (k) { if (!avant.has(k)) nouveaux++; });
+  if (nouveaux >= 1 && nouveaux <= 3) tcMesurer236('rdv_cree');
+}
+
+/** Surveille les pages (leur classe « active ») ; l'envoi part aussi quand l'appli passe en arrière-plan. */
+function tcMesureDemarrer236() {
+  try {
+    if (typeof MutationObserver === 'function') {
+      const obs = new MutationObserver(function (liste) {
+        liste.forEach(function (m) {
+          const el = m.target;
+          if (el && el.classList && el.classList.contains('active') && String(m.oldValue || '').split(/\s+/).indexOf('active') < 0) {
+            tcMesureEcranVu236(String(el.id || '').slice(5));
+          }
+        });
+      });
+      document.querySelectorAll('.page[id^="page-"]').forEach(function (p) {
+        obs.observe(p, { attributes: true, attributeFilter: ['class'], attributeOldValue: true });
+      });
+    }
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') tcMesureEnvoyer236(); });
+    window.addEventListener('pagehide', function () { tcMesureEnvoyer236(); });
+    setTimeout(function () {
+      try {
+        const actif = document.querySelector('.page.auth-page.active[id^="page-"]') || document.querySelector('.page.active[id^="page-"]');
+        if (actif) tcMesureEcranVu236(actif.id.slice(5));
+        tcMesureRdv236();
+      } catch (e) {}
+    }, 1500);
+  } catch (e) {}
+}
+if (typeof document !== 'undefined' && document.querySelectorAll) tcMesureDemarrer236();
+
+/* Onglet « Usage » de la page administrateur. */
+let _tcUsage236 = { etat: 'chargement', donnees: null, message: '' };
+
+async function tcChargerUsage236() {
+  _tcUsage236 = { etat: 'chargement', donnees: null, message: '' };
+  renderUsageTab236();
+  try {
+    const d = await TC_BACKEND.usageAdmin();
+    _tcUsage236 = { etat: d && d.pret === false ? 'absent' : 'pret', donnees: d || {}, message: '' };
+  } catch (e) {
+    const msg = (e && e.message) ? String(e.message) : '';
+    _tcUsage236 = { etat: /administrateur|acces_refuse|403/i.test(msg) ? 'refus' : 'erreur', donnees: null, message: msg || 'Mesure indisponible' };
+  }
+  renderUsageTab236();
+}
+
+function renderUsageTab236() {
+  const c = document.getElementById('aiconfigContent');
+  if (!c) return;
+  const h = escapeHTMLSafe;
+  const banniere = window._adminAccess ? '<div style="background:#1a73e8; color:white; padding:12px 16px; border-radius:12px; margin-bottom:12px;">'
+    + '<div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;">'
+    + '<span style="font-size:14px; font-weight:600;">🔐 Mode Administrateur</span>'
+    + '<button onclick="exitAdminMode()" style="background:white; color:#1a73e8; border:none; border-radius:8px; padding:6px 14px; font-size:13px; font-weight:600; cursor:pointer;">🔒 Quitter</button>'
+    + '</div>' + tcOngletsAdmin('usage') + '</div>' : '';
+  const vide = function (t) { return '<div style="text-align:center; padding:40px 20px; color:#9aa0a6; font-size:13.5px; line-height:1.6;">' + t + '</div>'; };
+  const titre = '<div data-usage236="titre" style="font-size:16px; font-weight:700; color:#1a1a2e; margin:4px 0 4px;">📊 Usage de l’appli</div>'
+    + '<div style="font-size:12.5px; color:#5f6368; line-height:1.5; margin-bottom:12px;">Sans nom : ni compte, ni e-mail, ni téléphone. '
+    + 'Les comptes de test et les administrateurs ne sont pas comptés. Tout est effacé après 13 mois. Une visite = une ouverture de l’appli.</div>';
+  const u = _tcUsage236;
+  let corps;
+  if (u.etat === 'chargement') corps = vide('Chargement de la mesure…');
+  else if (u.etat === 'refus') corps = vide('Ce compte n’a pas l’accès administrateur.');
+  else if (u.etat === 'erreur') corps = vide('❌ ' + h(u.message) + '<br><span onclick="tcChargerUsage236()" style="color:var(--g-blue); font-weight:600; cursor:pointer;">Réessayer</span>');
+  else if (u.etat === 'absent') corps = vide('La mesure n’est pas encore installée sur le serveur (table mesures_usage, migration 024).');
+  else {
+    const d = u.donnees || {};
+    const e = d.entonnoir || {};
+    const n = function (k) { const v = Number(e[k]); return isFinite(v) && v > 0 ? Math.round(v) : 0; };
+    const insc = n('inscriptions');
+    const pct = function (v) { return insc > 0 ? ' <span style="color:#9aa0a6; font-weight:400;">(' + Math.round(v * 100 / insc) + ' %)</span>' : ''; };
+    const ligne = function (texte, v, avecPct) {
+      return '<div style="display:flex; justify-content:space-between; gap:12px; padding:7px 0; border-top:1px solid #f1f3f4; font-size:13.5px;">'
+        + '<span style="color:#3c4043;">' + texte + '</span><span style="font-weight:700; color:#1a1a2e; white-space:nowrap;">' + v + (avecPct ? pct(v) : '') + '</span></div>';
+    };
+    const entonnoir = '<div data-usage236="entonnoir" style="border:1px solid #e8eaed; border-radius:12px; padding:12px 16px; margin-bottom:12px; background:#fff;">'
+      + '<div style="font-size:14px; font-weight:700; color:#1a1a2e; margin-bottom:4px;">Le premier jour, sur les 30 derniers jours</div>'
+      + ligne('Inscriptions finies', insc, false)
+      + ligne('Ont importé leurs contacts le jour même', n('contacts'), true)
+      + ligne('Ont créé un rendez-vous le jour même', n('rendez_vous'), true)
+      + ligne('Ont écrit ou parlé à Charly le jour même', n('charly'), true)
+      + ligne('Sont revenus le lendemain (jour 1)', n('jour_1'), true)
+      + ligne('Sont revenus au jour 7', n('jour_7'), true)
+      + '</div>';
+    const ecrans = (Array.isArray(d.ecrans) ? d.ecrans : []).filter(function (x) { return x && TC_MESURE_LIBELLES_236[x.nom]; })
+      .sort(function (a, b) { return (Number(b.visites_30) || 0) - (Number(a.visites_30) || 0); });
+    const cellule = 'padding:7px 6px; font-size:13px; text-align:right; white-space:nowrap;';
+    const tableau = ecrans.length === 0 ? vide('Aucune visite mesurée sur les 30 derniers jours.')
+      : '<div data-usage236="ecrans" style="border:1px solid #e8eaed; border-radius:12px; padding:12px 12px 6px; background:#fff; overflow-x:auto;">'
+        + '<div style="font-size:14px; font-weight:700; color:#1a1a2e; margin:0 4px 6px;">Visites par écran</div>'
+        + '<table style="width:100%; border-collapse:collapse;"><thead><tr style="color:#5f6368;">'
+        + '<th style="padding:7px 6px; font-size:12px; text-align:left; font-weight:600;">Écran</th>'
+        + '<th style="' + cellule + ' font-size:12px; font-weight:600;">7 jours</th>'
+        + '<th style="' + cellule + ' font-size:12px; font-weight:600;">30 jours</th>'
+        + '<th style="' + cellule + ' font-size:12px; font-weight:600;">Dernier écran</th></tr></thead><tbody>'
+        + ecrans.map(function (x) {
+          const v = function (k) { const y = Number(x[k]); return isFinite(y) && y > 0 ? Math.round(y) : 0; };
+          return '<tr style="border-top:1px solid #f1f3f4;"><td style="padding:7px 6px; font-size:13px; color:#3c4043;">' + h(TC_MESURE_LIBELLES_236[x.nom]) + '</td>'
+            + '<td style="' + cellule + '">' + v('visites_7') + '</td><td style="' + cellule + '">' + v('visites_30') + '</td>'
+            + '<td style="' + cellule + '">' + v('arrets_30') + '</td></tr>';
+        }).join('')
+        + '</tbody></table>'
+        + '<div style="font-size:12px; color:#5f6368; line-height:1.5; margin:8px 4px 6px;">« Dernier écran » : le nombre de visites qui se sont arrêtées sur cet écran, sur 30 jours.</div></div>';
+    corps = entonnoir + tableau;
+  }
+  c.innerHTML = banniere + titre + corps;
+}
+// ═══ fin mission 236 ═══
 
 </script>
 

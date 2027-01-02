@@ -5542,3 +5542,19 @@ d'avant ; l'API est le filet. Suite verif-sync-deux-appareils199 (18) ; verif-sy
 - « Tu peux me faire voir en fait où se trouve le rendez-vous que tu viens de créer ? » (écrit ou dit) : le dernier rendez-vous noté dans la conversation (celui qui a reçu « Voir dans mon agenda », mission 111) : son titre, son jour, son heure, et le bouton pour l'ouvrir. S'il n'y en a aucun : Charly le dit et propose « fais-moi voir mon agenda ». Annuler ou déplacer ce rendez-vous gardent leur chemin.
 - API : nouvelles consignes de la voix et nouvelle description de l'outil (aucune migration). verif-voix230 réécrite (42 vérifications), verif-voix221 (code V6), verif-voix220 (+1). Trois phrases ajoutées à phrases-charles.txt.
 - Après publication, deux appels réels (compte jetable, faux micro) : la voix disait « C’est noté » devant une simple proposition, et Google redemandait l’outil pour le même « oui » (la voix se taisait, puis V6). Correctifs, page seule : la consigne dit qu’une proposition n’est pas faite ; une demande en double reçoit la même réponse, sans repasser par Charly. Deuxième appel réel : proposition dite comme une question, oui → un seul rendez-vous, « où se trouve le rendez-vous… » → « Sport », mercredi 30 décembre à 8h, aucune synthèse. verif-voix230 : 43.
+
+## Mission 236 (02/01/2027) : mesurer les écrans ouverts et où les gens s'arrêtent, sans nom
+
+Charles (ok du 02/01, par le chef de projet) : plusieurs inscrits ont ouvert l'appli une fois sans revenir ; la base ne dit que
+ce qu'ils créent. La page note chaque écran ouvert (une page `.page` qui devient active, vue par un MutationObserver) et six
+gestes : ouverture, inscription_finie, contacts_importes, rdv_cree, phrase_charly, reglages_ouverts (les gestes une fois par
+jour et par compte sur l'appareil). Envoi groupé à notre API (POST /mesures) : dès 20 noms, sinon 15 s après le premier, et au
+passage en arrière-plan (fetch keepalive) ; un échec est oublié, rien ne s'affiche. Rien sans session. Le paquet : un numéro de
+visite tiré au hasard à chaque ouverture (jamais gardé sur l'appareil), le type d'appareil (web, android, iphone), les noms.
+L'API ajoute le rang du jour depuis l'inscription (heure de Paris) et la provenance déclarée ; elle écarte les comptes de test
+(adresses d'essai, « sonde. », « e2erdv », rangés dans Tests) et les administrateurs ; elle efface après 13 mois.
+Table mesures_usage (migration 024, à jouer par le chef de projet) : sans elle, rien n'est gardé et rien n'échoue.
+Page administrateur : quatrième onglet « 📊 Usage » (entonnoir du premier jour sur 30 jours ; par écran, visites sur 7 et
+30 jours et « dernier écran » de la visite). Aucun écran ni texte changé pour l'utilisateur. Suite : verif-mesures236.
+Deux suites suivent la règle nouvelle : verif-admin-ranger-tests (mesureExclue lit range_tests_le) et verif-admin-tests
+(quatre onglets ; le bandeau « Usage » passe aussi par tcOngletsAdmin).

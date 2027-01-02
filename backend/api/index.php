@@ -442,6 +442,95 @@ function tableConnexions(): bool
     return $oui;
 }
 
+/* ═══════════════════════════════════════════════════════════════
+   Mission 236 (Charles, 02/01) : quels écrans sont ouverts, et où les gens s'arrêtent. Sans nom, stocké chez nous.
+   La page envoie par paquets le nom d'un écran ou d'un geste (POST /mesures). Une ligne de mesures_usage (migration 024)
+   ne garde que : le nom, le jour et l'heure (à la minute), le numéro de visite (tiré au hasard par la page à chaque
+   ouverture de l'appli), le rang du jour depuis l'inscription (jour 0, 1, 2…, heure de Paris), la provenance déclarée,
+   le type d'appareil (web, android, iphone). Jamais le compte, son nom, son téléphone, son e-mail, l'adresse IP, un
+   texte saisi, un titre de rendez-vous ni une phrase dite à Charly. Aucun service extérieur, aucun cookie.
+   Exclus : les comptes de test (adresses d'essai, « sonde. », « e2erdv », rangés dans Tests) et les administrateurs.
+   Effacé après 13 mois (MESURE_GARDE_MOIS). Sans la table (migration pas encore jouée) : rien n'est gardé, rien n'échoue.
+   ═══════════════════════════════════════════════════════════════ */
+const MESURE_ECRANS = ['calendar', 'assistant', 'contacts', 'conv', 'messages', 'tasks', 'birthdays', 'holidays',
+    'calendars', 'dispo', 'google', 'importagenda', 'documents', 'demarches', 'profile', 'settings', 'help', 'privacy',
+    'cgu', 'pros', 'premium', 'dashboard', 'configpro', 'charly-quiz', 'aiconfig',
+    'auth-welcome', 'auth-signup', 'auth-verify-method', 'auth-verify-code', 'auth-login', 'auth-oubli',
+    'auth-oubli-code', 'auth-success', 'auth-provenance'];
+const MESURE_GESTES = ['ouverture', 'inscription_finie', 'contacts_importes', 'rdv_cree', 'phrase_charly', 'reglages_ouverts'];
+const MESURE_APPAREILS = ['web', 'android', 'iphone'];
+const MESURE_PAQUET_MAX = 50;
+const MESURE_GARDE_MOIS = 13;
+
+/** Mission 236 : la table mesures_usage existe-t-elle (migration 024 jouée) ? Lu une fois par requête. */
+function tableMesures(): bool
+{
+    static $oui = null;
+    if ($oui === null) {
+        $l = Db::un("SELECT COUNT(*) AS n FROM information_schema.TABLES
+                      WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'mesures_usage'");
+        $oui = (int) ($l['n'] ?? 0) > 0;
+    }
+    return $oui;
+}
+
+/** Compte de test ou administrateur : aucune mesure. */
+function mesureExclue(array $c): bool
+{
+    if ((int) ($c['admin'] ?? 0) === 1 || !empty($c['range_tests_le'])) {
+        return true;
+    }
+    $email = strtolower(trim((string) ($c['email'] ?? '')));
+    return $email !== '' && (preg_match('/@(exemple-timecool\.fr|exemple-test\.fr|exemple-timecool\.test)$/', $email) === 1
+        || str_starts_with($email, 'sonde.') || str_contains($email, 'e2erdv'));
+}
+
+/** Le rang du jour depuis l'inscription, à l'heure de Paris : 0 le jour même, 1 le lendemain… */
+function mesureRangJour(?string $creeLeUtc, int $maintenant): int
+{
+    try {
+        $paris = new DateTimeZone('Europe/Paris');
+        $debut = (new DateTime((string) $creeLeUtc, new DateTimeZone('UTC')))->setTimezone($paris);
+        $jour = (new DateTime('@' . $maintenant))->setTimezone($paris);
+        $debut->setTime(0, 0);
+        $jour->setTime(0, 0);
+        return max(0, min(9999, (int) round(($jour->getTimestamp() - $debut->getTimestamp()) / 86400)));
+    } catch (Throwable $e) {
+        return 0;
+    }
+}
+
+/** Les lignes à garder pour un paquet : [nom, visite, rang_jour, provenance, appareil]. [] si le compte est exclu ou le paquet illisible. */
+function mesureLignes($corps, array $compte, int $maintenant): array
+{
+    if (!is_array($corps) || mesureExclue($compte)) {
+        return [];
+    }
+    $visite = $corps['visite'] ?? '';
+    $appareil = $corps['appareil'] ?? '';
+    $noms = $corps['noms'] ?? null;
+    if (!is_string($visite) || preg_match('/^[0-9a-f]{16}$/', $visite) !== 1
+        || !is_string($appareil) || !in_array($appareil, MESURE_APPAREILS, true) || !is_array($noms)) {
+        return [];
+    }
+    $rang = mesureRangJour(isset($compte['cree_le']) ? (string) $compte['cree_le'] : null, $maintenant);
+    $prov = $compte['provenance'] ?? null;
+    $prov = is_string($prov) && $prov !== '' ? mb_substr($prov, 0, 40) : null;
+    $lignes = [];
+    foreach (array_slice(array_values($noms), 0, MESURE_PAQUET_MAX) as $nom) {
+        if (is_string($nom) && (in_array($nom, MESURE_ECRANS, true) || in_array($nom, MESURE_GESTES, true))) {
+            $lignes[] = [$nom, $visite, $rang, $prov, $appareil];
+        }
+    }
+    return $lignes;
+}
+
+/** Efface les mesures de plus de 13 mois. */
+function mesuresPurger(): void
+{
+    Db::req('DELETE FROM mesures_usage WHERE le < NOW() - INTERVAL ' . MESURE_GARDE_MOIS . ' MONTH LIMIT 20000');
+}
+
 /** Note une connexion si le compte de la session revient après 30 minutes sans activité. Appelée avant chaque route. */
 function connexionNoter(): void
 {
@@ -7393,6 +7482,63 @@ switch ($route) {
      * Réservée à l administrateur (403 sinon) : la page ne montre le bloc qu après cette réponse.
      * Aucune clé, aucune adresse, aucune écriture.
      */
+    // Mission 236 : onglet « Usage » de la page administrateur. Par écran, les visites sur 7 et 30 jours et le nombre de
+    // visites qui s'y sont arrêtées (dernier écran de la visite) ; l'entonnoir du premier jour, sur 30 jours.
+    case 'GET /admin/usage':
+        $moi = Auth::compte();
+        if ((int) ($moi['admin'] ?? 0) !== 1) {
+            Rep::erreur(403, 'acces_refuse', 'Accès réservé à l administrateur.');
+        }
+        if (!tableMesures()) {
+            Rep::ok(['pret' => false]);
+        }
+        try {
+            mesuresPurger();
+        } catch (Throwable $e) {
+            error_log('TimeCool mesures : purge non faite (' . $e->getMessage() . ')');
+        }
+        $dansEcrans = "'" . implode("', '", MESURE_ECRANS) . "'";   // liste fermée, écrite dans le code
+        $vues = Db::tous(
+            'SELECT nom,
+                    COUNT(DISTINCT CASE WHEN le >= NOW() - INTERVAL 7 DAY THEN visite END) AS visites_7,
+                    COUNT(DISTINCT visite) AS visites_30
+               FROM mesures_usage
+              WHERE le >= NOW() - INTERVAL 30 DAY AND nom IN (' . $dansEcrans . ')
+              GROUP BY nom'
+        );
+        $arrets = Db::tous(
+            'SELECT m.nom, COUNT(*) AS n
+               FROM mesures_usage m
+               JOIN (SELECT visite, MAX(id) AS id FROM mesures_usage
+                      WHERE le >= NOW() - INTERVAL 30 DAY AND nom IN (' . $dansEcrans . ')
+                      GROUP BY visite) d ON d.id = m.id
+              GROUP BY m.nom'
+        );
+        $parNom = [];
+        foreach ($vues as $v) {
+            $parNom[$v['nom']] = ['nom' => $v['nom'], 'visites_7' => (int) $v['visites_7'], 'visites_30' => (int) $v['visites_30'], 'arrets_30' => 0];
+        }
+        foreach ($arrets as $a) {
+            if (isset($parNom[$a['nom']])) {
+                $parNom[$a['nom']]['arrets_30'] = (int) $a['n'];
+            }
+        }
+        $e = Db::un(
+            "SELECT SUM(nom = 'inscription_finie') AS inscriptions,
+                    SUM(nom = 'contacts_importes' AND rang_jour = 0) AS contacts,
+                    SUM(nom = 'rdv_cree' AND rang_jour = 0) AS rendez_vous,
+                    SUM(nom = 'phrase_charly' AND rang_jour = 0) AS charly,
+                    SUM(nom = 'ouverture' AND rang_jour = 1) AS jour_1,
+                    SUM(nom = 'ouverture' AND rang_jour = 7) AS jour_7
+               FROM mesures_usage
+              WHERE le >= NOW() - INTERVAL 30 DAY"
+        ) ?? [];
+        $entonnoir = [];
+        foreach (['inscriptions', 'contacts', 'rendez_vous', 'charly', 'jour_1', 'jour_7'] as $k) {
+            $entonnoir[$k] = (int) ($e[$k] ?? 0);
+        }
+        Rep::ok(['pret' => true, 'ecrans' => array_values($parNom), 'entonnoir' => $entonnoir]);
+
     case 'GET /admin/petite-ia':
         $moi = Auth::compte();
         if ((int) ($moi['admin'] ?? 0) !== 1) {
@@ -8443,6 +8589,31 @@ switch ($route) {
         }
         compteEffacer((int) $compte['id']);
         Rep::ok();
+
+    // Mission 236 : un paquet de noms d'écrans et de gestes, sans nom. Jamais d'erreur pour un paquet refusé ou une base
+    // sans la table : la page n'attend rien et ne montre rien.
+    case 'POST /mesures':
+        $compte = Auth::compte();
+        $gardes = 0;
+        try {
+            $lignes = mesureLignes(Entree::corps(), $compte, time());
+            if ($lignes && tableMesures()) {
+                $valeurs = [];
+                $params = [];
+                foreach ($lignes as $l) {
+                    $valeurs[] = "(?, DATE_FORMAT(NOW(), '%Y-%m-%d %H:%i:00'), ?, ?, ?, ?)";
+                    array_push($params, ...$l);
+                }
+                Db::req('INSERT INTO mesures_usage (nom, le, visite, rang_jour, provenance, appareil) VALUES ' . implode(', ', $valeurs), $params);
+                $gardes = count($lignes);
+                if (random_int(1, 50) === 1) {
+                    mesuresPurger();
+                }
+            }
+        } catch (Throwable $e) {
+            error_log('TimeCool mesures : paquet non gardé (' . $e->getMessage() . ')');
+        }
+        Rep::ok(['gardes' => $gardes]);
 
     case 'POST /compte/provenance':
         $compte = Auth::compte();
