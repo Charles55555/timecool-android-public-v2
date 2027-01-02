@@ -18,26 +18,17 @@ function fonction(texte, nom) {
   return null;
 }
 
-titre('1. La 2e ligne : 5 boutons, textes exacts, meme style que la 1re');
-const l1 = page.match(/<div id="charlyQuickActions" [^>]*>[\s\S]*?<\/div>/);
-const l2 = page.match(/<div id="charlyQuickActions2" [^>]*>[\s\S]*?<\/div>/);
-verifie('les deux lignes existent, la 2e juste sous la 1re', !!(l1 && l2) && page.indexOf(l2[0]) > page.indexOf(l1[0]) && page.slice(page.indexOf(l1[0]) + l1[0].length, page.indexOf(l2[0])).replace(/<!--[\s\S]*?-->/g, '').trim() === '');
-// Mission 158 (Charles, 06/12) : nouvel ordre ; la 2e ligne du code porte les 5 derniers.
-// Mission 184 (Charles, 09/12) : nouveaux libellés, et cinq phrases (null : tcPhrasePlus184) parmi eux.
+titre('1. (mission 237) Les dix phrases d’avant, dans les trois points ⋯ : textes exacts, même geste');
+// Mission 158, 184 : l'ordre et les libellés ; mission 237 (Charles, 02/01) : plus de ligne de boutons, tout est dans les trois points.
 const TEXTES = ['🏢 Aide-moi à créer une réunion.', '⏰ Préviens que je vais être en retard.', '⚡ J\'ai un imprévu, aide-moi à m\'organiser.', '🤒 Je suis malade, décale ma journée de demain.',
   '✅ Confirme mes rendez-vous de demain.', '👥 Tu peux me trouver le créneau libre commun avec mes amis\u00a0?', '🤝 Trouve un créneau libre commun avec mon équipe.',
   '👤 Retrouve-moi un contact.', '🚗 Combien de temps pour aller à mon prochain rendez-vous\u00a0?', '🧭 Tu peux me guider\u00a0?'];
 const ACTIONS = [null, 'retard', 'impprevu', 'malade', null, 'groupe', null, 'contact', null, null];
-const boutons = l2 ? (l2[0].match(/<button[^>]*>[^<]*<\/button>/g) || []) : [];
-verifie(TEXTES.length + ' boutons, dans l ordre, textes exacts', boutons.length === TEXTES.length && TEXTES.every((t, i) => boutons[i].indexOf('>' + t + '</button>') > -1), boutons.map((b) => b.replace(/<button[^>]*>/, '')).join(' | '));
-verifie('chaque bouton appelle charlyQuickAction avec sa cle (une phrase : tcPhrasePlus184)', ACTIONS.every((a, i) => boutons[i] && boutons[i].indexOf(a ? 'onclick="charlyQuickAction(\'' + a + '\')"' : 'onclick="tcPhrasePlus184(this)"') > -1));
-const style1 = l1 ? (l1[0].match(/<button[^>]*style="([^"]*)"/) || [])[1] : '';
-const styles2 = boutons.map((b) => (b.match(/style="([^"]*)"/) || [])[1] || '');
-const forme = (s) => s.replace(/background:[^;]*;|color:[^;]*;|border:1px solid [^;]*;/g, '').replace(/\s+/g, ' ').trim();
-verifie('meme forme que la 1re ligne (pilules : padding, rayon, taille, graisse), seules les couleurs changent', !!style1 && styles2.every((s) => forme(s) === forme(style1)), forme(style1));
-// Mission 151 (Charles, 01/12) : une seule ligne, sans défilement, le trait dessous ; la 2e ligne garde ses boutons dans le code,
-// cachée : ils rejoignent la 1re au démarrage (verif-pastilles-une-ligne joue la page).
-verifie('mission 151 : une seule ligne sans défilement (le trait est sous elle), la 2e cachée', /overflow:hidden;/.test(l1[0].split('>')[0]) && !/overflow-x:auto/.test(l1[0].split('>')[0]) && /border-bottom:1px solid var\(--border\)/.test(l1[0].split('>')[0]) && l2[0].split('>')[0] === '<div id="charlyQuickActions2" style="display:none;"');
+const rub237 = (page.match(/const TC_RUBRIQUES_237 = \[[\s\S]*?\n\];/) || [''])[0];
+const lignes237 = Array.from(rub237.matchAll(/\{"icone":"([^"]*)","texte":"([^"]*)"(?:,"action":"([a-z]+)"|,"phrase":true)/g)).map((m) => [m[1] + ' ' + m[2], m[3] || null]);
+verifie(TEXTES.length + ' lignes dans les trois points, textes exacts', TEXTES.every((t) => lignes237.some((l) => l[0] === t)), TEXTES.filter((t) => !lignes237.some((l) => l[0] === t)).join(' | '));
+verifie('chaque ligne garde son geste (charlyQuickAction avec sa clé ; une phrase : tcPhrasePlus184)', TEXTES.every((t, i) => lignes237.some((l) => l[0] === t && l[1] === ACTIONS[i])));
+verifie('mission 237 : plus de ligne de boutons sous l en-tête', !/id="charlyQuickActions2?"/.test(page) && /id="tcRubriquesBtn237" onclick="tcOuvrirRubriques237\(\)"/.test(page));
 
 titre('2. (mission 93) charlyQuickAction : une phrase d exemple, mot pour mot, sans bulle de l utilisateur ni questionnaire');
 const appels = [];

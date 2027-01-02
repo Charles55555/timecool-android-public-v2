@@ -30,7 +30,7 @@ const AIDE215 = 'Dans Charly IA, touche le + puis « Caméra », « Photos » ou
 verifie('Q4.17 :« Dans Charly IA, touche le + puis « Caméra », « Photos » ou « Fichiers ». Charly lit le titre, la date, l’heure et l’adresse… »',
   rep('Q4.17') === 'Dans Charly IA, touche le + puis « Caméra », « Photos » ou « Fichiers ». ' + LIRE, rep('Q4.17'));
 verifie('Q4.2 : « « 📸 Photo → rendez-vous » ouvre tes photos : Charly lit la photo et te montre le rendez-vous. »',
-  /« 📸 Photo → rendez-vous » ouvre tes photos : Charly lit la photo et te montre le rendez-vous\.$/.test(rep('Q4.2')) && /^Touche un bouton\. Charly te répond par une phrase avec un exemple\./.test(rep('Q4.2')), rep('Q4.2'));
+  /« 📸 Photo → rendez-vous » ouvre tes photos : Charly lit la photo et te montre le rendez-vous\.$/.test(rep('Q4.2')) && /^Touche les trois points ⋯, en haut à droite de Charly IA\. Une liste s’ouvre, en quatre parties : Aide, Prendre un rendez-vous, Réserver, Acheter\./.test(rep('Q4.2').replace(/\u00a0/g, ' ')), rep('Q4.2'));
 verifie('Q4.19 : « Charly ne téléphone pas pour toi. Il ne voit pas les rendez-vous de tes contacts… » (le reste inchangé)',
   rep('Q4.19') === 'Charly ne téléphone pas pour toi. Il ne voit pas les rendez-vous de tes contacts : pour ceux qui ont TimeCool, il voit seulement leurs moments libres. Il t’aide, mais c’est toi qui choisis, avec ton réglage « Ma confiance en Charly ».', rep('Q4.19'));
 // La base d'aide garde 2 à 4 phrases par réponse (verif-aide-charly) : les mêmes faits, en quatre phrases.

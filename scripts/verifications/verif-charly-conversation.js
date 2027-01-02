@@ -91,7 +91,7 @@ if (!exe) {
                     setTimeout(function () {
                       res.surPageCharly = document.getElementById('page-assistant').classList.contains('active');
                       res.pageHisto = /Je te propose/.test(document.getElementById('charlyChatBody').innerText);
-                      res.pageBoutons = !!document.getElementById('charlyQuickActions').offsetParent;
+                      res.pageBoutons = !!document.getElementById('tcRubriquesBtn237').offsetParent;   // mission 237 : le bouton ⋯ de la page Charly IA
                       // 100 gardés, 10 au modèle.
                       _tcConvCharly = []; for (var i = 0; i < 60; i++) { _tcConvCharly.push({ from: 'me', text: 'Q' + i, time: '10:00' }, { from: 'charly', text: 'R' + i, time: '10:00' }); }
                       tcSauverConvCharly();

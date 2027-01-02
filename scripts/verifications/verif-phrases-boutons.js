@@ -28,7 +28,8 @@ const BOUTONS = {
 const bloc = (page.match(/const TC_PHRASES_BOUTONS = \{[\s\S]*?\n\};/) || [''])[0];
 Object.keys(BOUTONS).forEach((k) => {
   verifie('« ' + BOUTONS[k][0] + ' » : la phrase exacte', bloc.indexOf('\n  ' + k + ": '" + BOUTONS[k][1] + "'") > -1);
-  verifie('« ' + BOUTONS[k][0] + ' » : le bouton est toujours là', new RegExp("charlyQuickAction\\('" + k + "'\\)[^>]*>[^<]*" + BOUTONS[k][0]).test(page));
+  // Mission 237 : le bouton est une ligne des trois points ⋯ (« Créer un nouveau rdv » y devient « Créer un nouveau rendez-vous »).
+  verifie('« ' + BOUTONS[k][0] + ' » : le bouton est toujours là (une ligne des trois points ⋯)', new RegExp('\\{"icone":"[^"]*","texte":"' + (k === 'rdv' ? 'Créer un nouveau rendez-vous' : BOUTONS[k][0]) + '[^"]*","action":"' + k + '"\\}').test(page));
 });
 
 titre('La bulle qui répète la carte (retouche de Charles, remarque d examen)');

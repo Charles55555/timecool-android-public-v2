@@ -34,26 +34,22 @@ function extraire(nom) {
   return null;
 }
 
-titre('Les onglets, dans l ordre');
-const zone = (page.match(/<div id="charlyQuickActions"[\s\S]*?<\/div>/) || [''])[0];
-const libelles = Array.from(zone.matchAll(/charlyQuickAction\('([a-z]+)'\)"[^>]*>([^<]*)<\/button>/g)).map((m) => [m[1], m[2].trim()]);
-verifie('quatre onglets exactement', libelles.length === 4, libelles.length + ' : ' + libelles.map((l) => l[0]).join(','));
-// Mission 158 (Charles, 06/12) : nouvel ordre ; la 1re ligne du code porte les 4 premiers.
-verifie('1. ➕ Créer un nouveau rdv', libelles[0] && libelles[0][0] === 'rdv' && libelles[0][1] === '➕ Créer un nouveau rdv', libelles[0] && libelles[0][1]);
-verifie('2. 🕐 Quand suis-je libre ?', libelles[1] && libelles[1][0] === 'libre' && libelles[1][1] === '🕐 Quand suis-je libre ?', libelles[1] && libelles[1][1]);
-verifie('3. 📸 Photo → rendez-vous', libelles[2] && libelles[2][0] === 'photo' && libelles[2][1] === '📸 Photo → rendez-vous', libelles[2] && libelles[2][1]);
-verifie('4. 📅 Aide-moi à créer mon agenda. (mission 184)', libelles[3] && libelles[3][0] === 'agenda' && libelles[3][1] === '📅 Aide-moi à créer mon agenda.', libelles[3] && libelles[3][1]);
-verifie('« Calculer trajet » n\'est plus un onglet', !/charlyQuickAction\('trajet'\)/.test(page));
-verifie('« Réserver » n\'est plus un onglet', !/charlyQuickAction\('reserver'\)/.test(page));
-verifie("« Prendre RDV » n est plus dans la barre d onglets", !/Prendre RDV/.test(zone));
+titre('Les quatre gestes d’avant, dans les trois points ⋯ (mission 237)');
+const rub237 = (page.match(/const TC_RUBRIQUES_237 = \[[\s\S]*?\n\];/) || [''])[0];
+const lignes237 = Array.from(rub237.matchAll(/\{"icone":"([^"]*)","texte":"([^"]*)"(?:,"action":"([a-z]+)"|,"phrase":true)/g)).map((m) => [m[1] + ' ' + m[2], m[3] || null]);
+const plat237 = (t) => String(t || '').replace(/\u00a0/g, ' ');
+const de237 = (a) => plat237((lignes237.find((l) => l[1] === a) || [])[0]);
+verifie('1. ➕ Créer un nouveau rendez-vous (avant : « Créer un nouveau rdv »)', de237('rdv') === '➕ Créer un nouveau rendez-vous', de237('rdv'));
+verifie('2. 🕐 Quand suis-je libre ?', de237('libre') === '🕐 Quand suis-je libre ?', de237('libre'));
+verifie('3. 📸 Photo → rendez-vous', de237('photo') === '📸 Photo → rendez-vous', de237('photo'));
+verifie('4. 📅 Aide-moi à créer mon agenda. (mission 184)', de237('agenda') === '📅 Aide-moi à créer mon agenda.', de237('agenda'));
+verifie('« Calculer trajet » n\'est plus un onglet', !/charlyQuickAction\('trajet'\)/.test(page) && !lignes237.some((l) => l[1] === 'trajet'));
+verifie('« Réserver » n\'est plus un onglet (la rubrique « Réserver » de la 237 a ses lignes à elle)', !/charlyQuickAction\('reserver'\)/.test(page) && !lignes237.some((l) => l[1] === 'reserver'));
+verifie("« Prendre RDV » n est plus dans la barre d onglets", !/Prendre RDV/.test(rub237));
 
-titre('La ligne d aide, au-dessus des onglets');
-const iAide = page.indexOf('id="charlyQuickIntro"');
-const iOnglets = page.indexOf('<div id="charlyQuickActions"');
-verifie('la ligne existe', iAide > -1);
-verifie('elle est juste au-dessus des onglets', iAide > -1 && iAide < iOnglets && iOnglets - iAide < 400);
-const aide = (page.match(/id="charlyQuickIntro"[^>]*>([^<]*)</) || [])[1] || '';
-verifie('une seule ligne courte', aide.length > 0 && aide.length < 70, aide.length + ' caracteres : ' + aide);
+titre('La ligne d aide s en va (mission 237 : la hauteur va à la conversation)');
+verifie('plus de ligne d aide ni de boutons sous l en-tête', page.indexOf('id="charlyQuickIntro"') < 0 && page.indexOf('<div id="charlyQuickActions"') < 0);
+verifie('à la place, un seul bouton ⋯ dans l en-tête de Charly IA', (page.match(/id="tcRubriquesBtn237"/g) || []).length === 1);
 
 /* Horloge fixée : jeudi 15 octobre 2026, 10h00. */
 const FIXE = new Date(2026, 9, 15, 10, 0, 0);

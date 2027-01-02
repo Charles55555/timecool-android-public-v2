@@ -5566,3 +5566,25 @@ Chef de projet, 02/01 : la page « Confidentialité » de l'appli reçoit la sec
 section 21 ; « Dernière mise à jour : Janvier 2027 — Version 7.0 ». L'appli n'a pas de section 20 (celle du site parle du
 formulaire de timecool.fr) : elle passe de 19 à 21, comme demandé, pour garder le même numéro que le site. Suite : verif-mesures236 (A bis).
 Charles (02/01, par le chef de projet) : en phase de test, aucune mention reliée à un avocat : « (validée par les conseils juridiques) » quitte les deux lignes de date (CGU et confidentialité).
+
+## Mission 237 (02/01/2027) : Charly IA, les trois points ⋯ et quatre rubriques
+
+Charles (ok du 02/01, par le chef de projet) veut plus de place pour parler à Charly. La ligne « Touche l'option qui correspond à
+ton besoin : Charly te guide. » et les boutons (« Créer un nouveau rdv », « Quand suis-je libre ? », « Photo → rendez-vous »,
+« ⋯ Plus ») quittent l'écran : la conversation commence juste sous l'en-tête et le combiné. Un seul bouton « ⋯ », tout à droite
+de l'en-tête, ouvre un panneau centré « Ce que Charly sait faire » en quatre rubriques : Aide, Prendre un rendez-vous, Réserver,
+Acheter (30 lignes). Les 14 boutons d'avant y sont, mêmes mots et même geste (« Créer un nouveau rdv » devient « Créer un nouveau
+rendez-vous ») ; en plus : ce que Charly sait faire, voir la démonstration (seulement quand l'en-tête la propose), comment parler
+à Charly, chez mon docteur, mon dentiste, mon coiffeur, sept lignes « Réserver », trois lignes « Acheter ». Rien en gris. Au
+toucher, le panneau se ferme, la ligne devient la bulle de l'utilisateur, Charly répond. Réserver, Acheter et les professionnels :
+une phrase vraie (« C'est toi qui réserves… Moi, je note … dans ton agenda et je te le rappelle. »), puis le parcours « Créer un
+nouveau rendez-vous » avec sa propre question pour le nom (quel restaurant, pour aller où…), « Avec qui ? », « Quand ? », et le
+récapitulatif qui propose de le noter. Choix du codeur : un parcours guidé plutôt qu'une phrase libre, car le moteur local envoie
+exprès au modèle les phrases avec « restaurant », « hôtel », « billet », « train », « vol », « avion » (un exemple écrit ne
+pouvait pas être garanti). L'exemple « Le Midi » devenait « Le 12 heures » : remplacé par « La Tonnelle ». Les phrases qui
+nommaient un bouton du haut disent maintenant « touche les trois points ⋯ en haut à droite, puis … » (création d'agenda, rendez-
+vous à plusieurs qui tombe, créneau pris, Maya Q4.2 et la fiche contact). Ni le combiné, ni le micro, ni la zone de saisie, ni la
+démonstration ne changent. Suite : verif-rubriques237 ; verif-plus184, verif-pastilles-une-ligne et verif-ordre-boutons158
+retirées ; verif-boutons-charly, verif-onglets-charly, verif-bulle-choix, verif-charly-conversation, verif-charly-pro,
+verif-voix221, verif-photo215, verif-phrases-boutons, verif-imprevu, verif-questionnaire-malade, verif-classement-charly et
+verif-rdv-plusieurs lisent les trois points.

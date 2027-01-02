@@ -16,8 +16,8 @@ verifie('le bloc de l appel vocal est là', bloc.length > 5000);
 verifie('un seul bouton d appel dans la page', (page.match(/id="tcVoixBtn221"/g) || []).length === 1);
 // Mission 227 (Charles, 28/12) : le combiné est toujours là, en haut à droite de la conversation, juste sous « ⋯ Plus ».
 verifie('mission 227 : le combiné est visible au départ', /<button id="tcVoixBtn221"[^>]*style="display:flex;/.test(page));
-verifie('mission 227 : le combiné est juste au-dessus de la conversation, après la ligne « ⋯ Plus »', /<div id="charlyQuickActions2"[\s\S]*?<\/div>\n  <!-- Mission 227[\s\S]{0,600}<div id="tcCombineZone227" style="display:flex; justify-content:flex-end;[^"]*">\n    <button id="tcVoixBtn221"[\s\S]{0,1600}<\/button>\n  <\/div>\n  <!-- Chat body -->\n  <div class="main" id="charlyChatBody"/.test(page));
-verifie('mission 227 : plus de combiné dans l en-tête', !/tcVoixBtn221/.test((page.match(/<div class="page" id="page-assistant">[\s\S]*?<!-- Quick action buttons -->/) || ['tcVoixBtn221'])[0]));
+verifie('mission 227 : le combiné est juste au-dessus de la conversation, sous l en-tête (mission 237 : plus de ligne de boutons)', /<!-- Mission 237 \(Charles, 02\/01\) : plus de ligne d’aide ni de boutons ici[^\n]*-->\n  <!-- Mission 227[\s\S]{0,600}<div id="tcCombineZone227" style="display:flex; justify-content:flex-end;[^"]*">\n    <button id="tcVoixBtn221"[\s\S]{0,1600}<\/button>\n  <\/div>\n  <!-- Chat body -->\n  <div class="main" id="charlyChatBody"/.test(page));
+verifie('mission 227 : plus de combiné dans l en-tête', !/tcVoixBtn221/.test((page.match(/<div class="page" id="page-assistant">[\s\S]*?<!-- Mission 237 \(Charles, 02\/01\) : plus de ligne/) || ['tcVoixBtn221'])[0]));
 verifie('mission 227 : un dessin à nous, aucune image', /<svg id="tcCombineDessin227" viewBox="0 0 24 24"[^>]*><path fill="currentColor" d="M7\.5 3\.5L5 4\.5C/.test(page) && !/<img[^>]*tcCombine/.test(page));
 verifie('mission 227 : pas de « bientôt » dans la phrase', /const TC_VOIX_PAS_OUVERT_227 = '[^'\n]*'/.test(bloc) && !/bient[oô]t/i.test((bloc.match(/const TC_VOIX_PAS_OUVERT_227 = '[^'\n]*'/) || [''])[0]));
 verifie('renderCharlyChat demande l état de la voix', /tcMajColonneConversation\(\);   \/\/ mission 114\n  if \(typeof tcVoixMajIcone221 === 'function'\) tcVoixMajIcone221\(\);[^\n]*\n  const body = document\.getElementById\('charlyChatBody'\);/.test((page.match(/\nfunction renderCharlyChat\(\) \{[\s\S]*?\n\}\n/) || [''])[0]));
@@ -99,8 +99,9 @@ const js = `<script>window.addEventListener('load', function () { setTimeout(asy
 
     // 1. Sans réseau, puis voix pas activée : rien ne change à l'écran.
     R.vuHorsLigne = vu();
-    var p151 = document.getElementById('charlyPlus151').getBoundingClientRect(), r0 = btn.getBoundingClientRect();
-    R.sousPlus = r0.top >= p151.bottom - 1 && r0.top - p151.bottom < 40 && Math.abs(r0.right - p151.right) < 30;
+    // Mission 237 : plus de ligne « ⋯ Plus » ; le combiné est juste sous l'en-tête, à droite, sous le bouton ⋯.
+    var p151 = document.getElementById('tcRubriquesBtn237').getBoundingClientRect(), tete = document.querySelector('#page-assistant .conv-header').getBoundingClientRect(), r0 = btn.getBoundingClientRect();
+    R.sousPlus = r0.top >= tete.bottom - 1 && r0.top - tete.bottom < 40 && Math.abs(r0.right - p151.right) < 30;
     var cb = document.getElementById('charlyChatBody').getBoundingClientRect();
     R.necachePas = r0.bottom <= cb.top + 1;
     R.rondBleu = r0.width >= 36 && r0.width <= 44 && /g-blue/.test(btn.style.background) && document.getElementById('tcCombineMot227').style.display === 'none';
@@ -281,7 +282,7 @@ else {
   const j = JSON.stringify;
   const PAS_OUVERT = 'C: 📞 L’appel à la voix avec moi arrive, mais il n’est pas encore ouvert. Aujourd’hui, touche le micro bleu en bas : tu me dictes ta demande, puis tu l’envoies.';
   verifie('mission 227 : sans réseau, le combiné est là', S.vuHorsLigne === true);
-  verifie('mission 227 : juste sous « ⋯ Plus », à droite', S.sousPlus === true);
+  verifie('mission 227 : juste sous l en-tête, à droite, sous le bouton ⋯ (mission 237)', S.sousPlus === true);
   verifie('mission 227 : rond et bleu au repos, sans mots', S.rondBleu === true);
   verifie('mission 227 : sur sa propre ligne, il ne cache aucune bulle', S.necachePas === true);
   verifie('mission 227 : sans réseau, un toucher : une phrase simple, aucun faux « c est fait »', S.phraseHorsLigne.length === 1 && S.phraseHorsLigne[0] === PAS_OUVERT, j(S.phraseHorsLigne));

@@ -243,7 +243,6 @@ lancer verif-pro-charly183 "$PAGE"
 # Mission 181 (chef, 08/12) : « Julien et Morel » quand un contact s’appelle Julien Morel ; #444 : un rappel n’est jamais une annulation.
 lancer verif-noms-contact181 "$PAGE"
 # Mission 184 (chef, 09/12) : les textes de la fenêtre « Plus » de Charly IA (onze lignes, six anciens gestes, cinq phrases).
-lancer verif-plus184 "$PAGE"
 # Mission 185 (chef, 09/12) : « Voir la démonstration » ouvre une petite fenêtre ; l'invitation quitte l'accueil de Charly IA.
 lancer verif-demo-fenetre185 "$PAGE"
 # Mission 186 (chef, 09/12 ; règle d'or 9) : l'écran montre le début de ce qui vient d'arriver (téléphone et grand écran).
@@ -265,10 +264,11 @@ lancer verif-charly-jamais-inventer "$PAGE"
 lancer verif-deconnexion "$PAGE"
 lancer verif-accents-accueil "$PAGE"
 lancer verif-boutons-charly "$PAGE"
+# Mission 237 : la ligne de boutons de Charly IA n existe plus ; verif-rubriques237 reprend les contrôles de verif-plus184,
+# verif-pastilles-une-ligne et verif-ordre-boutons158 (retirées : elles ne lisaient que cette ligne).
+lancer verif-rubriques237 "$PAGE"
 # Mission 151 : page Charly IA, une seule ligne de pastilles, le reste derrière « ⋯ Plus ».
-lancer verif-pastilles-une-ligne "$PAGE"
 # Mission 158 : les boutons en haut de Charly IA dans l'ordre de Charles, rien d'autre ne change.
-lancer verif-ordre-boutons158 "$PAGE"
 # Mission 160 (Charles, 06/12) : menu de gauche en deux positions sur PC et tablette (colonne d icônes / menu développé).
 lancer verif-menu-deux-positions160 "$PAGE"
 lancer verif-questionnaire-malade "$PAGE"

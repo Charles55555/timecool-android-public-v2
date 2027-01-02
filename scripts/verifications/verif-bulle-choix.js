@@ -101,14 +101,18 @@ if (!exe) {
       // Mission 118 : les boutons du haut, en vrai puis en démonstration.
       var haut = async function () {
         var res = [];
-        var bs = Array.prototype.slice.call(document.querySelectorAll('#charlyQuickActions button, #charlyQuickActions2 button'));
-        for (var k = 0; k < bs.length; k++) {
-          var act = (String(bs[k].getAttribute('onclick') || '').match(/charlyQuickAction\\('(\\w+)'\\)/) || [])[1];
-          if (!act || act === 'agenda' || act === 'photo') continue;
+        // Mission 237 : les boutons du haut sont dans les trois points ⋯ ; chaque ligne qui a un parcours, touchée dans le panneau.
+        var ls = []; TC_RUBRIQUES_237.forEach(function (r) { r.lignes.forEach(function (l) { if (l.action) ls.push(l); }); });
+        for (var k = 0; k < ls.length; k++) {
+          var act = ls[k].action;
+          if (act === 'agenda' || act === 'photo') continue;
           try { if (_tcQuestionnaire) tcQuestionnaireArreter(); } catch (e) {}
           var n = charlyIA.history.length;
-          bs[k].click(); await attendre(700);
-          res.push([act, String(bs[k].innerText || '').replace(/\\s+/g, ' ').trim(), charlyIA.history.slice(n).map(function (m) { return (m.role === 'user' ? (m._choix ? '>> ' : '> ') : '') + String(m.content || '').replace(/<[^>]+>/g, ' ').replace(/\\s+/g, ' ').slice(0, 50); })]);
+          document.getElementById('tcRubriquesBtn237').click(); await attendre(250);
+          var b = Array.prototype.filter.call(document.querySelectorAll('#tcRubriques237 .tc-ligne237'), function (x) { return String(x.innerText || '').replace(/\\s+/g, ' ').indexOf(ls[k].texte.replace(/\\s+/g, ' ')) >= 0; })[0];
+          var lib = b ? String(b.innerText || '').replace(/\\s+/g, ' ').trim() : '';
+          if (b) b.click(); await attendre(700);
+          res.push([act, lib, charlyIA.history.slice(n).map(function (m) { return (m.role === 'user' ? (m._choix ? '>> ' : '> ') : '') + String(m.content || '').replace(/<[^>]+>/g, ' ').replace(/\\s+/g, ' ').slice(0, 50); })]);
         }
         return res;
       };

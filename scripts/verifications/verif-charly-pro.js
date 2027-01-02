@@ -49,7 +49,7 @@ const js = `<script>window.addEventListener('load', function () { setTimeout(asy
     var entree = function (nom) { renderMenu(); return Array.prototype.filter.call(document.querySelectorAll('#menuItems .menu-item'), function (x) { var s = x.querySelectorAll('span'); return s[1] && s[1].textContent.trim() === nom; })[0]; };
     var nomPage = function () { return document.querySelector('#page-assistant .conv-name').textContent; };
     var textePage = function () { return document.getElementById('page-assistant').innerText; };
-    var boutons = function () { return document.getElementById('charlyQuickActions').innerText + ' / ' + document.getElementById('charlyQuickActions2').innerText; };
+    var boutons = function () { var b = document.getElementById('tcRubriquesBtn237'); return b ? b.getAttribute('aria-label') + ' / ' + TC_RUBRIQUES_237.map(function (r) { return r.titre + ' ' + r.lignes.length; }).join(', ') : 'absent'; };   // mission 237
     var pied = function () { return document.getElementById('charlyInputBar').innerText; };
     var corps = function () { return document.getElementById('charlyChatBody').innerText; };
     var taper = async function (t) { var i = document.getElementById('charlyInput'); i.value = t; await charlySendMessage(); await attendre(1500); };
