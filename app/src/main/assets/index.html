@@ -373,11 +373,32 @@ body.maj-visible .tc-deplace-barre { bottom:152px; }
 .conv-info { flex:1; }
 /* Mission 173 : sur la page de Charly, le bouton de la démonstration garde sa place ; le titre se coupe s'il manque de place. */
 #page-assistant .conv-info { min-width:0; }
-#page-assistant .conv-info .conv-name, #page-assistant .conv-info .conv-sub { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-/* Charles, 07/12 : sur téléphone, le bouton a sa propre ligne, sous « Charly IA », en pleine largeur (libellé entier, titre et avatar visibles). */
+#page-assistant .conv-info .conv-name { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+/* Mission 238 : la 2e ligne du titre (« Votre Assistant Intelligent ») n est jamais coupée : elle passe à la ligne s il manque de place. */
+#page-assistant .conv-info .conv-sub { white-space:normal; overflow:visible; text-overflow:clip; line-height:1.25; }
+/* Sur téléphone, tout tient sur une ligne : le titre n'est jamais coupé (la 2e ligne passe à la ligne s'il le faut) ; c'est
+   « Voir la démonstration » qui se réduit (plus petit, sur deux lignes), jamais le combiné. Avant (Charles, 07/12) : le bouton de
+   la démonstration avait sa propre ligne, sous « Charly IA ». */
 @media (max-width:599px) {
-  #page-assistant .conv-header { flex-wrap:wrap; row-gap:8px; }
-  #page-assistant #tcDemoEntete173 { order:10; flex-basis:100%; padding:9px 14px !important; }
+  #page-assistant .conv-header { flex-wrap:nowrap; gap:6px; padding:10px 10px; }
+  #page-assistant .conv-header .back-btn { padding:2px; }
+  #page-assistant .conv-info { flex:1 1 auto; }
+  #page-assistant #tcDemoEntete173 { flex:0 1 auto; min-width:0; max-width:104px; white-space:normal !important; line-height:1.15; font-size:11px !important; padding:5px 6px !important; text-align:center; }
+}
+/* Téléphone étroit (moins de 410 px) : « Voir la démonstration » se réduit à son icône (le texte reste lu par les lecteurs d'écran ;
+   la même ligne, en toutes lettres, est dans les trois points ⋯). */
+@media (max-width:409px) {
+  #page-assistant #tcDemoEntete173 { font-size:0 !important; width:36px; height:36px; max-width:36px; flex:0 0 36px; padding:0 !important; border-radius:18px; line-height:36px; }
+  #page-assistant #tcDemoEntete173::before { content:'▶️'; font-size:16px; }
+  #page-assistant #tcDemoEntete173[data-etat="demo"]::before { content:'⏹️'; }
+  #page-assistant #tcDemoEntete173[data-etat="exemples"]::before { content:'🗑️'; }
+}
+/* Très petit téléphone (moins de 360 px) : l'en-tête se resserre encore (espaces, marges, icône de la démonstration), jamais le combiné. */
+@media (max-width:359px) {
+  #page-assistant .conv-header { gap:3px; padding:10px 6px; }
+  #page-assistant .conv-header .back-btn { padding:0; }
+  #page-assistant #tcDemoEntete173 { width:30px; height:30px; max-width:30px; flex:0 0 30px; border-radius:15px; line-height:30px; }
+  #page-assistant #tcDemoEntete173::before { font-size:14px; }
 }
 /* Pendant la démonstration, sur la page de Charly : le bouton du bandeau laisse la place à celui du haut. */
 #page-assistant.tc-demo-entete173 #tcDemoBandeau { display:none !important; }
@@ -2060,6 +2081,13 @@ if (window.pdfjsLib) {
     <button class="back-btn" onclick="tcRetour()"><svg viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg></button>
     <div class="msg-avatar tc-rond-charly" style="width:36px;height:36px;font-size:18px; background:linear-gradient(135deg, var(--g-blue), var(--g-yellow));">⚡</div>
     <div class="conv-info"><div class="conv-name">Charly IA</div><div class="conv-sub" id="charlyStatus">🔒 Votre Assistant Intelligent</div></div>
+    <!-- Mission 238 (Charles, 02/01) : le combiné, dans l'en-tête, entre le titre et « Voir la démonstration » ; rouge, combiné blanc.
+         Un toucher appelle Charly (mission 221) : pendant l'appel, il passe au vert, le combiné tourné (comme
+         avant) ; le retoucher raccroche, il redevient rouge. Son nom suit : « Appeler Charly », puis « Raccrocher ».
+         Avant (mission 227) : un rond bleu sur sa propre ligne, au-dessus de la conversation. -->
+    <button id="tcVoixBtn221" onclick="tcVoixToucher221()" title="Appeler Charly" aria-label="Appeler Charly" aria-pressed="false" style="display:flex; flex-shrink:0; height:38px; min-width:38px; padding:0; border-radius:19px; background:var(--g-red); color:white; border:none; cursor:pointer; align-items:center; justify-content:center; gap:6px; font-size:13px; font-weight:700; white-space:nowrap;">
+      <svg id="tcCombineDessin227" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" style="flex-shrink:0; transition:transform .2s;"><path fill="currentColor" d="M7.5 3.5L5 4.5C3.5 5.2 3.2 7 3.8 8.8C5.6 14 10 18.4 15.2 20.2C17 20.8 18.8 20.5 19.5 19L20.5 16.5L16.6 14.2L14.7 16C11.6 14.6 9.4 12.4 8 9.3L9.8 7.4Z"/></svg>
+    </button>
     <!-- Mission 173 : la démonstration en haut de Charly IA (tcMajDemoEntete173 pose le texte : trois états). -->
     <button id="tcDemoEntete173" onclick="tcDemoEnteteClic173()" style="display:none; flex-shrink:0; padding:7px 14px; border-radius:18px; font-size:13px; font-weight:700; cursor:pointer; white-space:nowrap;"></button>
     <button onclick="resetCharlyChat()" id="charlyResetBtn" title="Nouvelle conversation" style="background:transparent; border:none; cursor:pointer; padding:8px; color:var(--text-sec);">
@@ -2069,15 +2097,6 @@ if (window.pdfjsLib) {
     <button id="tcRubriquesBtn237" onclick="tcOuvrirRubriques237()" title="Ce que Charly sait faire" aria-label="Ce que Charly sait faire" aria-haspopup="dialog" style="flex-shrink:0; width:38px; height:38px; padding:0; border-radius:19px; background:#f1f3f4; border:1px solid var(--border); color:var(--text); font-size:22px; font-weight:700; line-height:1; cursor:pointer;"><span data-notranslate>⋯</span></button>
   </div>
   <!-- Mission 237 (Charles, 02/01) : plus de ligne d’aide ni de boutons ici ; tout est dans les trois points ⋯ de l’en-tête. -->
-  <!-- Mission 227 (Charles, 28/12) : le combiné, en haut à droite de la conversation, juste sous « ⋯ Plus » (avant : dans l'en-tête,
-       caché tant que la voix n'était pas activée). Toujours là, sur sa propre ligne (il ne cache jamais le début d'une bulle). Un toucher appelle Charly (mission 221) ; pendant l'appel, le même
-       bouton est rouge et dit « En appel · Raccrocher ». Voix pas encore ouverte : Charly le dit en une phrase (tcVoixPasPret227). -->
-  <div id="tcCombineZone227" style="display:flex; justify-content:flex-end; align-items:center; padding:6px 12px 0; background:#f7f9fc;">
-    <button id="tcVoixBtn221" onclick="tcVoixToucher221()" title="Appeler Charly" aria-label="Appeler Charly" aria-pressed="false" style="display:flex; flex-shrink:0; height:40px; min-width:40px; padding:0; border-radius:20px; background:var(--g-blue); color:white; border:none; cursor:pointer; align-items:center; justify-content:center; gap:6px; box-shadow:0 2px 8px rgba(0,0,0,0.18); font-size:13px; font-weight:700; white-space:nowrap;">
-      <svg id="tcCombineDessin227" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" style="flex-shrink:0; transition:transform .2s;"><path fill="currentColor" d="M7.5 3.5L5 4.5C3.5 5.2 3.2 7 3.8 8.8C5.6 14 10 18.4 15.2 20.2C17 20.8 18.8 20.5 19.5 19L20.5 16.5L16.6 14.2L14.7 16C11.6 14.6 9.4 12.4 8 9.3L9.8 7.4Z"/></svg>
-      <span id="tcCombineMot227" style="display:none;">En appel · Raccrocher</span>
-    </button>
-  </div>
   <!-- Chat body -->
   <div class="main" id="charlyChatBody" style="background:#f7f9fc; padding:14px 12px 90px;"></div>
   <!-- Input bar fixed at bottom -->
@@ -18777,13 +18796,12 @@ function tcVoixDessinerBouton221() {
   if (!btn) return;
   const e = _tcVoixEtat221.etat;
   const enAppel = !!_tcVoix221;
-  // Mission 227 : le combiné est toujours là (sous « ⋯ Plus ») ; pendant l'appel, il est rouge et dit « En appel · Raccrocher ».
+  // Mission 238 (Charles, 02/01) : dans l'en-tête ; rouge au repos, vert pendant l'appel (combiné tourné).
   void e;
   btn.style.display = 'flex';
-  btn.style.background = enAppel ? 'var(--g-red)' : 'var(--g-blue)';
-  btn.style.padding = enAppel ? '0 14px 0 10px' : '0';
-  const mot227 = document.getElementById('tcCombineMot227');
-  if (mot227) mot227.style.display = enAppel ? 'inline' : 'none';
+  btn.style.background = enAppel ? 'var(--g-green)' : 'var(--g-red)';
+  btn.style.padding = '0';
+  // Charles (02/01) : le vert et le combiné tourné disent « en appel » ; plus de libellé à côté (l'en-tête n'a pas la place).
   const dessin227 = document.getElementById('tcCombineDessin227');
   if (dessin227) dessin227.style.transform = enAppel ? 'rotate(135deg)' : '';
   const mot = enAppel ? 'Raccrocher' : 'Appeler Charly';
@@ -18839,7 +18857,7 @@ async function tcVoixToucher221() {
   appel.ditGemini = ''; appel.outilEnCours = 0; appel.enAttente235 = null;
   _tcVoix221 = appel;
   tcVoixDessinerBouton221();
-  tcVoixDire221('📞 Je t’appelle… Pour raccrocher, touche le bouton rouge en haut.');
+  tcVoixDire221('📞 Je t’appelle… Pour raccrocher, touche le bouton vert en haut.');   // mission 238 : vert pendant l'appel
   try {
     appel.flux = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
   } catch (e) {
@@ -20815,7 +20833,7 @@ const TC_RUBRIQUES_237 = [
 /** Aide : les réponses de Charly, vraies, avec un exemple qui marche tel quel. */
 const TC_AIDE_237 = {
   savoir: 'Je m’occupe de ton agenda. Je crée, je déplace et j’annule tes rendez-vous. Je te dis quand tu es libre. Je lis une photo pour en faire un rendez-vous. Je trouve un moment libre avec tes contacts. Je préviens tes contacts quand tu es en retard. Je retrouve un contact. Dis-moi en bas ce que tu veux faire.',
-  parler: 'Tu as trois façons de me parler. Écris ta demande en bas, puis envoie-la. Ou touche le micro, en bas, et dis ta demande. Ou touche le combiné 📞, en haut à droite de la conversation, pour m’appeler. Parle-moi avec tes mots, par exemple : « Dentiste demain à 15h ». Essaie maintenant, en bas.'
+  parler: 'Tu as trois façons de me parler. Écris ta demande en bas, puis envoie-la. Ou touche le micro, en bas, et dis ta demande. Ou touche le combiné rouge 📞, en haut, à côté de « Charly IA », pour m’appeler. Parle-moi avec tes mots, par exemple : « Dentiste demain à 15h ». Essaie maintenant, en bas.'
 };
 
 /** Ce que l'appli ne fait pas toute seule : ce que Charly fait vraiment, puis sa première question et le titre du rendez-vous. */

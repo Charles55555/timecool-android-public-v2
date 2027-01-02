@@ -5588,3 +5588,17 @@ démonstration ne changent. Suite : verif-rubriques237 ; verif-plus184, verif-pa
 retirées ; verif-boutons-charly, verif-onglets-charly, verif-bulle-choix, verif-charly-conversation, verif-charly-pro,
 verif-voix221, verif-photo215, verif-phrases-boutons, verif-imprevu, verif-questionnaire-malade, verif-classement-charly et
 verif-rdv-plusieurs lisent les trois points.
+
+## Mission 238 (02/01/2027) : le combiné de Charly IA dans l'en-tête, rouge au repos, vert pendant l'appel
+
+Charles (02/01, après son essai de la 237, par le chef de projet) : le rond bleu qui flottait au-dessus de la conversation entre
+dans l'en-tête, entre « Charly IA / Votre Assistant Intelligent » et « Voir la démonstration ». Rouge, combiné blanc, au repos ;
+un toucher appelle Charly et il passe au vert (le combiné tourné, comme avant) ; le retoucher raccroche, il redevient rouge. Le
+libellé « En appel · Raccrocher » s'en va (l'en-tête n'a pas la place ; le nom du bouton suit : « Appeler Charly », puis
+« Raccrocher »). Plus rien ne flotte : la conversation commence juste sous l'en-tête. Sur téléphone, l'en-tête tient sur une
+ligne, titre entier (« Votre Assistant Intelligent » passe à la ligne, à toutes les largeurs, au lieu d'être coupé) : c'est
+« Voir la démonstration » qui se réduit (plus petit, deux lignes ; sous 410 px, son icône ▶️, ⏹️ ou 🗑️, le texte restant lu
+par les lecteurs d'écran), jamais le combiné. La bulle « Je t'appelle… » dit « touche le bouton vert en haut » ; l'aide
+« Comment parler à Charly » dit « le combiné rouge, en haut, à côté de « Charly IA » ». Suite : verif-entete238 (5 largeurs, 3
+états de la démonstration, au repos et en appel) ; verif-voix221 et verif-rubriques237 suivent le combiné dans l'en-tête ; verif-demo-entete173 suit la règle nouvelle (une ligne au téléphone,
+à la place de la règle de Charles du 07/12 : le bouton de la démonstration sur sa propre ligne). Sous 360 px, l'en-tête se resserre encore.

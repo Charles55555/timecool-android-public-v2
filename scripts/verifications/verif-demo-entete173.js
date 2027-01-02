@@ -1,7 +1,7 @@
 // Mission 173 (Charles, 07/12) : la démonstration de Charly IA se lance, s'arrête et s'efface depuis l'en-tête, en trois états :
 // « Voir la démonstration » (aucun exemple) · « Stopper la démo » (pendant) · « Supprimer les exemples » (exemples gardés, avec
 // « Supprimer tous les exemples ? » Non / Oui). Le bouton bleu quitte l'accueil, qui garde son texte et dit où toucher.
-// Téléphone : le bouton sur sa propre ligne, sous « Charly IA », pleine largeur ; PC : tout sur une ligne.
+// Mission 238 (Charles, 02/01) : téléphone et PC, tout sur une ligne ; au téléphone le bouton se réduit (avant, Charles, 07/12 : sa propre ligne).
 // Pendant la démo : un seul « Stopper la démo » sur la page de Charly (le bandeau dit seulement « Démonstration ») ; sur les
 // autres pages, le bandeau garde son bouton. Charly Pro IA ne change pas. Les textes passent par la traduction (16 langues).
 // Mission 185 (Charles, 09/12) : le bouton du haut ouvre d'abord une petite fenêtre ; « Lancer la démonstration » fait ce qu'il
@@ -158,7 +158,7 @@ const ETAT = "const b = document.getElementById('tcDemoEntete173'), hd = documen
   ['voir', 'accord', 'demo', 'demoAgenda', 'demoRetour', 'stop', 'garde', 'accueilExemples', 'dialogue', 'non', 'oui', 'petit', 'pc'].forEach((k) => { if (!R[k] || R[k].erreur || !Array.isArray(R[k].messages)) R[k] = Object.assign({ messages: [] }, R[k] || {}); });
   const v = R.voir || {};
   verifie('téléphone, aucun exemple : en haut « Voir la démonstration »', v.texte === 'Voir la démonstration', j(v));
-  verifie('téléphone : le bouton a sa propre ligne, sous « Charly IA », en pleine largeur ; le titre se lit en entier ; rien ne déborde', v.sousTitre && v.pleine && v.titreVisible && v.resetDedans && !v.deborde, j(v));
+  verifie('téléphone (mission 238) : tout sur une ligne, le bouton réduit ; le titre se lit en entier ; rien ne déborde', v.memeLigne && !v.sousTitre && v.titreVisible && v.resetDedans && !v.deborde, j(v));
   verifie('mission 185 : l accueil n a ni bouton bleu, ni l invitation, ni « Clique ci-dessus… » ; il garde le bonjour, « Je suis Charly… » et l exemple du dentiste', v.boutonAccueil === false && v.ligne === null
     && !/Tu veux voir tout ce dont/.test(v.accueil || '') && !/Je te montre avec un agenda/.test(v.accueil || '') && !/Clique ci-dessus/.test(v.accueil || '') && /^⚡Bon(jour|soir) Camille/.test(v.accueil || '') && /Je suis Charly, ton assistant TimeCool\./.test(v.accueil || '') && /Crée-moi un nouveau rendez-vous demain à 15h chez mon dentiste/.test(v.accueil || ''), j(v));
   const a = R.accord || {};
@@ -189,7 +189,7 @@ const ETAT = "const b = document.getElementById('tcDemoEntete173'), hd = documen
   verifie('« Oui » : les vrais contacts et les vrais rendez-vous ne bougent pas', o.vraiRdv === true && o.vraiContact === true, j([o.vraiRdv, o.vraiContact]));
   verifie('après la suppression : en haut, de nouveau « Voir la démonstration », et Charly dit comment la revoir (la phrase de l accueil, ou mission 176 : « … touche « Voir la démonstration » en haut. » en dernier)', o.texte === 'Voir la démonstration' && (o.ligne === null && (typeof o.dernier176 === 'string' && /^C’est fait\u00A0: tous les exemples sont supprimés\..*«\u00A0Voir la démonstration\u00A0» en haut\.$/.test(o.dernier176))), j(o));
   const p = R.petit || {};
-  verifie('petit téléphone (320) : le libellé entier, sur sa ligne ; titre, avatar et ⟳ dans l écran ; rien ne déborde', p.texte === 'Voir la démonstration' && p.sousTitre && p.pleine && p.titreVisible && p.resetDedans && !p.deborde, j(p));
+  verifie('petit téléphone (320, mission 238) : tout sur une ligne (le bouton réduit à son icône, son texte gardé) ; titre, avatar et ⟳ dans l écran ; rien ne déborde', p.texte === 'Voir la démonstration' && p.memeLigne && !p.sousTitre && p.titreVisible && p.resetDedans && !p.deborde, j(p));
   const pc = R.pc || {};
   verifie('PC (1280) : tout sur une ligne (le bouton à côté du titre), rien ne déborde', pc.texte === 'Voir la démonstration' && pc.memeLigne && !pc.sousTitre && pc.titreVisible && !pc.deborde, j(pc));
   const pr = R.pro || {};

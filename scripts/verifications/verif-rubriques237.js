@@ -24,7 +24,7 @@ verifie('plus de ligne d aide ni de boutons sous l en-tête, plus de « ⋯ Plus
 const tete = entre(page, '<div class="page" id="page-assistant">', '<!-- Mission 237 (Charles, 02/01) : plus de ligne');
 verifie('un seul bouton ⋯, dans l en-tête de Charly IA, tout à droite (après « Nouvelle conversation »)', (page.match(/id="tcRubriquesBtn237"/g) || []).length === 1
   && /id="charlyResetBtn"[\s\S]*?<\/button>\n    <!-- Mission 237[^\n]*-->\n    <button id="tcRubriquesBtn237" onclick="tcOuvrirRubriques237\(\)" title="Ce que Charly sait faire" aria-label="Ce que Charly sait faire" aria-haspopup="dialog"[^>]*><span data-notranslate>⋯<\/span><\/button>\n  <\/div>/.test(tete));
-verifie('la démonstration, le combiné, le micro et la zone de saisie restent à leur place', /id="tcDemoEntete173"/.test(tete) && page.indexOf('<div id="tcCombineZone227"') > page.indexOf('id="tcRubriquesBtn237"')
+verifie('la démonstration, le combiné (mission 238 : dans l en-tête), le micro et la zone de saisie restent là', /id="tcDemoEntete173"/.test(tete) && /id="tcVoixBtn221"/.test(tete)
   && /<input[^>]*id="charlyInput"|<textarea[^>]*id="charlyInput"/.test(page) && /onclick="charlyMicToggle\(\)"/.test(page));
 let R237 = null, AIDE = null, PAS = null;
 try {
@@ -103,7 +103,7 @@ const MESURER = String(async function () {
   R.tete = r(tete); R.btn = r(btn); R.reset = r(document.getElementById('charlyResetBtn'));
   R.boutonsTete = Array.prototype.map.call(tete.querySelectorAll('button'), (b) => b.offsetParent ? r(b) : null).filter(Boolean);
   R.largeur = innerWidth; R.deborde = document.documentElement.scrollWidth > innerWidth + 1;
-  R.combine = r(document.getElementById('tcCombineZone227')); R.corps = r(document.getElementById('charlyChatBody'));
+  R.corps = r(document.getElementById('charlyChatBody'));
   btn.click(); await att(350);
   const ov = document.getElementById('tcRubriques237');
   if (!ov) return Object.assign(R, { pasDePanneau: true });
@@ -175,7 +175,7 @@ const TOUCHER = String(async function (texte, suite) {
       const M = await js('(' + MESURER + ')()');
       if (!M || M.erreur || M.pasDePanneau) { verifie(w + ' px : le panneau s ouvre', false, j(M)); continue; }
       verifie(w + ' px : en-tête : le bouton ⋯ est visible, tout à droite, rien ne sort de l écran', M.btn.d <= M.largeur && M.btn.g >= M.reset.d - 1 && M.boutonsTete.every((b) => b.d <= M.largeur && b.g >= 0) && !M.deborde, j([M.btn, M.reset, M.largeur]));
-      verifie(w + ' px : la conversation commence juste sous l en-tête (seul le combiné entre les deux)', M.combine.h >= M.tete.b - 1 && M.corps.h - M.tete.b <= 60, j([M.tete, M.combine, M.corps]));
+      verifie(w + ' px : la conversation commence juste sous l en-tête (mission 238 : plus rien entre les deux)', M.corps.h - M.tete.b <= 2 && M.corps.h >= M.tete.b - 1, j([M.tete, M.corps]));
       verifie(w + ' px : un panneau centré (dialogue) « Ce que Charly sait faire »', M.role === 'dialog' && M.titre === 'Ce que Charly sait faire' && M.centre, j([M.role, M.titre, M.boite]));
       verifie(w + ' px : les quatre rubriques, dans l ordre', j(M.rubriques) === j(['Aide', 'Prendre un rendez-vous', 'Réserver', 'Acheter']), j(M.rubriques));
       verifie(w + ' px : ' + M.lignes.length + ' lignes (la démonstration comprise), aucune en gris, toutes dans le panneau, le texte à droite de l icône, deux lignes au plus', M.lignes.length === 30 && M.lignes.every((l) => l.actif && l.dedans && l.droite && l.n <= 2), j(M.lignes.filter((l) => !(l.actif && l.dedans && l.droite && l.n <= 2))));
