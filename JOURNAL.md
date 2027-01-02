@@ -5558,3 +5558,11 @@ Page administrateur : quatrième onglet « 📊 Usage » (entonnoir du premier j
 30 jours et « dernier écran » de la visite). Aucun écran ni texte changé pour l'utilisateur. Suite : verif-mesures236.
 Deux suites suivent la règle nouvelle : verif-admin-ranger-tests (mesureExclue lit range_tests_le) et verif-admin-tests
 (quatre onglets ; le bandeau « Usage » passe aussi par tcOngletsAdmin).
+
+## Mission 236, suite (02/01/2027) : la politique de confidentialité de l'appli parle de la mesure d'usage
+
+Chef de projet, 02/01 : la page « Confidentialité » de l'appli reçoit la section « 21. Mesure d'usage de l'application » du site
+(timecool-site, branche mission-99, 2f283e2), mot pour mot ; la ligne « Mesure d'audience » de la section 14 renvoie à la
+section 21 ; « Dernière mise à jour : Janvier 2027 — Version 7.0 ». L'appli n'a pas de section 20 (celle du site parle du
+formulaire de timecool.fr) : elle passe de 19 à 21, comme demandé, pour garder le même numéro que le site. Suite : verif-mesures236 (A bis).
+Charles (02/01, par le chef de projet) : en phase de test, aucune mention reliée à un avocat : « (validée par les conseils juridiques) » quitte les deux lignes de date (CGU et confidentialité).

@@ -62,6 +62,22 @@ verifie('l API ne lit ni l adresse IP ni un texte pour la mesure', !/REMOTE_ADDR
 if (PHP) { const l = cp.spawnSync(PHP, ['-l', FICHIER_API], { encoding: 'utf8' }); verifie('l API se lit sans erreur de syntaxe', l.status === 0, (l.stdout || '') + (l.stderr || '')); }
 else verifie('l API se lit sans erreur de syntaxe (NON JOUÉ : pas de PHP sur ce poste)', false);
 
+console.log('-- A bis. La politique de confidentialité de l appli le dit (textes du site, mot pour mot) --');
+const confi = entre(page, '<div class="page" id="page-privacy">', '<div class="menu-overlay" id="menuOverlay"');
+verifie('date de mise à jour : Janvier 2027, version 7.0', confi.indexOf('Dernière mise à jour : Janvier 2027 — Version 7.0</div>') >= 0 && confi.indexOf('Août 2026') < 0);
+// Charles (02/01, par le chef de projet) : en phase de test, aucune mention reliée à un avocat sur les lignes de date (CGU, confidentialité).
+verifie('lignes de date des CGU et de la confidentialité : plus de « validée par les conseils juridiques »', !/conseils juridiques/.test(page)
+  && page.indexOf('Dernière mise à jour : Août 2026 — Version 6.0</div>') > 0);
+verifie('section 14 : « Mesure d audience » renvoie à la section 21', confi.indexOf("<li><b>Mesure d'audience</b> : mesure d'usage interne, sur notre serveur, sans service extérieur ni cookie (voir section 21).</li>") >= 0 && confi.indexOf('consentement si applicable') < 0);
+const s21 = entre(confi, "21. Mesure d'usage de l'application</h2>", '</ul>');
+verifie('section 21 : les cinq lignes du site, dont « Une ligne n est reliée à aucun compte. », après la section 19', confi.indexOf('19. Contact RGPD') < confi.indexOf('21. Mesure d') && [
+  "Pour améliorer l'application, nous comptons quels écrans sont ouverts et quelles étapes sont franchies.",
+  "<li><b>Ce que nous notons</b> : le nom de l'écran ou de l'étape, le jour et l'heure, un numéro tiré au hasard qui change à chaque ouverture de l'application, le nombre de jours depuis l'inscription, la façon dont la personne a connu TimeCool si elle l'a dit, et le type d'appareil (web, Android, iPhone).</li>",
+  "<li><b>Ce que nous ne notons jamais</b> : le compte, le nom, le téléphone, l'e-mail, l'adresse IP, ce que la personne écrit, ses rendez-vous, ce qu'elle dit à Charly. Une ligne n'est reliée à aucun compte.</li>",
+  "<li><b>Étapes comptées</b> : l'ouverture de l'application, l'inscription terminée, les contacts importés, un rendez-vous créé, la première phrase à Charly, l'ouverture des réglages.</li>",
+  "<li><b>Où et combien de temps</b> : tout reste sur notre serveur en Europe. Aucun service extérieur, aucun cookie, aucune publicité. Les lignes sont effacées après 13 mois.</li>"
+].every((t) => s21.indexOf(t) >= 0) && (s21.match(/<li>/g) || []).length === 5, s21.slice(0, 300));
+
 console.log('-- B. Les fonctions de l API, jouées par PHP --');
 if (!PHP) verifie('PHP (NON JOUÉ : pas de PHP sur ce poste)', false);
 else {
