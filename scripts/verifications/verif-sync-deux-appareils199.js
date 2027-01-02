@@ -147,7 +147,7 @@ async function appel(m, c, corps, jeton) {
     await attendre(500);
     const d3 = await dialogue(B1);
     verifie('B l’avait vraiment modifié : « Ce rendez-vous a été supprimé sur un autre appareil. », son nom et sa date, « Le garder » / « Le supprimer ici aussi »',
-      !!d3 && d3.titre === 'Ce rendez-vous a été supprimé sur un autre appareil.' && d3.texte === '« Essai trois modifié », dimanche 20 décembre à 10h. Tu l’avais modifié ici.' && JSON.stringify(d3.boutons) === JSON.stringify(['Le garder', 'Le supprimer ici aussi']), JSON.stringify(d3));
+      !!d3 && d3.titre === 'Ce rendez-vous a été supprimé sur un autre appareil.' && d3.texte === '« Essai trois modifié », dimanche 20 décembre' + (new Date().getFullYear() === 2026 ? '' : ' 2026') + ' à 10h. Tu l’avais modifié ici.' && JSON.stringify(d3.boutons) === JSON.stringify(['Le garder', 'Le supprimer ici aussi']), JSON.stringify(d3));
     await tour(B1);
     const hors = await B1.evaluer('(async () => { const ov = document.querySelector(".tc-mod-ov"); if (ov) ov.click(); document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); await new Promise(r => setTimeout(r, 400)); return !!document.querySelector(".tc-mod"); })()');
     verifie('sans réponse, rien ne se décide : le serveur le garde supprimé, B le garde ; un clic à côté ou Échap ne ferment pas la question',

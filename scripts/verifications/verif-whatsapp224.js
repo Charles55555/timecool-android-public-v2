@@ -128,23 +128,25 @@ async function poster(base, corps, secret) {
   }
 
   console.log('-- B4. Le compte reconnu : les phrases de Charles (222, 223) par WhatsApp, mêmes réponses que dans l application --');
+  // L'année s'écrit seulement si ce n'est pas l'année en cours (comme la page : tcQuandDit198, tcPeriodeAvecAnnee222).
+  const an2027 = new Date().getFullYear() === 2027 ? '' : ' 2027';
   let x = await dire('tu peux me saisir le ramadan 2027 du dimanche 7 février au 7 mars 2027');
-  verifie('« tu peux me saisir le ramadan 2027 du dimanche 7 février au 7 mars 2027 » → la réponse de l application', x.code === 200 && /^C’est noté : « Ramadan 2027 », du dimanche 7 février au dimanche 7 mars 2027, toute la journée\. C’est écrit en haut de chaque jour de ton agenda, comme les jours fériés\. Pour l’enlever : touche-le dans ton agenda, puis 🗑️ Supprimer\.$/.test(x.dernier), x.tout);
+  verifie('« tu peux me saisir le ramadan 2027 du dimanche 7 février au 7 mars 2027 » → la réponse de l application', x.code === 200 && new RegExp('^C’est noté : « Ramadan 2027 », du dimanche 7 février au dimanche 7 mars' + an2027 + ', toute la journée\\.').test(x.dernier) && /^C’est noté : « Ramadan 2027 », du dimanche 7 février au dimanche 7 mars( 2027)?, toute la journée\. C’est écrit en haut de chaque jour de ton agenda, comme les jours fériés\. Pour l’enlever : touche-le dans ton agenda, puis 🗑️ Supprimer\.$/.test(x.dernier), x.tout);
   let ev = rdvs();
   verifie('… écrit dans l agenda du compte (elements) : une période du 7 février au 7 mars 2027, journée entière', ev.length === 1 && ev[0].title === 'Ramadan 2027' && ev[0].date === '2027-02-07' && ev[0].dateFin === '2027-03-07' && ev[0].allDay === true, JSON.stringify(ev));
   const s = await fetch(AVEC + '/sync?depuis=0', { headers: { Authorization: 'Bearer ' + jeton } }).then((q) => q.json());
   verifie('… et le téléphone le reçoit à la synchro (GET /sync)', (s.elements || []).some((e) => e.type === 'rdv' && e.contenu && e.contenu.title === 'Ramadan 2027'), JSON.stringify(s).slice(0, 200));
   x = await dire('C est fait ou pas encore ?');
-  verifie('« C est fait ou pas encore ? » → Charly regarde l agenda', /^Oui, c’est dans ton agenda : « Ramadan 2027 », du dimanche 7 février au dimanche 7 mars 2027/.test(x.dernier), x.tout);
+  verifie('« C est fait ou pas encore ? » → Charly regarde l agenda', new RegExp('^Oui, c’est dans ton agenda : « Ramadan 2027 », du dimanche 7 février au dimanche 7 mars' + an2027 + '(,|\\.| en)').test(x.dernier), x.tout);
   x = await dire('Je vois toujours rien ?');
   verifie('« Je vois toujours rien ? » → jamais un nouveau rendez-vous', /^Oui, c’est dans ton agenda/.test(x.dernier) && !/Quel jour/.test(x.tout), x.tout);
   x = await dire('Tu peux me noter en fait que là je vais partir en voyage donc mon voyage Agadir on peut du 20 janvier au 27 janvier 2027');
-  verifie('la phrase dictée de Charles → « Voyage Agadir », du mercredi 20 au mercredi 27 janvier 2027', /^C’est noté : « Voyage Agadir », du mercredi 20 au mercredi 27 janvier 2027, toute la journée\./.test(x.dernier), x.tout);
+  verifie('la phrase dictée de Charles → « Voyage Agadir », du mercredi 20 au mercredi 27 janvier 2027', new RegExp('^C’est noté : « Voyage Agadir », du mercredi 20 au mercredi 27 janvier' + an2027 + ', toute la journée\\.').test(x.dernier), x.tout);
   x = await dire('Tu m\'as noté en fait l\'ensemble de la phrase fallait juste retenir en fait mon voyage Agadir de telle date à telle date');
   verifie('« Tu m’as noté … l’ensemble de la phrase … » → une correction, rien de créé', /^« Voyage Agadir » a déjà ce titre/.test(x.dernier) && rdvs().length === 2, x.tout);
   x = await dire('ajoute vacances Agadir du 20 au 22 janvier 2027');
   x = await dire('Je ne comprends pas pourquoi tu l\'as noté en double il fallait supprimer en fait l\'ancien');
-  verifie('le doublon : ce qui part, ce qui reste, un seul « oui » (l état passe d un message à l autre)', /^J’enlève l’ancienne note « Voyage Agadir » .* je garde une seule note : « Vacances Agadir », du mercredi 20 au mercredi 27 janvier 2027, toute la journée\. Je le fais \? Réponds « oui » ou « non »\.$/.test(x.dernier), x.tout);
+  verifie('le doublon : ce qui part, ce qui reste, un seul « oui » (l état passe d un message à l autre)', new RegExp('^J’enlève l’ancienne note « Voyage Agadir » .* je garde une seule note : « Vacances Agadir », du mercredi 20 au mercredi 27 janvier' + an2027 + ', toute la journée\\. Je le fais \\? Réponds « oui » ou « non »\\.$').test(x.dernier), x.tout);
   x = await dire('oui');
   ev = rdvs().filter((e) => /Agadir/.test(e.title));
   verifie('« oui » : une seule note reste, du 20 au 27 janvier ; l ancienne est supprimée dans elements', /^C’est fait : j’ai enlevé « Voyage Agadir »\./.test(x.dernier) && ev.length === 1 && ev[0].title === 'Vacances Agadir' && ev[0].dateFin === '2027-01-27', x.tout + ' ' + JSON.stringify(ev));
